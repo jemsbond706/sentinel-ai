@@ -47,7 +47,8 @@ async function session(username, viewport = { width: 1440, height: 900 }, colorS
   const problems = [];
   page.on("pageerror", (error) => problems.push("pageerror: " + error.message));
   page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
-  // The mode-specific dashboards live on Systems status; the home page is the same Nazar launcher in every mode.
+  // The mode-specific dashboards live on Systems status (under the zone heading, so they are level 2);
+  // the home page is the same Nazar launcher in every mode.
   await page.goto(web + "/en/status");
   await accountButton(page).waitFor();
   return { context, page, problems };
@@ -64,7 +65,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 const pickMode = async (page, mode) => {
   await (await viaMenu(page, page.getByRole("radio", { name: names[mode] }))).click();
   await closeMenu(page);
-  await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
+  await page.getByRole("heading", { level: 2, name: titles[mode] }).waitFor();
 };
 
 test("experience modes switch instantly, persist across reloads and keep the session", { skip }, async () => {
@@ -74,7 +75,7 @@ test("experience modes switch instantly, persist across reloads and keep the ses
       await pickMode(page, mode);
       assert.equal(await page.locator("html").getAttribute("data-mode"), mode);
       await page.reload();
-      await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
+      await page.getByRole("heading", { level: 2, name: titles[mode] }).waitFor();
       await accountButton(page).click();
       assert.equal(await page.getByRole("radio", { name: names[mode] }).getAttribute("aria-checked"), "true");
       await closeMenu(page);
@@ -88,15 +89,17 @@ test("modes expose distinct, honestly labelled content", { skip }, async () => {
   try {
     await pickMode(page, "easy");
     await page.getByRole("link", { name: "Download report" }).waitFor();
-    await page.getByRole("heading", { name: "Security status" }).waitFor();
-    assert.ok(await page.getByText("Security scanning is not connected").isVisible());
+    // Since live dashboards, Easy mode shows the computed security posture instead of a "not connected" notice.
+    await page.getByRole("heading", { name: "Security posture" }).first().waitFor();
     await pickMode(page, "expert");
     await page.getByRole("heading", { name: "MITRE ATT&CK coverage" }).waitFor();
-    assert.ok(await page.getByText("No detections or rules are mapped").isVisible());
-    assert.ok(await page.locator(".chip.planned").first().isVisible());
+    // Live widgets: MITRE coverage is computed from incidents, and simulated data carries a "synthetic" chip.
+    await page.getByText(/No incident is tagged with an ATT&CK technique yet|techniques seen on incidents/).first().waitFor();
+    assert.ok(await page.locator(".chip.synthetic").first().isVisible());
     assert.ok(await page.getByText("Every device and check in this environment is simulated").isVisible());
     await pickMode(page, "professional");
-    await page.getByRole("heading", { name: "CPU, memory and storage" }).waitFor();
+    // Professional leads with live device availability (CPU/memory appear only when Prometheus is connected).
+    await page.getByRole("heading", { name: "Device availability" }).first().waitFor();
   } finally { await context.close(); }
 });
 
@@ -200,10 +203,10 @@ test("Uzbek localization of shell and dashboards", { skip }, async () => {
     await page.goto(web + "/uz/status");
     await (await viaMenu(page, page.getByRole("radio", { name: "Oddiy" }))).click();
     await closeMenu(page);
-    await page.getByRole("heading", { level: 1, name: "IT holatingiz bir qarashda" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "IT holatingiz bir qarashda" }).waitFor();
     await (await viaMenu(page, page.getByRole("radio", { name: "Ekspert" }))).click();
     await closeMenu(page);
-    await page.getByRole("heading", { level: 1, name: "Kiber boshqaruv markazi" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Kiber boshqaruv markazi" }).waitFor();
   } finally { await context.close(); }
 });
 
@@ -259,14 +262,14 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
     await page.waitForURL(web + "/en");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
     await page.goto(web + "/en/status");
-    await page.getByRole("heading", { level: 1, name: titles.easy }).waitFor();
+    await page.getByRole("heading", { level: 2, name: titles.easy }).waitFor();
     assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode")?.value, "easy");
     assert.equal(await accountButton(page).locator(".mode-chip").getAttribute("title"), "Easy", "mode shown on the account button");
 
     // Switching in this browser is the person's own choice and survives a reload.
     await pickMode(page, "expert");
     await page.reload();
-    await page.getByRole("heading", { level: 1, name: titles.expert }).waitFor();
+    await page.getByRole("heading", { level: 2, name: titles.expert }).waitFor();
 
     await accountButton(page).click();
     await page.getByRole("button", { name: "Sign out" }).click();
@@ -286,7 +289,9 @@ test("Nazar home: three zones, each opens its sections and leads back home", { s
       await page.goto(web + "/uz");
       await page.locator(".zone-tile").filter({ hasText: title }).click();
       await page.waitForURL(web + path);
-      // Entering a zone shows its sections as cards, and the sidebar lists only this zone.
+      // Entering a zone shows its sections as cards (wait: the zone page streams in after navigation),
+      // and the sidebar lists only this zone.
+      await page.locator(".section-card").first().waitFor();
       assert.ok(await page.locator(".section-card").count() > 0, `${title} shows its sections`);
       const zoneTab = page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]');
       assert.equal((await zoneTab.textContent()).trim(), title);
