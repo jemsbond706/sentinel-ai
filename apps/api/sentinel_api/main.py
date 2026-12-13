@@ -15,6 +15,8 @@ from .collector_api import router as collector_router
 from .collectors import agent_router as collector_agent_router
 from .collectors import router as collectors_router
 from .dashboard_api import router as dashboard_router
+from .pentest import import_router as pentest_import_router
+from .pentest import router as pentest_router
 from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
@@ -63,6 +65,8 @@ app.include_router(collector_router)
 app.include_router(collectors_router)
 app.include_router(collector_agent_router)
 app.include_router(dashboard_router)
+app.include_router(pentest_router)
+app.include_router(pentest_import_router)
 app.include_router(ai_router)
 app.include_router(knowledge_router)
 app.include_router(knowledge_upload_router)
@@ -113,6 +117,7 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/preferences",
             "/collectors",
             "/collector-agent",
+            "/pentest",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

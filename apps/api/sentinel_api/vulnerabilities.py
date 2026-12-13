@@ -161,6 +161,69 @@ def event(connection, member, vulnerability_id, kind, detail=""):
     )
 
 
+def record(
+    connection,
+    member,
+    *,
+    title: str,
+    description: str,
+    remediation: str,
+    severity: str,
+    cvss: Decimal | None,
+    cvss_vector: str | None,
+    cves: list[str],
+    cwe: str | None,
+    asset_id: UUID | None,
+    source: str = "manual",
+) -> tuple[UUID, bool]:
+    """Insert a finding, or count one more occurrence of the same finding. Returns (id, duplicate)."""
+    digest = fingerprint(title, cves, cwe, asset_id)
+    now = datetime.now(UTC)
+    if (
+        asset_id
+        and not connection.execute(
+            "SELECT 1 FROM assets WHERE org_id = %s AND id = %s",
+            (member.org_id, asset_id),
+        ).fetchone()
+    ):
+        raise problem(404, "asset_not_found")
+    existing = connection.execute(
+        """UPDATE vulnerabilities SET last_seen = %s, occurrences = occurrences + 1, updated_at = %s
+           WHERE org_id = %s AND fingerprint = %s RETURNING id""",
+        (now, now, member.org_id, digest),
+    ).fetchone()
+    if existing:
+        event(connection, member, existing[0], "seen_again", source)
+        return existing[0], True
+    vulnerability_id = uuid4()
+    connection.execute(
+        """INSERT INTO vulnerabilities (org_id, id, fingerprint, title, description, remediation, severity,
+               cvss, cvss_vector, cve, cwe, asset_id, due_at, created_by, first_seen, last_seen, source)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+        (
+            member.org_id,
+            vulnerability_id,
+            digest,
+            title,
+            description,
+            remediation,
+            severity,
+            cvss,
+            cvss_vector,
+            cves,
+            cwe,
+            asset_id,
+            due(severity, now),
+            member.actor_id,
+            now,
+            now,
+            source,
+        ),
+    )
+    event(connection, member, vulnerability_id, "created", severity)
+    return vulnerability_id, False
+
+
 @router.get("")
 def list_vulnerabilities(
     member: Member,
@@ -237,52 +300,23 @@ def create_vulnerability(payload: VulnerabilityInput, member: Admin):
         if payload.cvss is not None
         else payload.severity
     )
-    digest = fingerprint(payload.title, cves, cwe, payload.asset_id)
-    now = datetime.now(UTC)
     with connect_postgres() as connection:
-        if (
-            payload.asset_id
-            and not connection.execute(
-                "SELECT 1 FROM assets WHERE org_id = %s AND id = %s",
-                (member.org_id, payload.asset_id),
-            ).fetchone()
-        ):
-            raise problem(404, "asset_not_found")
-        existing = connection.execute(
-            """UPDATE vulnerabilities SET last_seen = %s, occurrences = occurrences + 1, updated_at = %s
-               WHERE org_id = %s AND fingerprint = %s RETURNING id""",
-            (now, now, member.org_id, digest),
-        ).fetchone()
-        if existing:
-            event(connection, member, existing[0], "seen_again")
-            found = fetch(connection, member.org_id, existing[0])
-            return {**found, "duplicate": True}
-        vulnerability_id = uuid4()
-        connection.execute(
-            """INSERT INTO vulnerabilities (org_id, id, fingerprint, title, description, remediation, severity,
-                   cvss, cvss_vector, cve, cwe, asset_id, due_at, created_by, first_seen, last_seen)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            (
-                member.org_id,
-                vulnerability_id,
-                digest,
-                payload.title,
-                payload.description,
-                payload.remediation,
-                severity,
-                payload.cvss,
-                payload.cvss_vector,
-                cves,
-                cwe,
-                payload.asset_id,
-                due(severity, now),
-                member.actor_id,
-                now,
-                now,
-            ),
+        vulnerability_id, duplicate = record(
+            connection,
+            member,
+            title=payload.title,
+            description=payload.description,
+            remediation=payload.remediation,
+            severity=severity,
+            cvss=payload.cvss,
+            cvss_vector=payload.cvss_vector,
+            cves=cves,
+            cwe=cwe,
+            asset_id=payload.asset_id,
         )
-        event(connection, member, vulnerability_id, "created", severity)
         created = fetch(connection, member.org_id, vulnerability_id)
+    if duplicate:
+        return {**created, "duplicate": True}
     write_event(
         member.org_id,
         "vulns",
