@@ -243,6 +243,9 @@ services:
       OTX_API_KEY: ${OTX_API_KEY:-}
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
       ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
+      NVD_ENABLED: ${NVD_ENABLED:-false}
+      NVD_API_KEY: ${NVD_API_KEY:-}
+      SIGMA_PACKAGE: ${SIGMA_PACKAGE:-core+}
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}

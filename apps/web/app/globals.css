@@ -890,3 +890,21 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .intel-card dl { margin: .3rem 0 0; }
 .integrations-page .chip { white-space: normal; overflow-wrap: anywhere; }
 .integrations-page .inline-form { margin: .4rem 0 0; }
+
+/* Security knowledge: ATT&CK technique pages, CVE/CWE/Sigma views and the standards library */
+.kb-page .kb-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.kb-page .kb-list { list-style: none; margin: .25rem 0 .75rem; padding: 0; display: grid; gap: .35rem; }
+.kb-page .kb-list li { line-height: 1.4; overflow-wrap: anywhere; }
+.kb-page .kb-list li p { margin: .15rem 0 0; }
+.kb-page .kb-columns { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.kb-page .kb-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .5rem 1.25rem; margin: .5rem 0 1rem; }
+.kb-page .kb-results h3, .kb-page h3 { margin: .75rem 0 .25rem; font-size: .85rem; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.kb-page .kb-text { max-width: 75ch; line-height: 1.55; white-space: pre-line; }
+.kb-page .kb-tag { margin-right: .3rem; }
+.kb-page .kb-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+.kb-page .kb-code { max-height: 28rem; overflow: auto; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); font: .78rem/1.45 var(--mono); white-space: pre; }
+.kb-page .kb-blue { border-top: 3px solid #3b82f6; }
+.kb-page .kb-red { border-top: 3px solid #ef4444; }
+.kb-page .kb-standards li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.mitre-cell .mitre-open { display: contents; color: inherit; text-decoration: none; }
+.mitre-cell .mitre-open:hover span { text-decoration: underline; }

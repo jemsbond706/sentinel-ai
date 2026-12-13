@@ -88,7 +88,7 @@ def problem(status: int, code: str, value: str = "") -> HTTPException:
 
 def techniques_of(values: list[str]) -> list[str]:
     try:
-        return mitre.normalize(values)
+        return mitre.validate(values)
     except ValueError as error:
         raise problem(422, "unknown_technique", str(error)) from error
 
@@ -184,11 +184,19 @@ def list_incidents(
     }
 
 
+def catalog_techniques() -> list[dict]:
+    try:
+        with connect_postgres() as connection:
+            return mitre.catalog(connection)["techniques"]
+    except psycopg.Error:
+        return mitre.catalog()["techniques"]
+
+
 @router.get("/catalog")
 def catalog(member: Member):
     return {
         "playbooks": playbooks.catalog(),
-        "techniques": mitre.catalog()["techniques"],
+        "techniques": catalog_techniques(),
     }
 
 
@@ -482,7 +490,7 @@ reference_router = APIRouter(tags=["incidents"], dependencies=[Depends(no_cache)
 
 @reference_router.get("/mitre")
 def mitre_coverage(member: Member):
-    """The ATT&CK subset with how often each technique is tagged on incidents, and which playbooks cover it."""
+    """ATT&CK techniques with how often each technique is tagged on incidents, and which playbooks cover it."""
     with (
         connect_postgres() as connection,
         connection.cursor(row_factory=dict_row) as cursor,
@@ -493,12 +501,12 @@ def mitre_coverage(member: Member):
                FROM incidents, unnest(techniques) AS t WHERE org_id = %s GROUP BY t""",
             (member.org_id,),
         ).fetchall()
+        data = mitre.catalog(connection)
     used = {row["technique"]: row for row in rows}
     covered: dict[str, list[str]] = {}
     for key, value in playbooks.PLAYBOOKS.items():
         for technique in value["techniques"]:
             covered.setdefault(technique, []).append(key)
-    data = mitre.catalog()
     for technique in data["techniques"]:
         hit = used.get(technique["id"])
         technique["incidents"] = hit["total"] if hit else 0

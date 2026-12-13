@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
 
+from . import security_kb as kb
 from . import threat_intel as intel
 from .auth import no_cache
 from .inventory import Member
@@ -32,8 +33,11 @@ def status(member: Member) -> dict:
             ).fetchall()
         }
         worker = connection.execute(
-            """SELECT providers, extract(epoch FROM now() - heartbeat_at)::int FROM intel_status WHERE id = 1"""
+            """SELECT providers, extract(epoch FROM now() - heartbeat_at)::int, nvd FROM intel_status WHERE id = 1"""
         ).fetchone()
+        versions = dict(
+            connection.execute("SELECT feed, version FROM kb_meta").fetchall()
+        )
         cached = connection.execute(
             "SELECT count(*) FROM intel_ip WHERE fetched_at > now() - interval '24 hours'"
         ).fetchone()[0]
@@ -62,6 +66,25 @@ def status(member: Member) -> dict:
                 "strong": False,
                 **feeds.get("epss", {}),
             },
+        ],
+        "knowledge": [
+            {
+                "feed": name,
+                "label": spec["label"],
+                "hours": spec["hours"],
+                "version": versions.get(name),
+                **feeds.get(name, {}),
+            }
+            for name, spec in kb.FEEDS.items()
+        ]
+        + [
+            {
+                "feed": "nvd",
+                "label": "NIST NVD (CVE details)",
+                "enabled": bool(worker and worker[2]),
+                "version": None,
+                **feeds.get("nvd", {}),
+            }
         ],
         "providers": [
             {

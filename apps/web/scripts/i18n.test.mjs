@@ -17,6 +17,7 @@ import { metricsCopy } from "../app/metrics-copy.ts";
 import { webscanCopy } from "../app/webscan-copy.ts";
 import { siemCopy } from "../app/siem-copy.ts";
 import { intelCopy } from "../app/intel-copy.ts";
+import { kbCopy } from "../app/kb-copy.ts";
 
 function flatten(value, prefix = "") {
   if (Array.isArray(value)) return [[prefix + "[]" + value.length, value.every((item) => typeof item === "string" && item.trim())]];
@@ -24,7 +25,7 @@ function flatten(value, prefix = "") {
   return [[prefix, typeof value === "string" ? value.trim().length > 0 : true]];
 }
 
-for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy, metrics: metricsCopy, webscan: webscanCopy, siem: siemCopy, intel: intelCopy })) {
+for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy, metrics: metricsCopy, webscan: webscanCopy, siem: siemCopy, intel: intelCopy, kb: kbCopy })) {
   test(`${name}: every locale has identical, non-empty keys`, () => {
     const reference = flatten(dictionary.en);
     for (const locale of Object.keys(dictionary).filter((key) => key !== "en")) {
