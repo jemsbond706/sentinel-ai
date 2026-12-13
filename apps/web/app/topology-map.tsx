@@ -164,12 +164,22 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     const pad = 90;
     return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2, h: Math.max(...ys) - Math.min(...ys) + pad * 2.4 };
   }, [minX, maxX, minY, maxY, attacked.length, internet.x, internet.y, engagement, red.x, red.y]);
+  // The first render already starts fitted; refit (during render, not in an effect) only when a pentest appears.
   const [view, setView] = useState(bounds);
   const fit = useCallback(() => setView(bounds), [bounds]);
-  const fitted = useRef(false);
-  useEffect(() => { if (!fitted.current) { fitted.current = true; fit(); } }, [fit]);
   const engagementId = engagement?.id;
-  useEffect(() => { if (engagementId) fit(); }, [engagementId]); // eslint-disable-line react-hooks/exhaustive-deps -- refit only when a pentest appears
+  const [fittedFor, setFittedFor] = useState(engagementId);
+  if (engagementId !== fittedFor) {
+    setFittedFor(engagementId);
+    if (engagementId) setView(bounds);
+  }
+  // After "arrange", refit once the refreshed layout arrives (its bounds change).
+  const [refitPending, setRefitPending] = useState(false);
+  const [boundsSeen, setBoundsSeen] = useState(bounds);
+  if (bounds !== boundsSeen) {
+    setBoundsSeen(bounds);
+    if (refitPending) { setRefitPending(false); setView(bounds); }
+  }
 
   const toSvg = (event: { clientX: number; clientY: number }): Point => {
     const el = svg.current; const ctm = el?.getScreenCTM();
@@ -246,7 +256,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const arrange = async () => {
     const ok = await resetLayout(); setMoved({});
     flash(ok ? t.tools.saved : t.tools.failed);
-    if (ok) { router.refresh(); fitted.current = false; }
+    if (ok) { setRefitPending(true); router.refresh(); }
   };
   const restore = async () => {
     const ok = await restoreLinks();
