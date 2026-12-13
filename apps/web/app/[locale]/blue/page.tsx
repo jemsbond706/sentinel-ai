@@ -4,6 +4,7 @@ import { currentSession } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { Direction, Value, loadIncidents } from "../../directions";
 import { homeCopy } from "../../home-copy";
+import { KnowledgeAsk } from "../../knowledge-ask";
 
 export default async function Blue({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -20,6 +21,7 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
           <div className="sec-kpi tone-medium"><dt>{k.untriaged}</dt><dd><Value locale={locale} got={incidents} pick={stat("open")} /></dd></div>
           <div className="sec-kpi tone-ok"><dt>{k.resolved}</dt><dd><Value locale={locale} got={incidents} pick={stat("resolved_30d")} /></dd></div>
         </dl>
+        <KnowledgeAsk locale={locale} category="cyber_defense" title={k.ask} />
       </Direction>
     </AppShell>
   );

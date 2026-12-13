@@ -4,6 +4,7 @@ import { currentSession } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { Direction, Value, loadScope, loadVulns } from "../../directions";
 import { homeCopy } from "../../home-copy";
+import { KnowledgeAsk } from "../../knowledge-ask";
 
 export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -21,6 +22,7 @@ export default async function Red({ params }: { params: Promise<{ locale: string
           <div className="sec-kpi tone-high"><dt>{k.vulns}</dt><dd><Value locale={locale} got={vulns} pick={() => vulns.state === "ok" && vulns.data.stats.active} /></dd></div>
         </dl>
         <p className="banner" role="note">{k.rule}</p>
+        <KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />
       </Direction>
     </AppShell>
   );

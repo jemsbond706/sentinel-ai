@@ -70,8 +70,8 @@ const en = {
     note: "Branch and owner are not recorded yet, so they show —. Alerts come from the simulated monitoring collector." },
   securityKpi: { incidents: "Active incidents", critical: "Critical", vulns: "Open vulnerabilities", overdue: "Past due", syslog: "Syslog errors · 24 h",
     siemAttacks: "Attacks (24 h)", siemAttackers: "Attacking addresses", siemProblems: "Open device problems", siemLink: "Open SIEM", telemetry: "Security telemetry", siemMissing: "No SIEM, endpoint, firewall or identity source is connected: not enough data to judge attacks." },
-  blueKpi: { queue: "Incident queue", untriaged: "Not yet triaged", resolved: "Resolved (30 days)" },
-  redKpi: { active: "Authorizations in force", drafts: "Awaiting approval", vulns: "Open findings", rule: "Testing starts only inside an approved, four-eyes authorization. Nazar does not create exploits or run attacks on its own." },
+  blueKpi: { queue: "Incident queue", untriaged: "Not yet triaged", resolved: "Resolved (30 days)", ask: "Ask the blue team knowledge base (detection, response, hardening)" },
+  redKpi: { active: "Authorizations in force", drafts: "Awaiting approval", vulns: "Open findings", rule: "Testing starts only inside an approved, four-eyes authorization. Nazar does not create exploits or run attacks on its own.", ask: "Ask the red team knowledge base (techniques and how to detect them)" },
   opsKpi: { assets: "Assets", systems: "Systems", schedule: "Check schedule", on: "On", off: "Off" },
 };
 
@@ -110,8 +110,8 @@ const uz: Copy = {
     note: "Filial va mas’ul hali qayd etilmaydi, shuning uchun — ko‘rsatiladi. Ogohlantirishlar simulyatsiya qilingan monitoring kollektoridan keladi." },
   securityKpi: { incidents: "Faol hodisalar", critical: "Kritik", vulns: "Ochiq zaifliklar", overdue: "Muddati o‘tgan", syslog: "Syslog xatolari · 24 soat",
     siemAttacks: "Hujumlar (24 soat)", siemAttackers: "Hujumchi manzillar", siemProblems: "Ochiq qurilma muammolari", siemLink: "SIEM’ni ochish", telemetry: "Xavfsizlik telemetriyasi", siemMissing: "SIEM, endpoint, firewall yoki identifikatsiya manbasi ulanmagan: hujumlarni baholash uchun ma’lumot yetarli emas." },
-  blueKpi: { queue: "Hodisalar navbati", untriaged: "Hali baholanmagan", resolved: "Hal qilingan (30 kun)" },
-  redKpi: { active: "Amaldagi ruxsatlar", drafts: "Tasdiq kutmoqda", vulns: "Ochiq topilmalar", rule: "Sinov faqat tasdiqlangan, to‘rt ko‘z qoidasidan o‘tgan ruxsat doirasida boshlanadi. Nazar exploit yaratmaydi va o‘zi hujum qilmaydi." },
+  blueKpi: { queue: "Hodisalar navbati", untriaged: "Hali baholanmagan", resolved: "Hal qilingan (30 kun)", ask: "Blue team bilim bazasiga savol (aniqlash, javob choralari, mustahkamlash)" },
+  redKpi: { active: "Amaldagi ruxsatlar", drafts: "Tasdiq kutmoqda", vulns: "Ochiq topilmalar", rule: "Sinov faqat tasdiqlangan, to‘rt ko‘z qoidasidan o‘tgan ruxsat doirasida boshlanadi. Nazar exploit yaratmaydi va o‘zi hujum qilmaydi.", ask: "Red team bilim bazasiga savol (usullar va ularni aniqlash)" },
   opsKpi: { assets: "Aktivlar", systems: "Tizimlar", schedule: "Tekshiruv jadvali", on: "Yoqilgan", off: "O‘chiq" },
 };
 
@@ -148,8 +148,8 @@ const ru: Copy = {
     note: "Филиал и ответственный пока не записываются, поэтому показан —. Оповещения приходят от смоделированного коллектора мониторинга." },
   securityKpi: { incidents: "Активные инциденты", critical: "Критические", vulns: "Открытые уязвимости", overdue: "Просрочены", syslog: "Ошибки syslog · 24 ч",
     siemAttacks: "Атаки (24 ч)", siemAttackers: "Атакующие адреса", siemProblems: "Открытые проблемы устройств", siemLink: "Открыть SIEM", telemetry: "Телеметрия безопасности", siemMissing: "Не подключён ни один источник SIEM, endpoint, межсетевого экрана или идентификации: недостаточно данных для оценки атак." },
-  blueKpi: { queue: "Очередь инцидентов", untriaged: "Ещё не оценены", resolved: "Решены (30 дней)" },
-  redKpi: { active: "Действующие разрешения", drafts: "Ждут утверждения", vulns: "Открытые находки", rule: "Тестирование начинается только в рамках утверждённого разрешения по правилу четырёх глаз. Nazar не создаёт эксплойты и не атакует самостоятельно." },
+  blueKpi: { queue: "Очередь инцидентов", untriaged: "Ещё не оценены", resolved: "Решены (30 дней)", ask: "Вопрос к базе знаний blue team (обнаружение, реагирование, усиление защиты)" },
+  redKpi: { active: "Действующие разрешения", drafts: "Ждут утверждения", vulns: "Открытые находки", rule: "Тестирование начинается только в рамках утверждённого разрешения по правилу четырёх глаз. Nazar не создаёт эксплойты и не атакует самостоятельно.", ask: "Вопрос к базе знаний red team (техники и их обнаружение)" },
   opsKpi: { assets: "Активы", systems: "Системы", schedule: "Расписание проверок", on: "Включено", off: "Выключено" },
 };
 

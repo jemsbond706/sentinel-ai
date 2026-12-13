@@ -7,24 +7,24 @@ import type { Locale } from "./messages";
 import { Submit } from "./submit";
 
 /** Question form and evidence-labelled answer. Model text is rendered as plain text, never as HTML. */
-export function KnowledgeAsk({ locale }: { locale: Locale }) {
+export function KnowledgeAsk({ locale, category, title }: { locale: Locale; category?: (typeof categories)[number]; title?: string }) {
   const t = knowledgeCopy[locale];
   const [state, action] = useActionState<AskState, FormData>(askQuestion, {});
   const result = state.result;
   return (
     <section className="panel inventory-panel" aria-labelledby="ask-title">
-      <h2 id="ask-title">{t.ask.title}</h2>
+      <h2 id="ask-title">{title ?? t.ask.title}</h2>
       <form className="inventory-form" action={action}>
         <label className="knowledge-question">{t.ask.question}
           <textarea name="question" required minLength={2} maxLength={1000} rows={2}
             placeholder={t.ask.placeholder} defaultValue={state.question} />
         </label>
-        <label>{t.category}
+        {category ? <input type="hidden" name="category" value={category} /> : <label>{t.category}
           <select name="category" defaultValue="">
             <option value="">{t.all}</option>
             {categories.map((c) => <option key={c} value={c}>{t.categories[c]}</option>)}
           </select>
-        </label>
+        </label>}
         <Submit label={t.ask.submit} pending={t.ask.pending} />
       </form>
       {state.error && <p className="error" role="alert">{state.error === "limited" ? t.ask.limited : t.ask.error}</p>}
