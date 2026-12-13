@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validato
 from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
-from .collector import DEVICES, SimulatedIcmpProvider, discover
+from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
 from .activity import write_event
 from .storage import connect_postgres, connect_redis
@@ -290,29 +290,6 @@ def history(asset_id: UUID, member: Member):
                WHERE org_id = %s AND asset_id = %s ORDER BY observed_at DESC LIMIT 100""",
             (member.org_id, asset_id),
         ).fetchall()
-
-
-@router.get("/topology")
-def topology(member: Member):
-    with (
-        connect_postgres() as connection,
-        connection.cursor(row_factory=dict_row) as cursor,
-    ):
-        rows = cursor.execute(
-            f"""SELECT {ASSET_FIELDS}, latest.reachable FROM assets a {LATEST}
-               WHERE a.org_id = %s AND a.simulated ORDER BY a.address""",
-            (member.org_id,),
-        ).fetchall()
-    ids = {row["address"]: row["id"] for row in rows}
-    return {
-        "nodes": rows,
-        "links": [
-            {"source": ids[device.parent], "target": ids[device.address]}
-            for device in DEVICES
-            if device.parent in ids and device.address in ids
-        ],
-        "simulated": True,
-    }
 
 
 def audit(connection, member, payload, scope, outcome, matched):

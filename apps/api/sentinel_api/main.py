@@ -16,6 +16,7 @@ from .collectors import agent_router as collector_agent_router
 from .collectors import router as collectors_router
 from .dashboard_api import router as dashboard_router
 from .pentest import import_router as pentest_import_router
+from .topology import router as topology_router
 from .pentest import router as pentest_router
 from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
@@ -66,6 +67,7 @@ app.include_router(collectors_router)
 app.include_router(collector_agent_router)
 app.include_router(dashboard_router)
 app.include_router(pentest_router)
+app.include_router(topology_router)
 app.include_router(pentest_import_router)
 app.include_router(ai_router)
 app.include_router(knowledge_router)
