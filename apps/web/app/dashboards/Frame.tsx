@@ -10,10 +10,10 @@ export function Frame({ locale, mode, title, intro, synthetic, help, children, i
   const t = copy[locale];
   return (
     <div className={`dash dash-${mode}`}>
-      <header className="page-head" id={id}>
+      <header className="page-head dash-head" id={id}>
         <div>
           <p className="eyebrow">{t.modes[mode].name}</p>
-          <h1>{title}</h1>
+          <h2 className="dash-title">{title}</h2>
           <p className="muted">{intro}</p>
         </div>
         <RefreshControls label={t.dash.refresh} pending={t.dash.refreshing} autoLabel={t.dash.auto} offLabel={t.dash.off} secondsLabel="s" />

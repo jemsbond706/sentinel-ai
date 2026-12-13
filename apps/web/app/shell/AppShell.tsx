@@ -8,8 +8,10 @@ import { currentSession, signOut } from "../session";
 import { copy } from "../ui-copy";
 import { roadmapModules } from "../modules-copy";
 import { navLabels } from "./labels";
-import { navigation, operatorOnly, type NavId } from "./nav";
-import { ShellClient, type ShellNavGroup } from "./ShellClient";
+import { navEntries, type NavId } from "./nav";
+import { ShellClient, type ShellNavGroup, type ShellNavItem, type ShellZone } from "./ShellClient";
+import { operatorOnlyItems, settingsItems, visibleIn, zoneIds, zones } from "../zones";
+import { zonesCopy } from "../zones-copy";
 
 /** Server half of the application shell: resolves identity, preferences and live status, then hands plain data to the client shell. */
 export async function AppShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -21,15 +23,27 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
 
   const labels = navLabels(locale, mode);
   const operator = Boolean(account && "platform_operator" in account && account.platform_operator);
-  const groups: ShellNavGroup[] = navigation[mode].filter((group) => operator || !operatorOnly.includes(group.id)).map((group) => ({
-    id: group.id,
-    label: t.navGroups[group.id],
-    items: group.items.map((item) => ({
-      id: item.id, icon: item.icon, label: labels[item.id], planned: item.planned,
-      // A planned entry links to its roadmap page once one exists; until then it stays an inert placeholder.
-      href: item.planned && !(roadmapModules as readonly NavId[]).includes(item.id) ? undefined : `/${locale}${item.path}`,
-    })),
+  const z = zonesCopy[locale];
+  const item = (id: NavId, label = labels[id]): ShellNavItem => {
+    const entry = navEntries[id];
+    // A planned entry links to its roadmap page once one exists; until then it stays an inert placeholder.
+    const href = entry.planned && !(roadmapModules as readonly NavId[]).includes(id) ? undefined : `/${locale}${entry.path}`;
+    return { id, icon: entry.icon, label, planned: entry.planned, href };
+  };
+  const shown = (id: NavId) => visibleIn(mode, id, Boolean(navEntries[id].planned));
+  const zoneNav: ShellZone[] = zoneIds.map((id) => ({
+    id, label: z.zones[id].title, icon: zones[id].icon, href: `/${locale}${zones[id].path}`,
+    groups: zones[id].groups.map((group) => ({
+      id: `${id}-${group.id}`, label: z.groups[group.id],
+      items: group.items.filter(shown).map((nav) => item(nav, nav === zones[id].hub ? z.overview : labels[nav])),
+    })).filter((group) => group.items.length),
   }));
+  const settings: ShellNavGroup = {
+    id: "settings", label: z.settings,
+    items: settingsItems.filter((id) => operator || !operatorOnlyItems.includes(id)).map((id) => item(id)),
+  };
+  // Every reachable page, for the command palette and breadcrumbs.
+  const groups: ShellNavGroup[] = [...zoneNav.flatMap((zone) => zone.groups), settings];
 
   const now = isOk(alerts) ? alerts.at : health.at;
   const open = isOk(alerts) ? alerts.data.filter((alert) => !alert.resolved_at) : null;
@@ -38,7 +52,7 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
 
   return (
     <ShellClient
-      locale={locale} mode={mode} theme={theme} groups={groups}
+      locale={locale} mode={mode} theme={theme} groups={groups} zones={zoneNav} settings={settings}
       account={account} role={isOk(access) ? access.data.role : null}
       health={{ api: health.api, detail }}
       notifications={open === null ? null : open.slice(0, 8).map((alert) => ({

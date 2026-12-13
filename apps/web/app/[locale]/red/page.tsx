@@ -15,14 +15,13 @@ export default async function Red({ params }: { params: Promise<{ locale: string
   const count = (status: string) => () => scope.state === "ok" && scope.data.authorizations.filter((a) => a.status === status).length;
   return (
     <AppShell locale={locale}>
-      <Direction locale={locale} id="red">
+      <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         <dl className="sec-kpis">
           <div className="sec-kpi tone-ok"><dt>{k.active}</dt><dd><Value locale={locale} got={scope} pick={count("active")} /></dd></div>
           <div className="sec-kpi tone-medium"><dt>{k.drafts}</dt><dd><Value locale={locale} got={scope} pick={count("draft")} /></dd></div>
           <div className="sec-kpi tone-high"><dt>{k.vulns}</dt><dd><Value locale={locale} got={vulns} pick={() => vulns.state === "ok" && vulns.data.stats.active} /></dd></div>
         </dl>
         <p className="banner" role="note">{k.rule}</p>
-        <KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />
       </Direction>
     </AppShell>
   );

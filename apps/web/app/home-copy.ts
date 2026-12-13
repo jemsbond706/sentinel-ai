@@ -1,55 +1,18 @@
 import type { Locale } from "./messages";
-import type { IconName } from "./shell/Icon";
 
-/** The six directions of Nazar: two columns of three cards on the home page. */
+/** The six direction pages of Nazar; the zones in zones.ts decide where each one is listed. */
 export const sectionIds = ["alerts", "status", "security", "operations", "blue", "red"] as const;
 export type SectionId = (typeof sectionIds)[number];
-export type Column = "monitoring" | "practice";
-
-export const sections: Record<SectionId, { column: Column; path: string; icon: IconName }> = {
-  alerts: { column: "monitoring", path: "/alerts", icon: "bell" },
-  status: { column: "monitoring", path: "/status", icon: "server" },
-  security: { column: "monitoring", path: "/security", icon: "shield" },
-  operations: { column: "practice", path: "/operations", icon: "terminal" },
-  blue: { column: "practice", path: "/blue", icon: "shield" },
-  red: { column: "practice", path: "/red", icon: "target" },
-};
-
-/** Which direction an existing module page belongs to, so every inner page can show where it is. */
-export const moduleSection: Record<string, SectionId> = {
-  monitoring: "status", assets: "status", topology: "status", systems: "status",
-  syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", agents: "security", integrations: "security", "ai-shield": "security",
-  incidents: "blue", playbooks: "blue",
-  scope: "red", webscan: "red", pentest: "red", lab: "red",
-  logs: "operations", configs: "operations", dashboards: "operations",
-};
-
-/** Links from a direction page to the working modules it gathers. `kind` is shown as a label, never implied. */
-export type ModuleLink = { href: string; kind: "live" | "simulated" | "planned" };
-export const sectionModules: Record<SectionId, Record<string, ModuleLink>> = {
-  alerts: { monitoring: { href: "/monitoring", kind: "simulated" }, syslog: { href: "/syslog", kind: "live" }, logs: { href: "/logs", kind: "live" } },
-  status: { assets: { href: "/assets", kind: "live" }, topology: { href: "/topology", kind: "simulated" }, monitoring: { href: "/monitoring", kind: "simulated" }, systems: { href: "/systems", kind: "live" } },
-  security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "live" }, hunting: { href: "/hunting", kind: "live" }, agents: { href: "/agents", kind: "live" }, integrations: { href: "/integrations", kind: "live" } },
-  operations: { assets: { href: "/assets", kind: "live" }, systems: { href: "/systems", kind: "live" }, monitoring: { href: "/monitoring", kind: "simulated" }, logs: { href: "/logs", kind: "live" }, configs: { href: "/configs", kind: "live" } },
-  blue: { incidents: { href: "/incidents", kind: "live" }, playbooks: { href: "/playbooks", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, logs: { href: "/logs", kind: "live" } },
-  red: { scope: { href: "/scope", kind: "live" }, webscan: { href: "/webscan", kind: "live" }, systems: { href: "/systems", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, pentest: { href: "/pentest", kind: "planned" }, lab: { href: "/lab", kind: "planned" } },
-};
 
 type Section = { title: string; card: string; intro: string; planned: string[] };
 
 const en = {
   title: "Nazar",
   tagline: "Monitoring of networks, servers, information systems and cybersecurity, and the practical work of the IT team.",
-  columns: { monitoring: "Monitoring", practice: "Practical work" },
   open: "Open",
   home: "Home",
-  modules: "Working modules", planned: "Planned in this direction", kinds: { live: "Live", simulated: "Demo", planned: "Planned" },
+  planned: "Planned in this direction", kinds: { live: "Live", simulated: "Demo", planned: "Planned" },
   noData: "Not enough data", unavailable: "This data could not be loaded.", forbidden: "Your account has no access to this data.",
-  moduleNames: {
-    monitoring: "Monitoring checks", syslog: "Syslog", logs: "Activity log", assets: "Asset inventory", topology: "Network topology",
-    systems: "Systems and projects", incidents: "Incidents", vulns: "Vulnerabilities", mitre: "MITRE ATT&CK", siem: "SIEM (attacks and device events)", hunting: "Threat hunting (log search)", agents: "AI agent: incidents and proposals",
-    integrations: "Threat intelligence and integrations", playbooks: "Response playbooks", scope: "Scope Manager", webscan: "Web checks (ZAP, passive)", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
-  } as Record<string, string>,
   badges: { open: "{n} open", down: "{n} not responding", active: "{n} active", authorized: "{n} authorizations in force" },
   sections: {
     alerts: { title: "Alerts", card: "Signals from every system", intro: "Every open signal from connected monitoring and security sources in one list, critical and unreviewed first.",
@@ -80,16 +43,10 @@ type Copy = typeof en;
 const uz: Copy = {
   title: "Nazar",
   tagline: "Tarmoq, serverlar, axborot tizimlari va kiberxavfsizlikni kuzatish hamda IT jamoasining amaliy ishlari.",
-  columns: { monitoring: "Monitoring", practice: "Amaliy ishlar" },
   open: "Ochish",
   home: "Bosh sahifa",
-  modules: "Ishlayotgan modullar", planned: "Bu yo‘nalishda rejalashtirilgan", kinds: { live: "Jonli", simulated: "Demo", planned: "Rejada" },
+  planned: "Bu yo‘nalishda rejalashtirilgan", kinds: { live: "Jonli", simulated: "Demo", planned: "Rejada" },
   noData: "Ma’lumot yetarli emas", unavailable: "Ma’lumotni yuklab bo‘lmadi.", forbidden: "Hisobingizda bu ma’lumotga ruxsat yo‘q.",
-  moduleNames: {
-    monitoring: "Monitoring tekshiruvlari", syslog: "Syslog", logs: "Faoliyat logi", assets: "Aktivlar inventari", topology: "Tarmoq topologiyasi",
-    systems: "Tizimlar va loyihalar", incidents: "Hodisalar", vulns: "Zaifliklar", mitre: "MITRE ATT&CK", siem: "SIEM (hujumlar va qurilma hodisalari)", hunting: "Tahdid qidiruvi (loglar)", agents: "AI agent: insidentlar va takliflar",
-    integrations: "Tahdid razvedkasi va integratsiyalar", playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv (ZAP, passiv)", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
-  },
   badges: { open: "{n} ta ochiq", down: "{n} ta javob bermayapti", active: "{n} ta faol", authorized: "{n} ta amaldagi ruxsat" },
   sections: {
     alerts: { title: "Ogohlantirishlar", card: "Barcha tizimlardan kelgan signallar", intro: "Ulangan monitoring va xavfsizlik manbalaridan kelgan barcha ochiq signallar bitta ro‘yxatda: kritik va ko‘rib chiqilmaganlari yuqorida.",
@@ -118,16 +75,10 @@ const uz: Copy = {
 const ru: Copy = {
   title: "Nazar",
   tagline: "Мониторинг сетей, серверов, информационных систем и кибербезопасности и практическая работа IT-команды.",
-  columns: { monitoring: "Мониторинг", practice: "Практическая работа" },
   open: "Открыть",
   home: "Главная",
-  modules: "Работающие модули", planned: "Запланировано в этом направлении", kinds: { live: "Живые", simulated: "Демо", planned: "Запланировано" },
+  planned: "Запланировано в этом направлении", kinds: { live: "Живые", simulated: "Демо", planned: "Запланировано" },
   noData: "Недостаточно данных", unavailable: "Не удалось загрузить данные.", forbidden: "У вашей учётной записи нет доступа к этим данным.",
-  moduleNames: {
-    monitoring: "Проверки мониторинга", syslog: "Syslog", logs: "Журнал действий", assets: "Реестр активов", topology: "Топология сети",
-    systems: "Системы и проекты", incidents: "Инциденты", vulns: "Уязвимости", mitre: "MITRE ATT&CK", siem: "SIEM (атаки и события устройств)", hunting: "Поиск угроз (журналы)", agents: "AI-агент: инциденты и предложения",
-    integrations: "Разведка угроз и интеграции", playbooks: "Сценарии реагирования", scope: "Область разрешений", webscan: "Веб-проверки (ZAP, пассивно)", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
-  },
   badges: { open: "открыто: {n}", down: "не отвечают: {n}", active: "активно: {n}", authorized: "действующих разрешений: {n}" },
   sections: {
     alerts: { title: "Оповещения", card: "Сигналы от всех систем", intro: "Все открытые сигналы от подключённых источников мониторинга и безопасности в одном списке: критичные и непросмотренные сверху.",

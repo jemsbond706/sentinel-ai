@@ -1,6 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { homeCopy, sectionModules, sections, type SectionId } from "./home-copy";
+import { cookies } from "next/headers";
+import { homeCopy, type SectionId } from "./home-copy";
+import { roadmapModules } from "./modules-copy";
+import { modeCookie, parseMode } from "./preferences";
+import { navLabels } from "./shell/labels";
+import { navEntries, type NavId } from "./shell/nav";
+import { visibleIn, zones, type ZoneId } from "./zones";
+import { zonesCopy } from "./zones-copy";
 import type { Locale } from "./messages";
 import type { ScopeAuthorization } from "./scope-copy";
 import type { IncidentStats, VulnStats } from "./secops-copy";
@@ -28,48 +35,78 @@ export function Value({ locale, got, pick }: { locale: Locale; got: Got<unknown>
   return <span className="muted small" title={got.state === "forbidden" ? h.forbidden : h.unavailable}>{h.noData}</span>;
 }
 
-/** Shared frame of the six direction pages: title, intro, live summary, working modules and what is planned. */
-export function Direction({ locale, id, children }: { locale: Locale; id: SectionId; children?: ReactNode }) {
+const hubZone: Partial<Record<SectionId, ZoneId>> = { status: "system", blue: "blue", red: "red" };
+const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "system", operations: "system", security: "blue", blue: "blue", red: "red" };
+
+/**
+ * Frame of a direction page. A zone's main page (status, blue, red) also lists every section of the zone as
+ * cards, grouped as in the sidebar, so entering a zone shows at once what is inside.
+ */
+export async function Direction({ locale, id, children, after }: { locale: Locale; id: SectionId; children?: ReactNode; after?: ReactNode }) {
   const h = homeCopy[locale];
+  const z = zonesCopy[locale];
   const s = h.sections[id];
+  const zone = hubZone[id];
+  const mode = parseMode((await cookies()).get(modeCookie)?.value);
+  const labels = navLabels(locale, mode);
+  const title = zone ? z.zones[zone].title : s.title;
+  const intro = zone ? z.zones[zone].intro : s.intro;
   return (
-    <div className={`direction direction-${id}`}>
-      <header className="page-head">
-        <div><p className="eyebrow">{h.columns[sections[id].column]}</p><h1>{s.title}</h1><p className="muted">{s.intro}</p></div>
+    <div className={`direction direction-${id} zone-${segmentZone[id]}`}>
+      <header className="page-head zone-head">
+        <div>
+          {!zone && <p className="eyebrow">{z.zones[segmentZone[id]].title}</p>}
+          <h1>{zone && <span className="zone-head-icon" aria-hidden="true"><Icon name={zones[zone].icon} size={22} /></span>}{title}</h1>
+          <p className="muted">{intro}</p>
+        </div>
       </header>
       {children}
-      <section className="panel" aria-labelledby={`${id}-modules`}>
-        <h2 id={`${id}-modules`}>{h.modules}</h2>
-        <ul className="module-links" role="list">
-          {Object.entries(sectionModules[id]).map(([key, link]) => (
-            <li key={key}>
-              <Link href={`/${locale}${link.href}`} className={`module-link kind-${link.kind}`}>
-                <span>{h.moduleNames[key] ?? key}</span>
-                <span className={`chip kind-chip kind-${link.kind}`}>{h.kinds[link.kind]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="panel planned-panel" aria-labelledby={`${id}-planned`}>
-        <h2 id={`${id}-planned`}>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></h2>
+      {zone && (
+        <section className="zone-sections" aria-labelledby={`${id}-sections`}>
+          <h2 id={`${id}-sections`} className="sr-only">{z.sections}</h2>
+          {zones[zone].groups.map((group) => {
+            const items = group.items.filter((nav) => nav !== zones[zone].hub && visibleIn(mode, nav, Boolean(navEntries[nav].planned)));
+            if (!items.length) return null;
+            return (
+              <div key={group.id} className="zone-group">
+                <h3>{z.groups[group.id]}</h3>
+                <ul className="section-cards" role="list">
+                  {items.map((nav) => {
+                    const entry = navEntries[nav];
+                    const linked = !entry.planned || (roadmapModules as readonly NavId[]).includes(nav);
+                    const body = (
+                      <>
+                        <span className="section-card-icon" aria-hidden="true"><Icon name={entry.icon} /></span>
+                        <span className="section-card-body">
+                          <span className="section-card-title">{labels[nav]}
+                            {entry.planned && <span className="chip kind-chip kind-planned">{z.planned}</span>}
+                            {demoModules.includes(nav) && <span className="chip kind-chip kind-simulated">{z.demo}</span>}
+                          </span>
+                          <span className="section-card-text">{z.describe[nav]}</span>
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li key={nav}>
+                        {linked ? <Link href={`/${locale}${entry.path}`} className={`section-card${entry.planned ? " is-planned" : ""}`}>{body}</Link>
+                          : <span className={"section-card is-planned"} aria-disabled="true">{body}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
+      )}
+      {after}
+      <details className="panel planned-panel">
+        <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
         <ul>{s.planned.map((line) => <li key={line}>{line}</li>)}</ul>
-      </section>
+      </details>
     </div>
   );
 }
 
-export function HomeCard({ locale, id, badge }: { locale: Locale; id: SectionId; badge?: string | null }) {
-  const h = homeCopy[locale];
-  return (
-    <Link href={`/${locale}${sections[id].path}`} className={`home-card card-${id}`}>
-      <span className="home-card-icon" aria-hidden="true"><Icon name={sections[id].icon} /></span>
-      <span className="home-card-body">
-        <span className="home-card-title">{h.sections[id].title}</span>
-        <span className="home-card-text">{h.sections[id].card}</span>
-        {badge && <span className="chip home-card-badge">{badge}</span>}
-      </span>
-      <span className="home-card-go" aria-hidden="true"><Icon name="right" /></span>
-    </Link>
-  );
-}
+/** Sections whose data still comes from the simulated collector. */
+const demoModules: NavId[] = ["monitoring", "topology"];

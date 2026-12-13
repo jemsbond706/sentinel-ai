@@ -275,44 +275,40 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
   } finally { await context.close(); }
 });
 
-test("Nazar home: two columns, six cards, each opens its page and leads back home", { skip }, async () => {
+test("Nazar home: three zones, each opens its sections and leads back home", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   try {
     await page.goto(web + "/uz");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    const columns = page.locator(".home-column");
-    assert.equal(await columns.count(), 2);
-    assert.deepEqual(await columns.locator("h2").allTextContents(), ["Monitoring", "Amaliy ishlar"]);
-    assert.equal(await page.locator(".home-card").count(), 6);
-    const cards = [
-      ["Ogohlantirishlar", "/uz/alerts"], ["Tizimlar holati", "/uz/status"], ["Kiberxavfsizlik", "/uz/security"],
-      ["Tizimlarni boshqarish", "/uz/operations"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"],
-    ];
-    for (const [title, path] of cards) {
+    assert.equal(await page.locator(".zone-tile").count(), 3);
+    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"]];
+    for (const [title, path] of zones) {
       await page.goto(web + "/uz");
-      await page.locator(".home-card").filter({ hasText: title }).click();
+      await page.locator(".zone-tile").filter({ hasText: title }).click();
       await page.waitForURL(web + path);
+      // Entering a zone shows its sections as cards, and the sidebar lists only this zone.
+      assert.ok(await page.locator(".section-card").count() > 0, `${title} shows its sections`);
+      const zoneTab = page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]');
+      assert.equal((await zoneTab.textContent()).trim(), title);
       const crumbs = page.getByRole("navigation", { name: "Bosh sahifa" });
-      await crumbs.waitFor();
       assert.ok((await crumbs.textContent()).includes(title), `breadcrumb names ${title}`);
       await crumbs.getByRole("link", { name: "Bosh sahifa" }).click();
       await page.waitForURL(web + "/uz");
     }
-    // Existing modules are reached through the new navigation and show which direction they belong to.
+    // Blue sections are not listed inside the System zone, and a section page shows its zone in the breadcrumbs.
     await page.goto(web + "/uz/status");
-    await page.locator(".direction-tail").getByRole("link", { name: /Aktivlar inventari/ }).click();
+    assert.equal(await page.locator(".sidebar").getByRole("link", { name: "SIEM hodisalari" }).count(), 0);
+    await page.locator(".section-card").filter({ hasText: "Qurilmalar inventari" }).click();
     await page.waitForURL(/\/uz\/assets$/);
-    assert.ok((await page.getByRole("navigation", { name: "Bosh sahifa" }).textContent()).includes("Tizimlar holati"));
-    // Phone: every card visible without horizontal scrolling, columns stacked.
+    assert.ok((await page.getByRole("navigation", { name: "Bosh sahifa" }).textContent()).includes("Tizim holati"));
+    // Phone: every tile visible without horizontal scrolling, tiles stacked.
     await page.setViewportSize({ width: 360, height: 760 });
     await page.goto(web + "/uz");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
     assert.ok((await overflow(page)) <= 0, "home overflows at 360px");
-    const boxes = await page.locator(".home-column").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-    assert.ok(boxes[1] > boxes[0], "columns stack on phones");
-    for (const card of await page.locator(".home-card").all()) {
-      const box = await card.boundingBox();
-      assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "card inside the viewport");
+    for (const tile of await page.locator(".zone-tile").all()) {
+      const box = await tile.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "tile inside the viewport");
     }
     assert.deepEqual(problems, []);
   } finally { await context.close(); }

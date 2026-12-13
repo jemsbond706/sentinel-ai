@@ -1,4 +1,3 @@
-import type { Mode } from "../preferences";
 import type { IconName } from "./Icon";
 
 export type NavId =
@@ -10,7 +9,6 @@ export type NavId =
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
-export type NavGroup = { id: "monitoring" | "practice" | "operate" | "infrastructure" | "security" | "ai" | "planned" | "admin"; items: NavEntry[] };
 
 const entries = {
   overview: { id: "overview", icon: "home", path: "" },
@@ -49,37 +47,3 @@ const entries = {
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;
-const pick = (...ids: NavId[]) => ids.map((id) => navEntries[id]);
-
-// Nazar's six directions come first in every mode; the working modules they gather follow.
-const directions: NavGroup[] = [
-  { id: "monitoring", items: pick("overview", "alerts", "status", "security") },
-  { id: "practice", items: pick("operations", "blue", "red") },
-];
-
-export const navigation: Record<Mode, NavGroup[]> = {
-  easy: [
-    ...directions,
-    { id: "operate", items: pick("assets", "siem", "agents", "integrations", "logs", "knowledge") },
-    { id: "admin", items: pick("platform") },
-  ],
-  professional: [
-    ...directions,
-    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "collectors", "configs") },
-    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "hunting", "integrations", "logs") },
-    { id: "ai", items: pick("agents", "knowledge", "aiModels") },
-    { id: "planned", items: pick("dashboards") },
-    { id: "admin", items: pick("platform") },
-  ],
-  expert: [
-    ...directions,
-    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "collectors", "configs") },
-    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "hunting", "integrations", "logs") },
-    { id: "ai", items: pick("agents", "knowledge", "aiModels") },
-    { id: "planned", items: pick("dashboards", "pentest", "aiShield", "learning", "lab") },
-    { id: "admin", items: pick("platform") },
-  ],
-};
-
-/** Groups only some accounts may see; the API enforces the same rule independently. */
-export const operatorOnly: NavGroup["id"][] = ["admin"];

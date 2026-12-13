@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { LanguageSwitch, NazarMark } from "../chrome";
-import { homeCopy, moduleSection, sections, type SectionId } from "../home-copy";
+import { homeCopy } from "../home-copy";
+import { zoneOfPath, type ZoneId } from "../zones";
+import { zonesCopy } from "../zones-copy";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
 import { savePreferences } from "../preferences-actions";
@@ -15,9 +17,10 @@ import type { NavId } from "./nav";
 
 export type ShellNavItem = { id: NavId; icon: IconName; label: string; href?: string; planned?: boolean };
 export type ShellNavGroup = { id: string; label: string; items: ShellNavItem[] };
+export type ShellZone = { id: ZoneId; label: string; icon: IconName; href: string; groups: ShellNavGroup[] };
 export type ShellNotification = { id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
-  locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[];
+  locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[]; zones: ShellZone[]; settings: ShellNavGroup;
   account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
   role: "admin" | "viewer" | null;
   health: { api: "up" | "degraded" | "down"; detail: string };
@@ -53,7 +56,7 @@ function useOutsideClose(open: boolean, close: () => void) {
 }
 
 export function ShellClient(props: ShellProps) {
-  const { locale, mode, theme, groups, account, role, health, notifications, notificationCount, children } = props;
+  const { locale, mode, theme, groups, zones, settings, account, role, health, notifications, notificationCount, children } = props;
   const t = copy[locale];
   const pathname = usePathname();
   const router = useRouter();
@@ -145,13 +148,16 @@ export function ShellClient(props: ShellProps) {
   const visibleGroups = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     const favoriteItems = items.filter((item) => item.href && favorites.includes(item.id));
-    const groupsOut = groups.map((group) => ({
+    // Inside a zone only its sections are listed; a search looks through every zone.
+    const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
+    const source = needle ? groups : [...(zone?.groups ?? []), settings];
+    const groupsOut = source.map((group) => ({
       ...group,
       items: group.items.filter((item) => !needle || item.label.toLowerCase().includes(needle))
         .filter((item) => !(item.href && favorites.includes(item.id) && !needle)),
     })).filter((group) => group.items.length);
     return { favoriteItems: needle ? [] : favoriteItems, groups: groupsOut };
-  }, [groups, items, favorites, filter]);
+  }, [groups, zones, settings, pathname, items, favorites, filter]);
 
   const recentItems = recent.map((id) => items.find((item) => item.id === id && item.href)).filter(Boolean) as ShellNavItem[];
 
@@ -195,6 +201,7 @@ export function ShellClient(props: ShellProps) {
           <span className="sr-only">{t.shell.filterNav}</span>
           <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t.shell.filterNav} autoComplete="off" />
         </label>
+        <ZoneSwitch locale={locale} zones={zones} current={zoneOfPath(pathname)} home={pathname === `/${locale}`} />
         <nav aria-label={t.shell.nav}>
           {visibleGroups.favoriteItems.length > 0 && (
             <div className="nav-group">
@@ -255,7 +262,7 @@ export function ShellClient(props: ShellProps) {
         </header>
         <div className="workspace-body">
           <main id="main" tabIndex={-1} className={`content mode-${mode}`}>
-            <Crumbs locale={locale} pathname={pathname} groups={groups} />
+            <Crumbs locale={locale} pathname={pathname} groups={groups} zones={zones} />
             {children}
           </main>
           {copilot && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
@@ -474,22 +481,34 @@ function CommandPalette({ locale, mode, theme, items, onClose, onMode, onTheme, 
   );
 }
 
-/** Where am I: Home › column › direction › module. Shown on every inner page, with one click back home. */
-function Crumbs({ locale, pathname, groups }: { locale: Locale; pathname: string; groups: ShellNavGroup[] }) {
+/** The three zones, always visible at the top of the sidebar: the current one is highlighted. */
+function ZoneSwitch({ locale, zones, current, home }: { locale: Locale; zones: ShellZone[]; current: ZoneId | null; home: boolean }) {
+  const z = zonesCopy[locale];
+  return (
+    <nav className={`zone-switch${home || !current ? " is-home" : ""}`} aria-label={z.zonesNav}>
+      {zones.map((zone) => (
+        <Link key={zone.id} href={zone.href} className={`zone-tab zone-${zone.id}`} aria-current={current === zone.id ? "true" : undefined} title={zone.label}>
+          <Icon name={zone.icon} size={16} /><span className="nav-label">{zone.label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Where am I: Home › zone › page. Shown on every inner page, with one click back home. */
+function Crumbs({ locale, pathname, groups, zones }: { locale: Locale; pathname: string; groups: ShellNavGroup[]; zones: ShellZone[] }) {
   const h = homeCopy[locale];
   const segment = pathname.split("/")[2] ?? "";
   if (!segment) return null;
-  const direct = (Object.keys(sections) as SectionId[]).find((id) => sections[id].path === `/${segment}`);
-  const section = direct ?? moduleSection[segment];
+  const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
+  const hub = zone && zone.href === `/${locale}/${segment}`;
   const label = groups.flatMap((group) => group.items).find((item) => item.href === `/${locale}/${segment}`)?.label;
   return (
     <nav className="crumbs" aria-label={h.home}>
       <Link href={`/${locale}`} className="crumb-home"><Icon name="home" /> {h.home}</Link>
-      {section && <><span aria-hidden="true">›</span><span>{h.columns[sections[section].column]}</span>
-        <span aria-hidden="true">›</span>
-        {direct ? <span aria-current="page">{h.sections[section].title}</span>
-          : <Link href={`/${locale}${sections[section].path}`}>{h.sections[section].title}</Link>}</>}
-      {!direct && label && <><span aria-hidden="true">›</span><span aria-current="page">{label}</span></>}
+      {zone && <><span aria-hidden="true">›</span>
+        {hub ? <span aria-current="page">{zone.label}</span> : <Link href={zone.href} className={`crumb-zone zone-${zone.id}`}>{zone.label}</Link>}</>}
+      {!hub && label && <><span aria-hidden="true">›</span><span aria-current="page">{label}</span></>}
     </nav>
   );
 }
