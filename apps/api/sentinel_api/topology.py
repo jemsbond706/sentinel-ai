@@ -31,7 +31,14 @@ router = APIRouter(prefix="/topology", route_class=BoundedBodyRoute)
 
 MAX_NODES = 500
 INFRA = ("firewall", "router", "switch")
-SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0, "information": 0}
+SEVERITY_RANK = {
+    "critical": 4,
+    "high": 3,
+    "medium": 2,
+    "low": 1,
+    "info": 0,
+    "information": 0,
+}
 
 
 @dataclass(frozen=True)
@@ -55,7 +62,9 @@ def infer_links(devices: list[Device]) -> list[tuple[str, str]]:
     A subnet without any infrastructure device is joined to the core directly. With no infrastructure
     at all nothing is inferred: Nazar does not guess a network it cannot see.
     """
-    order = sorted(devices, key=lambda d: (ip_address(d.address).version, ip_address(d.address)))
+    order = sorted(
+        devices, key=lambda d: (ip_address(d.address).version, ip_address(d.address))
+    )
     groups: dict[str, list[Device]] = {}
     for device in order:
         groups.setdefault(subnet(device.address), []).append(device)
@@ -73,7 +82,11 @@ def infer_links(devices: list[Device]) -> list[tuple[str, str]]:
         if switch:
             links.append(((gateway or core).id, switch.id))
         for device in members:
-            if device.id in {core.id, getattr(gateway, "id", None), getattr(switch, "id", None)}:
+            if device.id in {
+                core.id,
+                getattr(gateway, "id", None),
+                getattr(switch, "id", None),
+            }:
                 continue
             links.append((hub.id, device.id))
     seen: set[tuple[str, str]] = set()
@@ -99,7 +112,11 @@ def health(node: dict) -> str:
     """One word the map colours by: down, critical, warning, ok or unknown (never checked)."""
     if node["reachable"] is False:
         return "down"
-    if node["incident_severity"] == "critical" or node["vuln_severity"] == "critical" or node["attacks"] >= 10:
+    if (
+        node["incident_severity"] == "critical"
+        or node["vuln_severity"] == "critical"
+        or node["attacks"] >= 10
+    ):
         return "critical"
     if node["alerts"] or node["incidents"] or node["vulns"] or node["attacks"]:
         return "warning"
@@ -111,7 +128,10 @@ def health(node: dict) -> str:
 @router.get("")
 def topology(member: Member):
     org = member.org_id
-    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        connect_postgres() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         nodes = cursor.execute(
             """SELECT a.id::text, a.name, host(a.address) AS address, a.kind, a.simulated,
                       latest.reachable, latest.latency_ms, latest.observed_at, p.x, p.y
@@ -154,7 +174,8 @@ def topology(member: Member):
             (org,),
         ).fetchall()
         stored = cursor.execute(
-            "SELECT a::text, b::text, kind, label FROM topology_links WHERE org_id = %s", (org,)
+            "SELECT a::text, b::text, kind, label FROM topology_links WHERE org_id = %s",
+            (org,),
         ).fetchall()
         engagements = cursor.execute(
             """SELECT id::text, seq, title, state, lead, starts_at, ends_at FROM pentest_engagements
@@ -163,55 +184,114 @@ def topology(member: Member):
             (org,),
         ).fetchall()
         ids = [e["id"] for e in engagements]
-        scope = cursor.execute(
-            """SELECT engagement_id::text, asset_id::text FROM pentest_engagement_assets
+        scope = (
+            cursor.execute(
+                """SELECT engagement_id::text, asset_id::text FROM pentest_engagement_assets
                WHERE org_id = %s AND engagement_id = ANY(%s::uuid[])""",
-            (org, ids),
-        ).fetchall() if ids else []
-        findings = cursor.execute(
-            """SELECT engagement_id::text, id::text, asset_id::text, title, severity, status, created_at
+                (org, ids),
+            ).fetchall()
+            if ids
+            else []
+        )
+        findings = (
+            cursor.execute(
+                """SELECT engagement_id::text, id::text, asset_id::text, title, severity, status, created_at
                FROM pentest_findings WHERE org_id = %s AND engagement_id = ANY(%s::uuid[])
                  AND status <> 'false_positive' ORDER BY created_at""",
-            (org, ids),
-        ).fetchall() if ids else []
-        events = cursor.execute(
-            """SELECT engagement_id::text, action, detail, at FROM pentest_events
+                (org, ids),
+            ).fetchall()
+            if ids
+            else []
+        )
+        events = (
+            cursor.execute(
+                """SELECT engagement_id::text, action, detail, at FROM pentest_events
                WHERE org_id = %s AND engagement_id = ANY(%s::uuid[]) ORDER BY at, id""",
-            (org, ids),
-        ).fetchall() if ids else []
+                (org, ids),
+            ).fetchall()
+            if ids
+            else []
+        )
 
     by_id = {n["id"]: n for n in nodes}
     by_address = {n["address"]: n for n in nodes}
     for node in nodes:
-        node.update(alerts=0, alert_ids=[], incidents=0, incident_severity=None, vulns=0, vuln_severity=None,
-                    overdue=0, attacks=0, attackers=0, problems=[], pentest=[])
+        node.update(
+            alerts=0,
+            alert_ids=[],
+            incidents=0,
+            incident_severity=None,
+            vulns=0,
+            vuln_severity=None,
+            overdue=0,
+            attacks=0,
+            attackers=0,
+            problems=[],
+            pentest=[],
+        )
     for row in alerts:
         node = by_id.get(row["asset_id"])
         if node:
             node["alerts"] += 1
-            node["problems"].append({"kind": "alert", "id": row["id"], "severity": "high", "title": None,
-                                     "at": row["opened_at"], "acknowledged": row["acknowledged_at"] is not None})
+            node["problems"].append(
+                {
+                    "kind": "alert",
+                    "id": row["id"],
+                    "severity": "high",
+                    "title": None,
+                    "at": row["opened_at"],
+                    "acknowledged": row["acknowledged_at"] is not None,
+                }
+            )
     for row in incidents:
         node = by_id.get(row["asset_id"])
         if node:
             node["incidents"] += 1
-            node["incident_severity"] = worst(node["incident_severity"], row["severity"])
-            node["problems"].append({"kind": "incident", "id": row["id"], "ref": incident_ref(row["seq"]),
-                                     "severity": row["severity"], "title": row["title"], "status": row["status"], "at": row["created_at"]})
+            node["incident_severity"] = worst(
+                node["incident_severity"], row["severity"]
+            )
+            node["problems"].append(
+                {
+                    "kind": "incident",
+                    "id": row["id"],
+                    "ref": incident_ref(row["seq"]),
+                    "severity": row["severity"],
+                    "title": row["title"],
+                    "status": row["status"],
+                    "at": row["created_at"],
+                }
+            )
     for row in vulns:
         node = by_id.get(row["asset_id"])
         if node:
             node["vulns"] += 1
             node["overdue"] += int(bool(row["overdue"]))
             node["vuln_severity"] = worst(node["vuln_severity"], row["severity"])
-            node["problems"].append({"kind": "vulnerability", "id": row["id"], "ref": f"VULN-{row['seq']:04d}",
-                                     "severity": row["severity"], "title": row["title"], "overdue": bool(row["overdue"]), "at": row["due_at"]})
+            node["problems"].append(
+                {
+                    "kind": "vulnerability",
+                    "id": row["id"],
+                    "ref": f"VULN-{row['seq']:04d}",
+                    "severity": row["severity"],
+                    "title": row["title"],
+                    "overdue": bool(row["overdue"]),
+                    "at": row["due_at"],
+                }
+            )
     for row in attacks:
         node = by_address.get(row["address"])
         if node:
             node["attacks"], node["attackers"] = row["events"], row["sources"]
-            node["problems"].append({"kind": "attack", "severity": "critical" if row["events"] >= 10 else "high",
-                                     "title": row["last_name"], "source": row["last_source"], "count": row["events"], "at": row["last_at"]})
+            node["problems"].append(
+                {
+                    "kind": "attack",
+                    "severity": "critical" if row["events"] >= 10 else "high",
+                    "title": row["last_name"],
+                    "source": row["last_source"],
+                    "count": row["events"],
+                    "at": row["last_at"],
+                }
+            )
     for row in scope:
         node = by_id.get(row["asset_id"])
         if node:
@@ -222,8 +302,15 @@ def topology(member: Member):
         node["problems"] = node["problems"][:12]
 
     removed = {(r["a"], r["b"]) for r in stored if r["kind"] == "hidden"}
-    manual = [r for r in stored if r["kind"] == "manual" and r["a"] in by_id and r["b"] in by_id]
-    links = [{"source": r["a"], "target": r["b"], "kind": "manual", "label": r["label"]} for r in manual]
+    manual = [
+        r
+        for r in stored
+        if r["kind"] == "manual" and r["a"] in by_id and r["b"] in by_id
+    ]
+    links = [
+        {"source": r["a"], "target": r["b"], "kind": "manual", "label": r["label"]}
+        for r in manual
+    ]
     taken = {(r["a"], r["b"]) for r in manual}
     devices = [Device(n["id"], n["address"], n["kind"]) for n in nodes]
     for a, b in infer_links(devices):
@@ -237,10 +324,15 @@ def topology(member: Member):
         "simulated": bool(nodes) and all(n["simulated"] for n in nodes),
         "truncated": len(nodes) >= MAX_NODES,
         "pentest": [
-            {**e, "ref": engagement_ref(e["seq"]),
-             "assets": [s["asset_id"] for s in scope if s["engagement_id"] == e["id"]],
-             "findings": [f for f in findings if f["engagement_id"] == e["id"]],
-             "events": [v for v in events if v["engagement_id"] == e["id"]]}
+            {
+                **e,
+                "ref": engagement_ref(e["seq"]),
+                "assets": [
+                    s["asset_id"] for s in scope if s["engagement_id"] == e["id"]
+                ],
+                "findings": [f for f in findings if f["engagement_id"] == e["id"]],
+                "events": [v for v in events if v["engagement_id"] == e["id"]],
+            }
             for e in engagements
         ],
         "role": member.role,
@@ -276,8 +368,16 @@ def save_layout(payload: LayoutInput, member: Admin):
 @router.delete("/layout")
 def reset_layout(member: Admin):
     with connect_postgres() as connection:
-        connection.execute("DELETE FROM topology_positions WHERE org_id = %s", (member.org_id,))
-    write_event(member.org_id, "inventory", "topology_layout_reset", "Topology layout reset to automatic", actor=member.username)
+        connection.execute(
+            "DELETE FROM topology_positions WHERE org_id = %s", (member.org_id,)
+        )
+    write_event(
+        member.org_id,
+        "inventory",
+        "topology_layout_reset",
+        "Topology layout reset to automatic",
+        actor=member.username,
+    )
     return {"reset": True}
 
 
@@ -291,11 +391,18 @@ class LinkInput(BaseModel):
 def ordered(payload: LinkInput) -> tuple[UUID, UUID]:
     if payload.source == payload.target:
         raise HTTPException(422, {"code": "same_device"})
-    return (payload.source, payload.target) if str(payload.source) < str(payload.target) else (payload.target, payload.source)
+    return (
+        (payload.source, payload.target)
+        if str(payload.source) < str(payload.target)
+        else (payload.target, payload.source)
+    )
 
 
 def known(connection, org, *ids) -> bool:
-    count = connection.execute("SELECT count(*) FROM assets WHERE org_id = %s AND id = ANY(%s)", (org, list(ids))).fetchone()[0]
+    count = connection.execute(
+        "SELECT count(*) FROM assets WHERE org_id = %s AND id = ANY(%s)",
+        (org, list(ids)),
+    ).fetchone()[0]
     return count == len(set(ids))
 
 
@@ -311,8 +418,14 @@ def add_link(payload: LinkInput, member: Admin):
                created_by = excluded.created_by, created_at = clock_timestamp()""",
             (member.org_id, a, b, payload.label, member.actor_id),
         )
-    write_event(member.org_id, "inventory", "topology_link_added", "Topology link added", actor=member.username,
-                details={"a": str(a), "b": str(b)})
+    write_event(
+        member.org_id,
+        "inventory",
+        "topology_link_added",
+        "Topology link added",
+        actor=member.username,
+        details={"a": str(a), "b": str(b)},
+    )
     return {"source": str(a), "target": str(b), "kind": "manual"}
 
 
@@ -329,8 +442,14 @@ def remove_link(payload: LinkInput, member: Admin):
                created_by = excluded.created_by, created_at = clock_timestamp()""",
             (member.org_id, a, b, member.actor_id),
         )
-    write_event(member.org_id, "inventory", "topology_link_removed", "Topology link removed", actor=member.username,
-                details={"a": str(a), "b": str(b)})
+    write_event(
+        member.org_id,
+        "inventory",
+        "topology_link_removed",
+        "Topology link removed",
+        actor=member.username,
+        details={"a": str(a), "b": str(b)},
+    )
     return {"removed": True}
 
 
@@ -338,6 +457,14 @@ def remove_link(payload: LinkInput, member: Admin):
 def restore_links(member: Admin):
     """Forget every link a person added or removed: back to the inferred map."""
     with connect_postgres() as connection:
-        connection.execute("DELETE FROM topology_links WHERE org_id = %s", (member.org_id,))
-    write_event(member.org_id, "inventory", "topology_links_reset", "Topology links reset to inferred", actor=member.username)
+        connection.execute(
+            "DELETE FROM topology_links WHERE org_id = %s", (member.org_id,)
+        )
+    write_event(
+        member.org_id,
+        "inventory",
+        "topology_links_reset",
+        "Topology links reset to inferred",
+        actor=member.username,
+    )
     return {"reset": True}

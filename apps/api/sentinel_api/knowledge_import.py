@@ -69,8 +69,16 @@ PACK: tuple[PackFile, ...] = tuple(
 )
 
 TITLE_KEYS = (
-    "name", "incident_type", "attack_pattern", "hunt_name", "system", "log_type",
-    "scenario", "instruction", "Instruction", "id",
+    "name",
+    "incident_type",
+    "attack_pattern",
+    "hunt_name",
+    "system",
+    "log_type",
+    "scenario",
+    "instruction",
+    "Instruction",
+    "id",
 )
 
 
@@ -110,10 +118,18 @@ def render(value, depth: int = 0) -> list[str]:
 def to_text(item: PackFile, raw: bytes) -> bytes:
     data = json.loads(raw)
     records = data if isinstance(data, list) else [data]
-    out = [item.title, f"Source: huggingface.co/datasets/{DATASET} ({item.path}), Apache-2.0", ""]
+    out = [
+        item.title,
+        f"Source: huggingface.co/datasets/{DATASET} ({item.path}), Apache-2.0",
+        "",
+    ]
     for number, record in enumerate(records, 1):
         heading = next(
-            (str(record[k]) for k in TITLE_KEYS if isinstance(record, dict) and record.get(k)),
+            (
+                str(record[k])
+                for k in TITLE_KEYS
+                if isinstance(record, dict) and record.get(k)
+            ),
             f"Entry {number}",
         )
         out += [f"== {heading[:160]}", *render(record), ""]
@@ -151,11 +167,19 @@ def run(member: Membership, source_dir: Path | None, token: str) -> int:
     for item in PACK:
         name = Path(item.path).name
         try:
-            raw = (source_dir / name).read_bytes() if source_dir else download(item, token)
+            raw = (
+                (source_dir / name).read_bytes()
+                if source_dir
+                else download(item, token)
+            )
             text = to_text(item, raw)
             created = store_document(
-                member, Path(name).with_suffix(".txt").name, item.title, item.category,
-                "text/plain", text,
+                member,
+                Path(name).with_suffix(".txt").name,
+                item.title,
+                item.category,
+                "text/plain",
+                text,
             )
         except HTTPException as error:
             if error.status_code == 409:
@@ -169,7 +193,11 @@ def run(member: Membership, source_dir: Path | None, token: str) -> int:
             print(f"FAIL   {item.title}: {error}", file=sys.stderr)
             continue
         embed_document(member.org_id, member.actor_id, UUID(created["id"]))
-        flagged = f", {created['flagged_chunks']} flagged" if created["flagged_chunks"] else ""
+        flagged = (
+            f", {created['flagged_chunks']} flagged"
+            if created["flagged_chunks"]
+            else ""
+        )
         print(f"added  {item.title}: {created['chunks']} chunks{flagged}")
     return failures
 
@@ -178,7 +206,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("slug", help="organization slug")
     parser.add_argument("username", help="administrator recorded as the uploader")
-    parser.add_argument("--from-dir", type=Path, help="import JSON files already downloaded here")
+    parser.add_argument(
+        "--from-dir", type=Path, help="import JSON files already downloaded here"
+    )
     args = parser.parse_args()
     token = os.getenv("HF_TOKEN", "").strip()
     if args.from_dir is None and not token:
