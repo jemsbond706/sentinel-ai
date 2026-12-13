@@ -15,9 +15,10 @@ async function json<T>(path: string): Promise<T | null> {
 
 const has = (value: boolean | null | undefined): State => (value === null || value === undefined ? "unknown" : value ? "done" : "missing");
 
-/** What feeds Nazar: each source with its real state, a hint on how to connect it and where. Never a guess. */
-export async function ConnectPanel({ locale }: { locale: Locale }) {
-  const t = zonesCopy[locale].connect;
+export type ConnectRow = { key: Key; state: State; href: string };
+
+/** Real state of every source that feeds Nazar, in the order a new team should connect them. */
+export async function loadConnect(): Promise<ConnectRow[]> {
   const [assets, systems, syslog, collectors, metrics, webscans, intel, telegram] = await Promise.all([
     loadAssets(), loadSystems(), loadSyslog(),
     json<{ collectors: unknown[] }>("/collectors"),
@@ -26,7 +27,7 @@ export async function ConnectPanel({ locale }: { locale: Locale }) {
     json<{ providers: { configured: boolean; keyless: boolean }[] }>("/intel/status"),
     json<{ linked: boolean }>("/telegram/link"),
   ]);
-  const rows: { key: Key; state: State; href: string }[] = [
+  return [
     { key: "assets", state: has(isOk(assets) ? assets.data.length > 0 : null), href: "/assets" },
     { key: "systems", state: has(systems.state === "ok" ? systems.data.systems.length > 0 : null), href: "/systems" },
     { key: "collectors", state: has(collectors ? collectors.collectors.length > 0 : null), href: "/collectors" },
@@ -36,6 +37,12 @@ export async function ConnectPanel({ locale }: { locale: Locale }) {
     { key: "intel", state: has(intel ? intel.providers.some((p) => p.configured && !p.keyless) : null), href: "/integrations" },
     { key: "telegram", state: has(telegram ? telegram.linked : null), href: "/account/telegram" },
   ];
+}
+
+/** What feeds Nazar: each source with its real state, a hint on how to connect it and where. Never a guess. */
+export async function ConnectPanel({ locale }: { locale: Locale }) {
+  const t = zonesCopy[locale].connect;
+  const rows = await loadConnect();
   const done = rows.filter((r) => r.state === "done").length;
   return (
     <section className="panel connect-panel" aria-labelledby="connect-title">

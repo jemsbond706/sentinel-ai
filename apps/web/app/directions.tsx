@@ -72,7 +72,7 @@ export async function Direction({ locale, id, children, after }: { locale: Local
             return (
               <div key={group.id} className="zone-group">
                 <h3>{z.groups[group.id]}</h3>
-                <ul className="section-cards" role="list">
+                <ul className={`section-cards${mode === "expert" ? " compact" : ""}`} role="list">
                   {items.map((nav) => {
                     const entry = navEntries[nav];
                     const linked = !entry.planned || (roadmapModules as readonly NavId[]).includes(nav);

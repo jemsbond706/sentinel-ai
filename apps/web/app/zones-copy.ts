@@ -15,6 +15,23 @@ const en = {
   attention: "Needs attention",
   calm: "All quiet",
   feed: { title: "Needs attention now", empty: "Nothing needs attention right now.", all: "Show all", incidents: "Incidents", alerts: "Alerts", down: "Not responding" },
+  setup: { label: "Setup: {done} of {total} sources connected", next: "Next step:", list: "Full list" },
+  hero: {
+    meaning: "What it means:", next: "What to do next", nothing: "Nothing to do right now.",
+    sev: { critical: "Critical", high: "High", medium: "Medium", low: "Low", other: "Other" },
+    blue: {
+      gauge: "Security score", gaugeHint: "100 is best. Points are taken off for open vulnerabilities and incidents; the higher, the safer.",
+      donut: "Active incidents by severity", donutHint: "Each slice is a group of incidents. Red ones are the most dangerous: look at them first.",
+      verdictCritical: "{n} critical incidents are waiting for review", verdictActive: "{n} incidents are active, none critical", verdictCalm: "No active incidents",
+      stepCritical: "Start with the most severe: {title}", stepTriage: "Review {n} incidents nobody has looked at yet", stepSyslog: "Connect firewall syslog: attacks are not visible yet",
+    },
+    red: {
+      donut: "Open findings by severity", donutHint: "Findings are weaknesses found by tests. Fix the red (critical) ones first.",
+      overdue: "Past due", overdueHint: "Findings whose fix deadline has already passed.",
+      verdictCritical: "Fix {n} critical findings first", verdictOpen: "{n} findings are open", verdictCalm: "No open findings",
+      stepScope: "Create a written authorization before any test", stepOverdue: "Assign owners to {n} past-due findings", stepCritical: "Open the critical findings",
+    },
+  },
   zones: {
     system: { title: "System status", tagline: "Network, servers, devices and services", intro: "Is everything up? Devices, servers, information systems, checks and logs of the whole infrastructure." },
     blue: { title: "Blue Team", tagline: "Defence: detection and response", intro: "Attack signals, SIEM, incidents and response playbooks: find a threat and stop it." },
@@ -78,6 +95,23 @@ const uz: Copy = {
   attention: "E’tibor talab qiladi",
   calm: "Hammasi joyida",
   feed: { title: "Hozir e’tibor talab qiladi", empty: "Hozircha e’tibor talab qiladigan narsa yo‘q.", all: "Hammasini ko‘rish", incidents: "Hodisalar", alerts: "Ogohlantirishlar", down: "Javob bermayapti" },
+  setup: { label: "Sozlash: {total} tadan {done} tasi ulangan", next: "Keyingi qadam:", list: "To‘liq ro‘yxat" },
+  hero: {
+    meaning: "Bu nima degani:", next: "Nima qilish kerak", nothing: "Hozircha qiladigan ish yo‘q.",
+    sev: { critical: "Kritik", high: "Yuqori", medium: "O‘rta", low: "Past", other: "Boshqa" },
+    blue: {
+      gauge: "Xavfsizlik balli", gaugeHint: "100 — eng yaxshi. Ochiq zaifliklar va hodisalar uchun ball ayiriladi: ball qancha baland bo‘lsa, shuncha xavfsiz.",
+      donut: "Faol hodisalar darajasi", donutHint: "Har bir bo‘lak — hodisalar guruhi. Qizillari eng xavfli: avval ularni ko‘ring.",
+      verdictCritical: "{n} ta kritik hodisa ko‘rib chiqilishini kutmoqda", verdictActive: "{n} ta faol hodisa bor, kritik yo‘q", verdictCalm: "Faol hodisa yo‘q",
+      stepCritical: "Eng xavflisidan boshlang: {title}", stepTriage: "Hali hech kim ko‘rmagan {n} ta hodisani ko‘rib chiqing", stepSyslog: "Firewall syslog’ini ulang: hujumlar hali ko‘rinmayapti",
+    },
+    red: {
+      donut: "Ochiq topilmalar darajasi", donutHint: "Topilma — sinovda aniqlangan zaif joy. Avval qizil (kritik) topilmalarni tuzating.",
+      overdue: "Muddati o‘tgan", overdueHint: "Tuzatish muddati allaqachon o‘tib ketgan topilmalar.",
+      verdictCritical: "Avval {n} ta kritik topilmani tuzating", verdictOpen: "{n} ta ochiq topilma bor", verdictCalm: "Ochiq topilma yo‘q",
+      stepScope: "Har qanday sinovdan oldin yozma ruxsat yarating", stepOverdue: "Muddati o‘tgan {n} ta topilmaga mas’ul tayinlang", stepCritical: "Kritik topilmalarni ochish",
+    },
+  },
   zones: {
     system: { title: "Tizim holati", tagline: "Tarmoq, serverlar, qurilmalar va xizmatlar", intro: "Hammasi ishlayaptimi? Butun infratuzilmaning qurilmalari, serverlari, axborot tizimlari, tekshiruvlari va loglari." },
     blue: { title: "Blue Team", tagline: "Himoya: aniqlash va javob choralari", intro: "Hujum signallari, SIEM, hodisalar va javob ssenariylari: tahdidni topish va to‘xtatish." },
@@ -139,6 +173,23 @@ const ru: Copy = {
   attention: "Требует внимания",
   calm: "Всё спокойно",
   feed: { title: "Требует внимания сейчас", empty: "Сейчас ничего не требует внимания.", all: "Показать все", incidents: "Инциденты", alerts: "Оповещения", down: "Не отвечает" },
+  setup: { label: "Настройка: подключено {done} из {total}", next: "Следующий шаг:", list: "Весь список" },
+  hero: {
+    meaning: "Что это значит:", next: "Что сделать дальше", nothing: "Сейчас делать ничего не нужно.",
+    sev: { critical: "Критический", high: "Высокий", medium: "Средний", low: "Низкий", other: "Другие" },
+    blue: {
+      gauge: "Оценка безопасности", gaugeHint: "100 — лучше всего. Баллы снимаются за открытые уязвимости и инциденты: чем выше, тем безопаснее.",
+      donut: "Активные инциденты по уровню", donutHint: "Каждый сегмент — группа инцидентов. Красные самые опасные: начните с них.",
+      verdictCritical: "Критических инцидентов ждут разбора: {n}", verdictActive: "Активных инцидентов: {n}, критических нет", verdictCalm: "Активных инцидентов нет",
+      stepCritical: "Начните с самого опасного: {title}", stepTriage: "Разберите инциденты, которые ещё никто не смотрел: {n}", stepSyslog: "Подключите syslog межсетевого экрана: атаки пока не видны",
+    },
+    red: {
+      donut: "Открытые находки по уровню", donutHint: "Находка — слабое место, найденное проверкой. Сначала исправьте красные (критические).",
+      overdue: "Просрочены", overdueHint: "Находки, срок исправления которых уже прошёл.",
+      verdictCritical: "Сначала исправьте критические находки: {n}", verdictOpen: "Открытых находок: {n}", verdictCalm: "Открытых находок нет",
+      stepScope: "Перед любой проверкой оформите письменное разрешение", stepOverdue: "Назначьте ответственных за просроченные находки: {n}", stepCritical: "Открыть критические находки",
+    },
+  },
   zones: {
     system: { title: "Состояние систем", tagline: "Сеть, серверы, устройства и сервисы", intro: "Всё ли работает? Устройства, серверы, информационные системы, проверки и журналы всей инфраструктуры." },
     blue: { title: "Blue Team", tagline: "Защита: обнаружение и реагирование", intro: "Сигналы атак, SIEM, инциденты и сценарии реагирования: найти угрозу и остановить её." },

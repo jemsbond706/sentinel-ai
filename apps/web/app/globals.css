@@ -992,3 +992,47 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 .risk-matrix td.risk-medium { color: var(--c-medium); }
 .risk-matrix td.risk-low { color: var(--c-info); }
 .risk-matrix .chip { margin-left: .4rem; font-size: .6rem; }
+
+/* ---------- zone hero: the verdict, its pictures and what to do next ---------- */
+.zone-hero { --tone: var(--c-healthy); display: grid; gap: .9rem; padding: 1.1rem 1.2rem; border: 1px solid var(--border);
+  border-top: 3px solid var(--tone); border-radius: calc(var(--radius) * 2);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--tone) 9%, var(--surface)) 0%, var(--surface) 60%); }
+.zone-hero.hero-warn { --tone: var(--c-high); } .zone-hero.hero-critical { --tone: var(--c-critical); }
+.hero-verdict { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: clamp(1.1rem, 2vw, 1.45rem); font-weight: 750; }
+.hero-dot { width: .8rem; height: .8rem; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 22%, transparent); flex: none; }
+.hero-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; align-items: start; }
+.hero-visual { margin: 0; display: grid; gap: .5rem; align-content: start; padding: .8rem .9rem; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 45%, transparent); border: 1px solid var(--border); }
+.hero-visual figcaption { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.hero-visual .gauge { width: 12rem; }
+.hero-hint { margin: 0; font-size: .82rem; color: var(--text-2); line-height: 1.45; }
+.hero-hint b { color: var(--text); }
+.hero-number { margin: 0; font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero-number.warn { color: var(--c-high); }
+.hero-steps h3 { margin: 0 0 .5rem; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--zone, var(--accent)); }
+.hero-steps ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: .45rem; }
+.hero-steps li { counter-increment: step; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .5rem; align-items: start; }
+.hero-steps li::before { content: counter(step); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  font-weight: 800; font-size: .8rem; color: var(--bg); background: var(--zone, var(--accent)); }
+.hero-steps a { color: var(--text); font-weight: 600; text-decoration: none; line-height: 1.4; padding-top: .1rem; }
+.hero-steps a:hover { color: var(--zone, var(--accent)); text-decoration: underline; }
+
+/* Expert: sections as a compact list of links, the sidebar already names them. */
+.section-cards.compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .4rem; }
+.section-cards.compact .section-card { padding: .45rem .6rem; align-items: center; gap: .5rem; }
+.section-cards.compact .section-card-icon { width: 1.6rem; height: 1.6rem; }
+.section-cards.compact .section-card-text { display: none; }
+.section-cards.compact .section-card-title { font-size: .85rem; font-weight: 650; }
+
+/* Simple mode: larger, calmer section cards for people new to the field. */
+.content.mode-easy .section-card { padding: 1rem 1.05rem; }
+.content.mode-easy .section-card-title { font-size: 1.02rem; }
+.content.mode-easy .section-card-text { font-size: .88rem; }
+
+/* Home: how far setup is, and the next source to connect. */
+.setup-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: -.4rem 0 1.1rem; padding: .6rem .9rem;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface); font-size: .88rem; }
+.setup-strip a { font-weight: 650; }
+.setup-strip > a.muted { margin-left: auto; font-weight: 500; }
+.setup-meter { width: 7rem; height: .45rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; flex: none; }
+.setup-meter i { display: block; height: 100%; background: var(--c-healthy); }

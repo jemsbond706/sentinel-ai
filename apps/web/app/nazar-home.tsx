@@ -1,5 +1,9 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { isOk, loadAlerts, loadAssets } from "./api";
+import { loadConnect } from "./connect-panel";
+import { modeCookie, parseMode } from "./preferences";
+import { fill } from "./zone-hero";
 import { loadActiveIncidents, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
 import { formatWhen } from "./secops-ui";
 import type { Locale } from "./messages";
@@ -16,9 +20,13 @@ type Stat = { label: string; value: number | null; warn?: boolean };
 export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
-  const [alerts, assets, systems, incidents, siem, scope, vulns] = await Promise.all([
+  const mode = parseMode((await cookies()).get(modeCookie)?.value);
+  const [alerts, assets, systems, incidents, siem, scope, vulns, sources] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
+    mode === "expert" ? Promise.resolve(null) : loadConnect(),
   ]);
+  const done = sources?.filter((r) => r.state === "done").length ?? 0;
+  const nextSource = sources?.find((r) => r.state === "missing");
   const ok = <T,>(got: { state: string; data?: T }) => (got.state === "ok" ? (got.data as T) : null);
   const openAlerts = isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at).length : null;
   const inc = ok(incidents)?.stats ?? null;
@@ -48,6 +56,15 @@ export async function NazarHome({ locale }: { locale: Locale }) {
         <h1>{z.homeTitle}</h1>
         <p className="muted">{z.homeTagline}</p>
       </header>
+      {sources && nextSource && (
+        // A new team sees how far setup is and the one next thing to connect; Expert mode skips this.
+        <p className="setup-strip">
+          <span className="setup-meter" aria-hidden="true"><i style={{ width: `${(done / sources.length) * 100}%` }} /></span>
+          <b>{fill(z.setup.label, { done, total: sources.length })}</b>
+          <span>{z.setup.next} <Link href={`/${locale}${nextSource.href}`}>{z.connect.items[nextSource.key].name} →</Link></span>
+          <Link href={`/${locale}/status#connect-title`} className="muted">{z.setup.list}</Link>
+        </p>
+      )}
       <ul className="zone-tiles" role="list">
         {zoneIds.map((id) => {
           const zone = zones[id];
