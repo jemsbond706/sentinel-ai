@@ -261,7 +261,7 @@ export function ShellClient(props: ShellProps) {
           </div>
         </header>
         <div className="workspace-body">
-          <main id="main" tabIndex={-1} className={`content mode-${mode}`}>
+          <main id="main" tabIndex={-1} className={`content mode-${mode}${zoneOfPath(pathname) ? ` in-zone zone-${zoneOfPath(pathname)}` : ""}`}>
             <Crumbs locale={locale} pathname={pathname} groups={groups} zones={zones} />
             {children}
           </main>

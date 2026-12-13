@@ -134,7 +134,7 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
       await pickMode(page, mode);
       for (const [width, height] of [[320, 700], [375, 812], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]]) {
         await page.setViewportSize({ width, height });
-        for (const path of ["/en", "/en/status", "/en/alerts", "/en/security", "/en/operations", "/en/blue", "/en/red", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
+        for (const path of ["/en", "/en/status", "/en/alerts", "/en/operations", "/en/blue", "/en/red", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
           await page.goto(web + path);
           await page.locator("main#main").waitFor();
           assert.ok((await overflow(page)) <= 0, `${mode} ${path} at ${width}px overflows`);

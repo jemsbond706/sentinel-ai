@@ -24,7 +24,7 @@ export const zones: Record<ZoneId, Zone> = {
   blue: {
     hub: "blue", path: "/blue", icon: "shield",
     groups: [
-      { id: "detect", items: ["blue", "security", "siem", "hunting", "integrations"] },
+      { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
       { id: "respond", items: ["incidents", "playbooks", "agents"] },
       { id: "learn", items: ["mitre", "aiShield", "learning"] },
     ],

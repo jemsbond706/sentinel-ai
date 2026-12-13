@@ -10,7 +10,7 @@ import { visibleIn, zones, type ZoneId } from "./zones";
 import { zonesCopy } from "./zones-copy";
 import type { Locale } from "./messages";
 import type { ScopeAuthorization } from "./scope-copy";
-import type { IncidentStats, VulnStats } from "./secops-copy";
+import type { Incident, IncidentStats, VulnStats } from "./secops-copy";
 import { inventoryRequest } from "./session";
 import { Icon } from "./shell/Icon";
 
@@ -22,6 +22,8 @@ async function get<T>(path: string): Promise<Got<T>> {
 }
 
 export const loadIncidents = () => get<{ stats: IncidentStats }>("/incidents?limit=1");
+/** The most urgent open incidents first (the API orders by severity, then newest). */
+export const loadActiveIncidents = (limit = 5) => get<{ stats: IncidentStats; incidents: Incident[] }>(`/incidents?active=true&limit=${limit}`);
 export const loadVulns = () => get<{ stats: VulnStats }>("/vulnerabilities?limit=1");
 export const loadScope = () => get<{ authorizations: ScopeAuthorization[] }>("/scope/authorizations");
 export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?limit=1");
@@ -100,10 +102,10 @@ export async function Direction({ locale, id, children, after }: { locale: Local
         </section>
       )}
       {after}
-      <details className="panel planned-panel">
+      {mode === "expert" && <details className="panel planned-panel">
         <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
         <ul>{s.planned.map((line) => <li key={line}>{line}</li>)}</ul>
-      </details>
+      </details>}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { isOk, loadAlerts, loadAssets } from "./api";
-import { loadIncidents, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
+import { loadActiveIncidents, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
+import { formatWhen } from "./secops-ui";
 import type { Locale } from "./messages";
+import { secopsCopy, type Incident } from "./secops-copy";
 import { navLabels } from "./shell/labels";
 import { navEntries } from "./shell/nav";
 import { Icon } from "./shell/Icon";
@@ -15,7 +17,7 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const [alerts, assets, systems, incidents, siem, scope, vulns] = await Promise.all([
-    loadAlerts(), loadAssets(), loadSystems(), loadIncidents(), loadSiem(), loadScope(), loadVulns(),
+    loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
   ]);
   const ok = <T,>(got: { state: string; data?: T }) => (got.state === "ok" ? (got.data as T) : null);
   const openAlerts = isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at).length : null;
@@ -76,6 +78,45 @@ export async function NazarHome({ locale }: { locale: Locale }) {
           );
         })}
       </ul>
+      <AttentionFeed locale={locale} alerts={isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at) : []}
+        incidents={ok(incidents)?.incidents ?? []} />
     </div>
+  );
+}
+
+type OpenAlert = { id: string; device_name: string; opened_at: string; asset_id: string; acknowledged_at: string | null };
+
+/** What needs a person now: the most severe open incidents and the devices that stopped answering. */
+function AttentionFeed({ locale, alerts, incidents }: { locale: Locale; alerts: OpenAlert[]; incidents: Incident[] }) {
+  const z = zonesCopy[locale];
+  const sec = secopsCopy[locale];
+  const when = formatWhen(locale);
+  const shownAlerts = alerts.filter((a) => !a.acknowledged_at).slice(0, 4);
+  return (
+    <section className="attention" aria-labelledby="attention-title">
+      <h2 id="attention-title">{z.feed.title}</h2>
+      {!incidents.length && !shownAlerts.length ? <p className="muted">{z.feed.empty}</p> : (
+        <div className="attention-cols">
+          <div className="attention-col zone-blue">
+            <h3>{z.feed.incidents} <Link href={`/${locale}/incidents`}>{z.feed.all} →</Link></h3>
+            <ul role="list">{incidents.map((i) => (
+              <li key={i.id}><Link href={`/${locale}/incidents/${i.id}`} className="attention-row">
+                <span className={`chip sev sev-${i.severity}`}>{sec.severity[i.severity]}</span>
+                <span className="attention-text"><b>{i.title}</b><small>{i.ref} · {sec.incidents.status[i.status]} · {when(i.created_at)}</small></span>
+              </Link></li>
+            ))}</ul>
+          </div>
+          <div className="attention-col zone-system">
+            <h3>{z.feed.alerts} <Link href={`/${locale}/alerts`}>{z.feed.all} →</Link></h3>
+            {shownAlerts.length ? <ul role="list">{shownAlerts.map((a) => (
+              <li key={a.id}><Link href={`/${locale}/assets?asset=${a.asset_id}`} className="attention-row">
+                <span className="chip sev sev-high">{z.feed.down}</span>
+                <span className="attention-text"><b>{a.device_name}</b><small>{when(a.opened_at)}</small></span>
+              </Link></li>
+            ))}</ul> : <p className="muted small">{z.feed.empty}</p>}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

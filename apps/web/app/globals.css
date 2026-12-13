@@ -875,6 +875,29 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 .connect-state.is-done { color: var(--c-healthy); } .connect-state.is-missing { color: var(--c-high); }
 .dash-title { margin: 0; font-size: 1.25rem; }
 
+/* Every page inside a zone carries the zone colour: a bar beside the title and the panel headings. */
+.content.in-zone .page-head:not(.dash-head) { border-left: 4px solid var(--zone); padding-left: .85rem; }
+.content.in-zone .panel h2, .content.in-zone .eyebrow { color: var(--zone); }
+.content.in-zone .crumbs .crumb-zone { color: var(--zone); font-weight: 650; }
+
+/* Home: what needs a person now. */
+.attention { margin-top: 1.5rem; }
+.attention > h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin: 0 0 .7rem;
+  padding-bottom: .4rem; border-bottom: 1px solid var(--border-strong); }
+.attention-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; }
+.attention-col h3 { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 0 0 .45rem; font-size: .9rem; color: var(--zone); }
+.attention-col h3 a { font-size: .78rem; font-weight: 600; color: var(--text-2); }
+.attention-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.attention-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem; align-items: center; padding: .55rem .7rem;
+  border: 1px solid var(--border); border-left: 3px solid var(--zone); border-radius: var(--radius); background: var(--surface); color: inherit; text-decoration: none; }
+.attention-row:hover, .attention-row:focus-visible { border-color: var(--zone); background: var(--surface-2); }
+.attention-row .chip { justify-self: start; }
+.attention-text { display: grid; min-width: 0; }
+.attention-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.attention-text small { color: var(--text-2); font-size: .75rem; }
+@media (max-width: 64rem) { .attention-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 30rem) { .attention-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; } }
+
 /* ---------- breadcrumbs and direction pages ---------- */
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .78rem; color: var(--text-2); margin: 0 0 .6rem; }
 .crumbs a { color: var(--text-2); }

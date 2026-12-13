@@ -14,6 +14,7 @@ const en = {
   noData: "—",
   attention: "Needs attention",
   calm: "All quiet",
+  feed: { title: "Needs attention now", empty: "Nothing needs attention right now.", all: "Show all", incidents: "Incidents", alerts: "Alerts", down: "Not responding" },
   zones: {
     system: { title: "System status", tagline: "Network, servers, devices and services", intro: "Is everything up? Devices, servers, information systems, checks and logs of the whole infrastructure." },
     blue: { title: "Blue Team", tagline: "Defence: detection and response", intro: "Attack signals, SIEM, incidents and response playbooks: find a threat and stop it." },
@@ -76,6 +77,7 @@ const uz: Copy = {
   noData: "—",
   attention: "E’tibor talab qiladi",
   calm: "Hammasi joyida",
+  feed: { title: "Hozir e’tibor talab qiladi", empty: "Hozircha e’tibor talab qiladigan narsa yo‘q.", all: "Hammasini ko‘rish", incidents: "Hodisalar", alerts: "Ogohlantirishlar", down: "Javob bermayapti" },
   zones: {
     system: { title: "Tizim holati", tagline: "Tarmoq, serverlar, qurilmalar va xizmatlar", intro: "Hammasi ishlayaptimi? Butun infratuzilmaning qurilmalari, serverlari, axborot tizimlari, tekshiruvlari va loglari." },
     blue: { title: "Blue Team", tagline: "Himoya: aniqlash va javob choralari", intro: "Hujum signallari, SIEM, hodisalar va javob ssenariylari: tahdidni topish va to‘xtatish." },
@@ -136,6 +138,7 @@ const ru: Copy = {
   noData: "—",
   attention: "Требует внимания",
   calm: "Всё спокойно",
+  feed: { title: "Требует внимания сейчас", empty: "Сейчас ничего не требует внимания.", all: "Показать все", incidents: "Инциденты", alerts: "Оповещения", down: "Не отвечает" },
   zones: {
     system: { title: "Состояние систем", tagline: "Сеть, серверы, устройства и сервисы", intro: "Всё ли работает? Устройства, серверы, информационные системы, проверки и журналы всей инфраструктуры." },
     blue: { title: "Blue Team", tagline: "Защита: обнаружение и реагирование", intro: "Сигналы атак, SIEM, инциденты и сценарии реагирования: найти угрозу и остановить её." },
