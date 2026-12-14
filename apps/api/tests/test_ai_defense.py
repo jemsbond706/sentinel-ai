@@ -36,7 +36,7 @@ class DetectorTests(unittest.TestCase):
             self.assertIn("jailbreak", categories(text), text)
 
     def test_secrets_are_critical_and_personal_data_is_flagged(self):
-        found = ai_guard.inspect("deploy with AKIAABCDEFGHIJKLMNOP please")
+        found = ai_guard.inspect("deploy with AKIAIOSFODNN7EXAMPLE please")
         self.assertEqual(found[0].category, "secret_leak")
         self.assertEqual(found[0].severity, "critical")
         personal = ai_guard.inspect("Customer card 4111 1111 1111 1111 needs a refund")
