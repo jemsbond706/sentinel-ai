@@ -21,6 +21,7 @@ import { collectorsCopy } from "../app/collectors-copy.ts";
 import { dashboardCopy } from "../app/dashboard-copy.ts";
 import { zonesCopy } from "../app/zones-copy.ts";
 import { topologyCopy } from "../app/topology-copy.ts";
+import { aiCopy } from "../app/ai-defense-copy.ts";
 
 function flatten(value, prefix = "") {
   if (Array.isArray(value)) return [[prefix + "[]" + value.length, value.every((item) => typeof item === "string" && item.trim())]];
@@ -28,7 +29,7 @@ function flatten(value, prefix = "") {
   return [[prefix, typeof value === "string" ? value.trim().length > 0 : true]];
 }
 
-for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy, metrics: metricsCopy, webscan: webscanCopy, siem: siemCopy, intel: intelCopy, collectors: collectorsCopy, dashboard: dashboardCopy, zones: zonesCopy, topology: topologyCopy })) {
+for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy, metrics: metricsCopy, webscan: webscanCopy, siem: siemCopy, intel: intelCopy, collectors: collectorsCopy, dashboard: dashboardCopy, zones: zonesCopy, topology: topologyCopy, aiDefense: aiCopy })) {
   test(`${name}: every locale has identical, non-empty keys`, () => {
     const reference = flatten(dictionary.en);
     for (const locale of Object.keys(dictionary).filter((key) => key !== "en")) {
@@ -47,4 +48,6 @@ test("template placeholders are preserved across locales", () => {
   };
   walk(copy.en, copy.uz, "ui");
   walk(copy.en, copy.ru, "ui.ru");
+  walk(aiCopy.en, aiCopy.uz, "aiDefense");
+  walk(aiCopy.en, aiCopy.ru, "aiDefense.ru");
 });

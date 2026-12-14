@@ -278,13 +278,13 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
   } finally { await context.close(); }
 });
 
-test("Nazar home: three zones, each opens its sections and leads back home", { skip }, async () => {
+test("Nazar home: four zones, each opens its sections and leads back home", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   try {
     await page.goto(web + "/uz");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    assert.equal(await page.locator(".zone-tile").count(), 3);
-    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"]];
+    assert.equal(await page.locator(".zone-tile").count(), 4);
+    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"], ["AI Defense", "/uz/ai-defense"]];
     for (const [title, path] of zones) {
       await page.goto(web + "/uz");
       await page.locator(".zone-tile").filter({ hasText: title }).click();
