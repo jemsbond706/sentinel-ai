@@ -150,7 +150,7 @@ export function ShellClient(props: ShellProps) {
     const favoriteItems = items.filter((item) => item.href && favorites.includes(item.id));
     // Inside a zone only its sections are listed; a search looks through every zone.
     const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
-    const source = needle ? groups : [...(zone?.groups ?? []), settings];
+    const source = (needle ? groups : [...(zone?.groups ?? []), settings]).filter((group) => group.items.length);
     const groupsOut = source.map((group) => ({
       ...group,
       items: group.items.filter((item) => !needle || item.label.toLowerCase().includes(needle))
@@ -201,7 +201,7 @@ export function ShellClient(props: ShellProps) {
           <span className="sr-only">{t.shell.filterNav}</span>
           <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t.shell.filterNav} autoComplete="off" />
         </label>
-        <ZoneSwitch locale={locale} zones={zones} current={zoneOfPath(pathname)} home={pathname === `/${locale}`} />
+        <ZoneSwitch locale={locale} zones={zones} current={zoneOfPath(pathname)} />
         <nav aria-label={t.shell.nav}>
           {visibleGroups.favoriteItems.length > 0 && (
             <div className="nav-group">
@@ -481,11 +481,11 @@ function CommandPalette({ locale, mode, theme, items, onClose, onMode, onTheme, 
   );
 }
 
-/** The three zones, always visible at the top of the sidebar: the current one is highlighted. */
-function ZoneSwitch({ locale, zones, current, home }: { locale: Locale; zones: ShellZone[]; current: ZoneId | null; home: boolean }) {
+/** The four zones, always visible at the top of the sidebar: the current one is highlighted. */
+function ZoneSwitch({ locale, zones, current }: { locale: Locale; zones: ShellZone[]; current: ZoneId | null }) {
   const z = zonesCopy[locale];
   return (
-    <nav className={`zone-switch${home || !current ? " is-home" : ""}`} aria-label={z.zonesNav}>
+    <nav className="zone-switch" aria-label={z.zonesNav}>
       {zones.map((zone) => (
         <Link key={zone.id} href={zone.href} className={`zone-tab zone-${zone.id}`} aria-current={current === zone.id ? "true" : undefined} title={zone.label}>
           <Icon name={zone.icon} size={16} /><span className="nav-label">{zone.label}</span>

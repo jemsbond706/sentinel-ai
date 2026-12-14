@@ -5,7 +5,7 @@ export type NavId =
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
-  | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations";
+  | "ai" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -28,6 +28,7 @@ const entries = {
   integrations: { id: "integrations", icon: "network", path: "/integrations" },
   systems: { id: "systems", icon: "layers", path: "/systems" },
   platform: { id: "platform", icon: "user", path: "/platform" },
+  ai: { id: "ai", icon: "bot", path: "/ai" },
   knowledge: { id: "knowledge", icon: "book", path: "/knowledge" },
   aiModels: { id: "aiModels", icon: "bot", path: "/ai-models" },
   incidents: { id: "incidents", icon: "alert", path: "/incidents" },

@@ -786,12 +786,14 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .home-head h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: .12em; margin: 0; }
 .home-head p { margin: .35rem 0 0; max-width: 48rem; }
 /* ---------- three zones: System status, Blue Team, Red Team ---------- */
-.zone-system { --zone: #2dd4bf; } .zone-blue { --zone: #3b82f6; } .zone-red { --zone: #ef4444; }
+.zone-system { --zone: #2dd4bf; } .zone-blue { --zone: #3b82f6; } .zone-red { --zone: #ef4444; } .zone-ai { --zone: #a78bfa; }
 html[data-theme="enterprise-light"] .zone-system { --zone: #0f766e; }
 html[data-theme="enterprise-light"] .zone-blue { --zone: #1d4ed8; }
 html[data-theme="enterprise-light"] .zone-red { --zone: #b91c1c; }
+html[data-theme="enterprise-light"] .zone-ai { --zone: #6d28d9; }
 
-.zone-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.zone-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+@media (min-width: 110rem) { .zone-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .zone-tiles > li { display: flex; min-width: 0; }
 .zone-tile { position: relative; flex: 1; display: flex; flex-direction: column; gap: .7rem; min-height: 22rem; padding: 1.4rem 1.35rem 1.2rem;
   border: 1px solid var(--border); border-top: 4px solid var(--zone); border-radius: calc(var(--radius) * 2); overflow: hidden;
@@ -816,7 +818,8 @@ html[data-theme="enterprise-light"] .zone-red { --zone: #b91c1c; }
 .zone-tile-inside small { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--zone); }
 .zone-tile-go { margin-top: auto; display: inline-flex; align-items: center; gap: .35rem; align-self: flex-start; padding: .5rem 1rem;
   border-radius: var(--radius); font-weight: 700; color: var(--bg); background: var(--zone); }
-@media (max-width: 64rem) { .zone-tiles { grid-template-columns: minmax(0, 1fr); } .zone-tile { min-height: 0; } }
+@media (max-width: 64rem) { .zone-tiles { grid-template-columns: minmax(0, 1fr); } }
+.zone-tile { min-height: 0; }
 @media (max-width: 30rem) {
   .zone-tile-stats { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .zone-stat { grid-template-columns: 3rem minmax(0, 1fr); align-items: center; padding: .4rem .6rem; }
@@ -824,15 +827,14 @@ html[data-theme="enterprise-light"] .zone-red { --zone: #b91c1c; }
 }
 
 /* Sidebar: the three zones on top, then the sections of the current zone only. */
-.zone-switch, .sidebar > nav.zone-switch { display: grid; gap: .3rem; flex: none; }
-.zone-switch:not(.is-home) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.zone-tab { display: flex; align-items: center; gap: .55rem; padding: .55rem .6rem; border-radius: var(--radius); border: 1px solid var(--border);
-  color: var(--text-2); text-decoration: none; font-weight: 650; font-size: .85rem; min-width: 0; }
+.zone-switch, .sidebar > nav.zone-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; flex: none; }
+.zone-tab { display: flex; align-items: center; gap: .45rem; padding: .5rem .55rem; border-radius: var(--radius); border: 1px solid var(--border);
+  color: var(--text-2); text-decoration: none; font-weight: 650; font-size: .78rem; min-width: 0; }
+.sidebar .zone-switch .zone-tab .nav-label { min-width: 0; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; }
 .zone-tab .icon { color: var(--zone); flex: none; }
 .zone-tab:hover { color: var(--text); border-color: var(--zone); }
-.zone-tab[aria-current="true"] { color: var(--text); border-color: var(--zone); background: color-mix(in srgb, var(--zone) 18%, transparent); }
-.zone-switch:not(.is-home) .zone-tab { flex-direction: column; justify-content: center; gap: .2rem; padding: .45rem .2rem; font-size: .66rem; text-align: center; }
-.zone-switch:not(.is-home) .zone-tab .nav-label { max-width: 100%; }
+.zone-tab[aria-current="true"] { color: var(--text); border-color: var(--zone); background: color-mix(in srgb, var(--zone) 18%, transparent);
+  box-shadow: inset 3px 0 0 var(--zone); }
 .is-collapsed .zone-switch { grid-template-columns: minmax(0, 1fr); }
 .is-collapsed .zone-tab .nav-label { display: none; }
 

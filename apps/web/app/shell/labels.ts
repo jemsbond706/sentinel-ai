@@ -12,7 +12,7 @@ export function navLabels(locale: Locale, mode: Mode): Record<NavId, string> {
   const h = homeCopy[locale];
   return {
     overview: h.home, alerts: h.sections.alerts.title, status: h.sections.status.title, security: h.sections.security.title,
-    operations: h.sections.operations.title, blue: h.sections.blue.title, red: h.sections.red.title,
+    operations: h.sections.operations.title, blue: h.sections.blue.title, red: h.sections.red.title, ai: h.sections.ai.title,
     monitoring: monitoringCopy[locale].title,
     assets: mode === "easy" ? t.nav.devices : inventoryCopy[locale].title,
     topology: inventoryCopy[locale].topology,

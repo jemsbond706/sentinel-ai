@@ -134,7 +134,7 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
       await pickMode(page, mode);
       for (const [width, height] of [[320, 700], [375, 812], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]]) {
         await page.setViewportSize({ width, height });
-        for (const path of ["/en", "/en/status", "/en/alerts", "/en/operations", "/en/blue", "/en/red", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
+        for (const path of ["/en", "/en/status", "/en/alerts", "/en/operations", "/en/blue", "/en/red", "/en/ai", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
           await page.goto(web + path);
           await page.locator("main#main").waitFor();
           assert.ok((await overflow(page)) <= 0, `${mode} ${path} at ${width}px overflows`);
@@ -275,13 +275,13 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
   } finally { await context.close(); }
 });
 
-test("Nazar home: three zones, each opens its sections and leads back home", { skip }, async () => {
+test("Nazar home: four zones, each opens its sections and leads back home", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   try {
     await page.goto(web + "/uz");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    assert.equal(await page.locator(".zone-tile").count(), 3);
-    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"]];
+    assert.equal(await page.locator(".zone-tile").count(), 4);
+    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"], ["AI markazi", "/uz/ai"]];
     for (const [title, path] of zones) {
       await page.goto(web + "/uz");
       await page.locator(".zone-tile").filter({ hasText: title }).click();
@@ -301,6 +301,9 @@ test("Nazar home: three zones, each opens its sections and leads back home", { s
     await page.locator(".section-card").filter({ hasText: "Qurilmalar inventari" }).click();
     await page.waitForURL(/\/uz\/assets$/);
     assert.ok((await page.getByRole("navigation", { name: "Bosh sahifa" }).textContent()).includes("Tizim holati"));
+    // AI pages belong to the AI zone: the zone tab stays highlighted, so the frame never changes shape.
+    await page.goto(web + "/uz/knowledge");
+    assert.equal((await page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]').textContent()).trim(), "AI markazi");
     // Phone: every tile visible without horizontal scrolling, tiles stacked.
     await page.setViewportSize({ width: 360, height: 760 });
     await page.goto(web + "/uz");

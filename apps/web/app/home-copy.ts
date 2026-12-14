@@ -1,7 +1,7 @@
 import type { Locale } from "./messages";
 
 /** The six direction pages of Nazar; the zones in zones.ts decide where each one is listed. */
-export const sectionIds = ["alerts", "status", "security", "operations", "blue", "red"] as const;
+export const sectionIds = ["alerts", "status", "security", "operations", "blue", "red", "ai"] as const;
 export type SectionId = (typeof sectionIds)[number];
 
 type Section = { title: string; card: string; intro: string; planned: string[] };
@@ -27,6 +27,8 @@ const en = {
       planned: ["Triage → investigation → approved response → recovery check → final report", "Linked alerts, evidence and team notes on every incident card", "Open a linked Systems management task when a technical fix is needed"] },
     red: { title: "Red Team", card: "Authorized pentest and retest", intro: "Authorized security testing: written permission, approved assets and scope, findings and retests.",
       planned: ["Engagement cards with written permission, assets, window and owners", "Findings with safe evidence, business impact, fix recommendation and owner", "Import of reports from approved tools; no exploit creation or autonomous attacks"] },
+    ai: { title: "AI center", card: "Assistant, knowledge base and models", intro: "The local AI assistant, the documents it answers from, the models it runs on and the actions it proposes.",
+      planned: [] },
   } satisfies Record<SectionId, Section>,
   alertsTable: { level: "Level", time: "Opened", branch: "Branch", asset: "Asset", source: "Source", status: "Status", owner: "Owner",
     monitoring: "Monitoring", availability: "Availability", open: "Open", acknowledged: "Reviewed", none: "No open alerts.",
@@ -61,6 +63,8 @@ const uz: Copy = {
       planned: ["Baholash → tekshiruv → tasdiqlangan choralar → tiklanishni tekshirish → yakuniy hisobot", "Har bir hodisa kartasida bog‘langan signallar, dalillar va jamoa izohlari", "Texnik tuzatish kerak bo‘lsa, Tizimlarni boshqarishda bog‘langan vazifa ochiladi"] },
     red: { title: "Red Team", card: "Ruxsatli pentest va qayta tekshiruv", intro: "Ruxsatli xavfsizlik sinovlari: yozma ruxsat, tasdiqlangan aktivlar va doira, topilmalar va qayta tekshiruv.",
       planned: ["Sinov kartasi: yozma ruxsat, aktivlar, vaqt oralig‘i va mas’ullar", "Topilma: xavfsiz dalil, biznes ta’siri, tuzatish tavsiyasi va mas’ul", "Tasdiqlangan vositalar hisobotini import qilish; exploit yaratish va avtonom hujum yo‘q"] },
+    ai: { title: "AI markazi", card: "Yordamchi, bilimlar bazasi va modellar", intro: "Mahalliy AI yordamchi, u javob beradigan hujjatlar, u ishlaydigan modellar va u taklif qiladigan harakatlar.",
+      planned: [] },
   },
   alertsTable: { level: "Daraja", time: "Ochilgan", branch: "Filial", asset: "Aktiv", source: "Manba", status: "Holat", owner: "Mas’ul",
     monitoring: "Monitoring", availability: "Mavjudlik", open: "Ochiq", acknowledged: "Ko‘rib chiqilgan", none: "Ochiq ogohlantirish yo‘q.",
@@ -93,6 +97,8 @@ const ru: Copy = {
       planned: ["Оценка → расследование → утверждённые меры → проверка восстановления → итоговый отчёт", "Связанные сигналы, доказательства и заметки команды в карточке инцидента", "Открытие связанной задачи управления системами, если нужно техническое исправление"] },
     red: { title: "Red Team", card: "Разрешённый пентест и перепроверка", intro: "Разрешённое тестирование безопасности: письменное разрешение, утверждённые активы и область, находки и перепроверка.",
       planned: ["Карточка проверки: письменное разрешение, активы, окно и ответственные", "Находка: безопасные доказательства, влияние на бизнес, рекомендация и ответственный", "Импорт отчётов одобренных инструментов; без создания эксплойтов и автономных атак"] },
+    ai: { title: "Центр AI", card: "Ассистент, база знаний и модели", intro: "Локальный AI-ассистент, документы, на которые он опирается, модели, на которых он работает, и действия, которые он предлагает.",
+      planned: [] },
   },
   alertsTable: { level: "Уровень", time: "Открыто", branch: "Филиал", asset: "Актив", source: "Источник", status: "Состояние", owner: "Ответственный",
     monitoring: "Мониторинг", availability: "Доступность", open: "Открыто", acknowledged: "Просмотрено", none: "Открытых оповещений нет.",

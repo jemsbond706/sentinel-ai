@@ -3,10 +3,10 @@ import type { IconName } from "./shell/Icon";
 import type { NavId } from "./shell/nav";
 
 /**
- * Nazar has three zones. The home page shows one tile per zone; inside a zone the sidebar shows only that
+ * Nazar has four zones. The home page shows one tile per zone; inside a zone the sidebar shows only that
  * zone's sections, so a person always knows where they are and what belongs together.
  */
-export const zoneIds = ["system", "blue", "red"] as const;
+export const zoneIds = ["system", "blue", "red", "ai"] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
 export type ZoneGroup = { id: string; items: NavId[] };
@@ -25,8 +25,8 @@ export const zones: Record<ZoneId, Zone> = {
     hub: "blue", path: "/blue", icon: "shield",
     groups: [
       { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
-      { id: "respond", items: ["incidents", "playbooks", "agents"] },
-      { id: "learn", items: ["mitre", "aiShield", "learning"] },
+      { id: "respond", items: ["incidents", "playbooks"] },
+      { id: "learn", items: ["mitre", "learning"] },
     ],
   },
   red: {
@@ -37,10 +37,18 @@ export const zones: Record<ZoneId, Zone> = {
       { id: "findings", items: ["vulns"] },
     ],
   },
+  ai: {
+    hub: "ai", path: "/ai", icon: "bot",
+    groups: [
+      { id: "assistant", items: ["ai", "knowledge"] },
+      { id: "automation", items: ["agents"] },
+      { id: "models", items: ["aiModels", "aiShield"] },
+    ],
+  },
 };
 
-/** Sections outside the three zones: shared settings, shown at the bottom of the sidebar. */
-export const settingsItems: NavId[] = ["knowledge", "aiModels", "platform"];
+/** Sections outside the zones: platform settings, shown at the bottom of the sidebar. */
+export const settingsItems: NavId[] = ["platform"];
 export const operatorOnlyItems: NavId[] = ["platform"];
 
 /** Simple mode keeps the everyday sections; Expert also lists modules that are still planned. */
@@ -57,7 +65,8 @@ const segmentZone: Record<string, ZoneId> = {
   status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
   blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
-  playbooks: "blue", agents: "blue", mitre: "blue", "ai-shield": "blue", learning: "blue",
+  playbooks: "blue", mitre: "blue", learning: "blue",
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
+  ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };
 export const zoneOfPath = (pathname: string): ZoneId | null => segmentZone[pathname.split("/")[2] ?? ""] ?? null;

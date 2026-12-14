@@ -30,6 +30,23 @@ export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?li
 export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: unknown[]; open_problems: unknown[] }>("/siem/summary?hours=24");
 export const loadSystems = () => get<{ systems: unknown[] }>("/systems");
 
+/** The AI zone: provider state, use in the last day, knowledge base size and agent proposals. */
+export type AiStatus = { provider: string; reachable: boolean; error: string | null; selected: { chat: string | null; embedding: string | null }; models: { name: string }[] };
+export type AiUsage = { totals: { operation: string; requests: number; errors: number; avg_ms: number }[] };
+export const loadAiStatus = () => get<AiStatus>("/ai/status");
+export const loadAiUsage = () => get<AiUsage>("/ai/usage");
+export const loadKnowledgeDocs = () => get<{ chunk_count: number; status: string }[]>("/knowledge/documents");
+export const loadAgent = () => get<{ proposals: { state: string }[] }>("/agent");
+/** Questions asked (chat requests) in the last day and their average answer time in seconds. */
+export function aiQuestions(usage: AiUsage | null) {
+  const chat = usage?.totals.filter((row) => row.operation === "chat") ?? [];
+  const requests = chat.reduce((sum, row) => sum + row.requests, 0);
+  const seconds = requests ? chat.reduce((sum, row) => sum + row.avg_ms * row.requests, 0) / requests / 1000 : null;
+  return { requests, seconds };
+}
+export const aiHealth = (status: AiStatus | null): "ready" | "down" | "off" =>
+  !status || status.provider === "disabled" ? "off" : status.reachable ? "ready" : "down";
+
 /** A number, or an honest word when it is not available: never a made-up zero. */
 export function Value({ locale, got, pick }: { locale: Locale; got: Got<unknown>; pick: () => ReactNode }) {
   const h = homeCopy[locale];
@@ -37,8 +54,8 @@ export function Value({ locale, got, pick }: { locale: Locale; got: Got<unknown>
   return <span className="muted small" title={got.state === "forbidden" ? h.forbidden : h.unavailable}>{h.noData}</span>;
 }
 
-const hubZone: Partial<Record<SectionId, ZoneId>> = { status: "system", blue: "blue", red: "red" };
-const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "system", operations: "system", security: "blue", blue: "blue", red: "red" };
+const hubZone: Partial<Record<SectionId, ZoneId>> = { status: "system", blue: "blue", red: "red", ai: "ai" };
+const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "system", operations: "system", security: "blue", blue: "blue", red: "red", ai: "ai" };
 
 /**
  * Frame of a direction page. A zone's main page (status, blue, red) also lists every section of the zone as
@@ -102,7 +119,7 @@ export async function Direction({ locale, id, children, after }: { locale: Local
         </section>
       )}
       {after}
-      {mode === "expert" && <details className="panel planned-panel">
+      {mode === "expert" && s.planned.length > 0 && <details className="panel planned-panel">
         <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
         <ul>{s.planned.map((line) => <li key={line}>{line}</li>)}</ul>
       </details>}

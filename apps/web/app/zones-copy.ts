@@ -31,21 +31,31 @@ const en = {
       verdictCritical: "Fix {n} critical findings first", verdictOpen: "{n} findings are open", verdictCalm: "No open findings",
       stepScope: "Create a written authorization before any test", stepOverdue: "Assign owners to {n} past-due findings", stepCritical: "Open the critical findings",
     },
+    ai: {
+      ready: "AI is ready and works locally", down: "The AI model server is not answering", off: "AI is turned off",
+      docs: "Knowledge base", docsHint: "Documents the assistant answers from. The more of your own documents, the more precise the answers.", docsUnit: "documents · {chunks} passages",
+      usage: "Questions · 24 h", usageHint: "How many times the AI was used in the last day, and how long an answer took on average.", usageUnit: "avg {sec} s per answer",
+      proposals: "AI proposals waiting", proposalsHint: "Actions the AI suggests (for example blocking an attacking IP). Nothing is done until a person approves.",
+      stepDown: "Check the model server on the AI models page", stepDocs: "Upload your first documents to the knowledge base", stepProposals: "Decide on {n} AI proposals", stepAsk: "Ask the assistant a question below",
+    },
   },
   zones: {
     system: { title: "System status", tagline: "Network, servers, devices and services", intro: "Is everything up? Devices, servers, information systems, checks and logs of the whole infrastructure." },
     blue: { title: "Blue Team", tagline: "Defence: detection and response", intro: "Attack signals, SIEM, incidents and response playbooks: find a threat and stop it." },
     red: { title: "Red Team", tagline: "Authorized testing and findings", intro: "Authorized security tests inside an approved scope, findings and their retest. No exploits, no autonomous attacks." },
+    ai: { title: "AI center", tagline: "Assistant, knowledge base and models", intro: "The local AI assistant: what it knows, which models it runs on and which actions it proposes. Nothing leaves your network and nothing happens without a person’s approval." },
   },
   groups: {
     overview: "State", infra: "Infrastructure", manage: "Management and logs",
     detect: "Detection", respond: "Response", learn: "Knowledge and analysis",
     plan: "Authorization", test: "Testing", findings: "Findings",
+    assistant: "Assistant", automation: "Automation", models: "Models and protection",
   } as Record<string, string>,
   stats: {
     alerts: "Open alerts", assets: "Devices", systems: "Systems",
     incidents: "Active incidents", untriaged: "Not triaged", attacks: "Attacks · 24 h",
     authorized: "Authorizations in force", drafts: "Awaiting approval", findings: "Open findings",
+    docs: "Documents", questions: "Questions · 24 h", proposals: "Proposals waiting",
   },
   describe: {
     status: "Dashboard of servers and devices", alerts: "Every open signal in one list", monitoring: "Availability checks and history",
@@ -59,7 +69,7 @@ const en = {
     red: "Authorizations, findings and the red team knowledge base", scope: "Written permission and approved targets",
     webscan: "Passive web application checks (ZAP)", pentest: "Engagements, findings and report import", lab: "Isolated practice lab",
     vulns: "Vulnerabilities and pentest findings with owners and deadlines",
-    knowledge: "Documents the AI answers from", aiModels: "Local AI models", platform: "Organizations, accounts and operators",
+    ai: "Assistant, knowledge and models at a glance", knowledge: "Documents the AI answers from", aiModels: "Local AI models", platform: "Organizations, accounts and operators",
   } as Record<string, string>,
   connect: {
     title: "What to connect",
@@ -111,21 +121,31 @@ const uz: Copy = {
       verdictCritical: "Avval {n} ta kritik topilmani tuzating", verdictOpen: "{n} ta ochiq topilma bor", verdictCalm: "Ochiq topilma yo‘q",
       stepScope: "Har qanday sinovdan oldin yozma ruxsat yarating", stepOverdue: "Muddati o‘tgan {n} ta topilmaga mas’ul tayinlang", stepCritical: "Kritik topilmalarni ochish",
     },
+    ai: {
+      ready: "AI tayyor va mahalliy ishlayapti", down: "AI model serveri javob bermayapti", off: "AI o‘chirilgan",
+      docs: "Bilimlar bazasi", docsHint: "Yordamchi javob beradigan hujjatlar. O‘z hujjatlaringiz qancha ko‘p bo‘lsa, javoblar shuncha aniq bo‘ladi.", docsUnit: "ta hujjat · {chunks} ta bo‘lak",
+      usage: "Savollar · 24 soat", usageHint: "Oxirgi bir kunda AI necha marta ishlatilgani va bitta javob o‘rtacha qancha vaqt olgani.", usageUnit: "javob o‘rtacha {sec} s",
+      proposals: "Kutilayotgan AI takliflari", proposalsHint: "AI taklif qilgan harakatlar (masalan, hujumchi IP’ni bloklash). Inson tasdiqlamaguncha hech narsa bajarilmaydi.",
+      stepDown: "AI modellar sahifasida model serverini tekshiring", stepDocs: "Bilimlar bazasiga birinchi hujjatlaringizni yuklang", stepProposals: "{n} ta AI taklifi bo‘yicha qaror qiling", stepAsk: "Quyida yordamchiga savol bering",
+    },
   },
   zones: {
     system: { title: "Tizim holati", tagline: "Tarmoq, serverlar, qurilmalar va xizmatlar", intro: "Hammasi ishlayaptimi? Butun infratuzilmaning qurilmalari, serverlari, axborot tizimlari, tekshiruvlari va loglari." },
     blue: { title: "Blue Team", tagline: "Himoya: aniqlash va javob choralari", intro: "Hujum signallari, SIEM, hodisalar va javob ssenariylari: tahdidni topish va to‘xtatish." },
     red: { title: "Red Team", tagline: "Ruxsatli sinovlar va topilmalar", intro: "Tasdiqlangan doira ichidagi ruxsatli xavfsizlik sinovlari, topilmalar va ularni qayta tekshirish. Exploit va avtonom hujum yo‘q." },
+    ai: { title: "AI markazi", tagline: "Yordamchi, bilimlar bazasi va modellar", intro: "Mahalliy AI yordamchi: u nimani biladi, qaysi modellarda ishlaydi va qanday harakatlarni taklif qiladi. Hech narsa tarmog‘ingizdan chiqmaydi va inson tasdiqisiz hech narsa bajarilmaydi." },
   },
   groups: {
     overview: "Holat", infra: "Infratuzilma", manage: "Boshqarish va loglar",
     detect: "Aniqlash", respond: "Javob choralari", learn: "Bilim va tahlil",
     plan: "Ruxsat", test: "Sinovlar", findings: "Topilmalar",
+    assistant: "Yordamchi", automation: "Avtomatlashtirish", models: "Modellar va himoya",
   },
   stats: {
     alerts: "Ochiq ogohlantirishlar", assets: "Qurilmalar", systems: "Tizimlar",
     incidents: "Faol hodisalar", untriaged: "Baholanmagan", attacks: "Hujumlar · 24 soat",
     authorized: "Amaldagi ruxsatlar", drafts: "Tasdiq kutmoqda", findings: "Ochiq topilmalar",
+    docs: "Hujjatlar", questions: "Savollar · 24 soat", proposals: "Kutilayotgan takliflar",
   },
   describe: {
     status: "Serverlar va qurilmalar paneli", alerts: "Barcha ochiq signallar bitta ro‘yxatda", monitoring: "Mavjudlik tekshiruvlari va tarixi",
@@ -139,7 +159,7 @@ const uz: Copy = {
     red: "Ruxsatlar, topilmalar va red team bilim bazasi", scope: "Yozma ruxsat va tasdiqlangan nishonlar",
     webscan: "Veb-ilovalarni passiv tekshirish (ZAP)", pentest: "Sinovlar, topilmalar va hisobot importi", lab: "Ajratilgan mashq laboratoriyasi",
     vulns: "Zaifliklar va pentest topilmalari: mas’ul va muddat bilan",
-    knowledge: "AI javob beradigan hujjatlar", aiModels: "Mahalliy AI modellar", platform: "Tashkilotlar, hisoblar va operatorlar",
+    ai: "Yordamchi, bilimlar va modellar bir qarashda", knowledge: "AI javob beradigan hujjatlar", aiModels: "Mahalliy AI modellar", platform: "Tashkilotlar, hisoblar va operatorlar",
   },
   connect: {
     title: "Nimalarni ulash kerak",
@@ -189,21 +209,31 @@ const ru: Copy = {
       verdictCritical: "Сначала исправьте критические находки: {n}", verdictOpen: "Открытых находок: {n}", verdictCalm: "Открытых находок нет",
       stepScope: "Перед любой проверкой оформите письменное разрешение", stepOverdue: "Назначьте ответственных за просроченные находки: {n}", stepCritical: "Открыть критические находки",
     },
+    ai: {
+      ready: "AI готов и работает локально", down: "Сервер моделей AI не отвечает", off: "AI выключен",
+      docs: "База знаний", docsHint: "Документы, на которые опирается ассистент. Чем больше ваших документов, тем точнее ответы.", docsUnit: "документов · фрагментов: {chunks}",
+      usage: "Вопросы · 24 ч", usageHint: "Сколько раз AI использовали за сутки и сколько в среднем занимал ответ.", usageUnit: "в среднем {sec} с на ответ",
+      proposals: "Предложения AI ждут решения", proposalsHint: "Действия, которые предлагает AI (например, блокировка атакующего IP). Ничего не выполняется без одобрения человека.",
+      stepDown: "Проверьте сервер моделей на странице моделей AI", stepDocs: "Загрузите первые документы в базу знаний", stepProposals: "Примите решение по {n} предложениям AI", stepAsk: "Задайте вопрос ассистенту ниже",
+    },
   },
   zones: {
     system: { title: "Состояние систем", tagline: "Сеть, серверы, устройства и сервисы", intro: "Всё ли работает? Устройства, серверы, информационные системы, проверки и журналы всей инфраструктуры." },
     blue: { title: "Blue Team", tagline: "Защита: обнаружение и реагирование", intro: "Сигналы атак, SIEM, инциденты и сценарии реагирования: найти угрозу и остановить её." },
     red: { title: "Red Team", tagline: "Разрешённые проверки и находки", intro: "Разрешённые проверки безопасности в утверждённой области, находки и их перепроверка. Без эксплойтов и автономных атак." },
+    ai: { title: "Центр AI", tagline: "Ассистент, база знаний и модели", intro: "Локальный AI-ассистент: что он знает, на каких моделях работает и какие действия предлагает. Ничего не покидает вашу сеть и ничего не выполняется без одобрения человека." },
   },
   groups: {
     overview: "Состояние", infra: "Инфраструктура", manage: "Управление и журналы",
     detect: "Обнаружение", respond: "Реагирование", learn: "Знания и анализ",
     plan: "Разрешения", test: "Проверки", findings: "Находки",
+    assistant: "Ассистент", automation: "Автоматизация", models: "Модели и защита",
   },
   stats: {
     alerts: "Открытые оповещения", assets: "Устройства", systems: "Системы",
     incidents: "Активные инциденты", untriaged: "Не оценены", attacks: "Атаки · 24 ч",
     authorized: "Действующие разрешения", drafts: "Ждут утверждения", findings: "Открытые находки",
+    docs: "Документы", questions: "Вопросы · 24 ч", proposals: "Ждут решения",
   },
   describe: {
     status: "Панель серверов и устройств", alerts: "Все открытые сигналы в одном списке", monitoring: "Проверки доступности и история",
@@ -217,7 +247,7 @@ const ru: Copy = {
     red: "Разрешения, находки и база знаний red team", scope: "Письменное разрешение и утверждённые цели",
     webscan: "Пассивная проверка веб-приложений (ZAP)", pentest: "Проверки, находки и импорт отчётов", lab: "Изолированная учебная лаборатория",
     vulns: "Уязвимости и находки пентеста с ответственными и сроками",
-    knowledge: "Документы, по которым отвечает AI", aiModels: "Локальные AI-модели", platform: "Организации, учётные записи и операторы",
+    ai: "Ассистент, знания и модели одним взглядом", knowledge: "Документы, по которым отвечает AI", aiModels: "Локальные AI-модели", platform: "Организации, учётные записи и операторы",
   },
   connect: {
     title: "Что подключить",

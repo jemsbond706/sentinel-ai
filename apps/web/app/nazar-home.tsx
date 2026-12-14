@@ -4,7 +4,7 @@ import { isOk, loadAlerts, loadAssets } from "./api";
 import { loadConnect } from "./connect-panel";
 import { modeCookie, parseMode } from "./preferences";
 import { fill } from "./zone-hero";
-import { loadActiveIncidents, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
+import { aiHealth, aiQuestions, loadActiveIncidents, loadAgent, loadAiStatus, loadAiUsage, loadKnowledgeDocs, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
 import { formatWhen } from "./secops-ui";
 import type { Locale } from "./messages";
 import { secopsCopy, type Incident } from "./secops-copy";
@@ -16,13 +16,14 @@ import { zonesCopy } from "./zones-copy";
 
 type Stat = { label: string; value: number | null; warn?: boolean };
 
-/** Nazar home after sign-in: three zones. Each tile shows its live numbers and what is inside. */
+/** Nazar home after sign-in: four zones. Each tile shows its live numbers and what is inside. */
 export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, sources] = await Promise.all([
+  const [alerts, assets, systems, incidents, siem, scope, vulns, aiStatus, aiUsage, docs, agent, sources] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
+    loadAiStatus(), loadAiUsage(), loadKnowledgeDocs(), loadAgent(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
@@ -48,6 +49,12 @@ export async function NazarHome({ locale }: { locale: Locale }) {
       { label: z.stats.drafts, value: auths ? auths.filter((a) => a.status === "draft").length : null },
       { label: z.stats.findings, value: ok(vulns)?.stats.active ?? null, warn: Boolean(ok(vulns)?.stats.active) },
     ],
+    ai: [
+      { label: z.stats.docs, value: ok(docs)?.length ?? null, warn: ok(docs)?.length === 0 },
+      { label: z.stats.questions, value: ok(aiUsage) ? aiQuestions(ok(aiUsage)).requests : null },
+      { label: z.stats.proposals, value: ok(agent) ? ok(agent)!.proposals.filter((p) => p.state === "pending").length : null,
+        warn: Boolean(ok(agent)?.proposals.some((p) => p.state === "pending")) },
+    ],
   };
 
   return (
@@ -68,7 +75,7 @@ export async function NazarHome({ locale }: { locale: Locale }) {
       <ul className="zone-tiles" role="list">
         {zoneIds.map((id) => {
           const zone = zones[id];
-          const attention = stats[id].some((s) => s.warn);
+          const attention = stats[id].some((s) => s.warn) || (id === "ai" && aiHealth(ok(aiStatus)) !== "ready");
           const inside = zone.groups.flatMap((g) => g.items).filter((nav) => nav !== zone.hub && !navEntries[nav].planned).slice(0, 6);
           return (
             <li key={id}>
