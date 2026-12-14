@@ -114,7 +114,10 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await accountButton(page).click();
     await page.getByRole("button", { name: "Chiqish" }).click();
-    await page.getByRole("link", { name: "Kirish" }).first().waitFor();
+    // "Kirish" is also the "Enter" label on zone tiles, so wait for the signed-out state itself:
+    // the account button is gone and the sign-in link is shown.
+    await accountButton(page).waitFor({ state: "detached" });
+    await page.locator('a[href="/uz/sign-in"]').first().waitFor();
     assert.ok(!(await page.context().cookies()).some((cookie) => cookie.name === "sentinel_session"));
   } finally {
     await page.close();
