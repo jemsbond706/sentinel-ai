@@ -25,7 +25,7 @@ const en = {
   empty: "No devices yet. Add devices and the map draws itself.", addDevices: "Add devices",
   severity: { critical: "Critical", high: "High", medium: "Medium", low: "Low", info: "Info" },
   pentest: {
-    title: "Pentest", none: "No pentest is running.", how: "Create an engagement in the Pentest Center and its progress shows on this map.",
+    title: "Pentest", center: "Pentest Center", none: "No pentest is running.", how: "Create an engagement in the Pentest Center and its progress shows on this map.",
     sample: "Watch a sample", sampleNote: "Sample scenario on your devices: not a real test, nothing is sent to them.", sampleTitle: "Sample: internal network check", sampleFindings: ["Outdated TLS version", "Default SNMP community", "Admin panel open to the network"],
     play: "Play", pause: "Pause", replay: "Play again", speed: "Speed",
     honest: "Replay of the recorded test events. Nazar does not attack anything itself.",
@@ -63,7 +63,7 @@ const uz: Copy = {
   empty: "Hali qurilma yo‘q. Qurilmalarni qo‘shing: xarita o‘zi chiziladi.", addDevices: "Qurilma qo‘shish",
   severity: { critical: "Kritik", high: "Yuqori", medium: "O‘rta", low: "Past", info: "Ma’lumot" },
   pentest: {
-    title: "Pentest", none: "Hozir pentest o‘tkazilmayapti.", how: "Pentest markazida sinov yarating: uning jarayoni shu xaritada ko‘rinadi.",
+    title: "Pentest", center: "Pentest markazi", none: "Hozir pentest o‘tkazilmayapti.", how: "Pentest markazida sinov yarating: uning jarayoni shu xaritada ko‘rinadi.",
     sample: "Namunani ko‘rish", sampleNote: "Qurilmalaringizda namuna ssenariy: haqiqiy sinov emas, qurilmalarga hech narsa yuborilmaydi.", sampleTitle: "Namuna: ichki tarmoq tekshiruvi", sampleFindings: ["Eskirgan TLS versiyasi", "Standart SNMP community", "Admin panel tarmoqqa ochiq"],
     play: "Ko‘rsatish", pause: "To‘xtatish", replay: "Qaytadan", speed: "Tezlik",
     honest: "Yozib olingan sinov hodisalari qayta ko‘rsatilmoqda. Nazar o‘zi hech narsaga hujum qilmaydi.",
@@ -99,7 +99,7 @@ const ru: Copy = {
   empty: "Устройств пока нет. Добавьте устройства, и карта нарисуется сама.", addDevices: "Добавить устройства",
   severity: { critical: "Критический", high: "Высокий", medium: "Средний", low: "Низкий", info: "Инфо" },
   pentest: {
-    title: "Пентест", none: "Пентест сейчас не проводится.", how: "Создайте проверку в Центре пентеста, и её ход появится на этой карте.",
+    title: "Пентест", center: "Центр пентеста", none: "Пентест сейчас не проводится.", how: "Создайте проверку в Центре пентеста, и её ход появится на этой карте.",
     sample: "Посмотреть пример", sampleNote: "Пример сценария на ваших устройствах: не настоящая проверка, устройствам ничего не отправляется.", sampleTitle: "Пример: проверка внутренней сети", sampleFindings: ["Устаревшая версия TLS", "SNMP community по умолчанию", "Админ-панель открыта в сеть"],
     play: "Показать", pause: "Пауза", replay: "Сначала", speed: "Скорость",
     honest: "Повтор записанных событий проверки. Nazar сам ничего не атакует.",

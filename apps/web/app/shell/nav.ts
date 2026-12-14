@@ -40,7 +40,7 @@ const entries = {
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },
-  pentest: { id: "pentest", icon: "target", path: "/pentest", planned: true },
+  pentest: { id: "pentest", icon: "target", path: "/pentest" },
   aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield", planned: true },
   learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
   lab: { id: "lab", icon: "grid", path: "/lab", planned: true },

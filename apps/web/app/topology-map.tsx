@@ -116,6 +116,8 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
 
   const auto = useMemo(() => autoLayout(data.nodes, data.links), [data.nodes, data.links]);
   const [moved, setMoved] = useState<Record<string, Point>>({});
+  // The view follows what is drawn until the user pans or zooms; "fit", folding a network or a pentest reset it.
+  const [manualView, setManualView] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const pos = useCallback((n: MapNode): Point => moved[n.id] ?? (n.x !== null && n.y !== null ? { x: n.x, y: n.y } : auto[n.id] ?? { x: 0, y: 0 }), [moved, auto]);
   const byId = useMemo(() => new Map(data.nodes.map((n) => [n.id, n])), [data.nodes]);
   const names = useMemo(() => new Map(data.nodes.map((n) => [n.id, n.name])), [data.nodes]);
@@ -138,11 +140,14 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     new Set(data.nodes.length > 40 ? groups.filter((g) => g.health === "ok" || g.health === "unknown").map((g) => g.id) : []));
   const folded = (id: string) => { const g = groupOf.get(id); return g && collapsed.has(g.id) ? g : undefined; };
   const repOf = (id: string) => folded(id)?.id ?? id;
-  const toggleGroup = (id: string, open?: boolean) => setCollapsed((c) => {
-    const next = new Set(c);
-    if (open ?? next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const toggleGroup = (id: string, open?: boolean) => {
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (open ?? next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+    setManualView(null);
+  };
 
   const worstNode = useMemo(() => [...data.nodes].sort((a, b) => rank(a.health) - rank(b.health))[0], [data.nodes]);
   const [selected, setSelected] = useState<string | null>(worstNode && worstNode.health !== "ok" && worstNode.health !== "unknown" ? worstNode.id : null);
@@ -162,7 +167,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     setSample({ id: "sample", ref: "PT-DEMO", title: t.pentest.sampleTitle, state: "active", lead: "—", events: [],
       assets: targets.map((n) => n.id),
       findings: targets.slice(0, 3).map((n, i) => ({ id: `sample-${i}`, asset_id: n.id, title: t.pentest.sampleFindings[i], severity: sev[i], created_at: at(i) })) });
-    setStepIndex(0); setPlaying(true);
+    setStepIndex(0); setPlaying(true); setManualView(null);
   };
   const steps = useMemo(() => (engagement ? timeline(engagement, names, t) : []), [engagement, names, t]);
   const [playing, setPlaying] = useState(false);
@@ -202,15 +207,9 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2 + pad * 0.2;
     return { x: cx - w / 2, y: cy - h / 2, w, h };
   }, [minX, maxX, minY, maxY, attacked.length, internet.x, internet.y, engagement, red.x, red.y]);
-  const [view, setView] = useState(bounds);
-  const fit = useCallback(() => setView(bounds), [bounds]);
-  const fitted = useRef(false);
-  useEffect(() => { if (!fitted.current) { fitted.current = true; fit(); } }, [fit]);
-  const engagementId = engagement?.id;
-  useEffect(() => { if (engagementId) fit(); }, [engagementId]); // eslint-disable-line react-hooks/exhaustive-deps -- refit only when a pentest appears
-  const foldKey = [...collapsed].sort().join(",");
-  const firstFold = useRef(true);
-  useEffect(() => { if (firstFold.current) { firstFold.current = false; return; } fit(); }, [foldKey]); // eslint-disable-line react-hooks/exhaustive-deps -- refit when networks fold or open
+  const view = manualView ?? bounds;
+  const setView = (update: (v: typeof bounds) => typeof bounds) => setManualView((v) => update(v ?? bounds));
+  const fit = () => setManualView(null);
 
   const toSvg = (event: { clientX: number; clientY: number }): Point => {
     const el = svg.current; const ctm = el?.getScreenCTM();
@@ -305,7 +304,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const arrange = async () => {
     const ok = await resetLayout(); setMoved({});
     flash(ok ? t.tools.saved : t.tools.failed);
-    if (ok) { router.refresh(); fitted.current = false; }
+    if (ok) { router.refresh(); fit(); }
   };
   const restore = async () => {
     const ok = await restoreLinks();
@@ -391,8 +390,8 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
               <button type="button" className="btn small" onClick={restore}>{t.tools.restoreLinks}</button></>}
           </> : <span className="muted small">{t.tools.viewer}</span>}
           {groups.length > 0 && !editing && (collapsed.size < groups.length
-            ? <button type="button" className="btn small" onClick={() => setCollapsed(new Set(groups.map((g) => g.id)))}>{t.groups.collapseAll}</button>
-            : <button type="button" className="btn small" onClick={() => setCollapsed(new Set())}>{t.groups.expandAll}</button>)}
+            ? <button type="button" className="btn small" onClick={() => { setCollapsed(new Set(groups.map((g) => g.id))); fit(); }}>{t.groups.collapseAll}</button>
+            : <button type="button" className="btn small" onClick={() => { setCollapsed(new Set()); fit(); }}>{t.groups.expandAll}</button>)}
           <span className={`topo-live${editing ? " paused" : ""}`} title={editing ? t.live.paused : undefined}>
             <i aria-hidden="true" />{t.live.label} · <span suppressHydrationWarning>{fill(t.live.updated, { time: updatedAt.toLocaleTimeString(locale) })}</span>
           </span>
@@ -501,6 +500,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
         <div className="topo-pentest-bar">
           <h2>{t.pentest.title}{engagement && <span className="chip">{engagement.ref} · {t.pentest.states[engagement.state]}</span>}</h2>
           {!engagement ? <div className="pt-none"><p className="muted small">{t.pentest.none} {t.pentest.how}</p>
+            <Link className="btn small primary" href={`/${locale}/pentest`}>{t.pentest.center} →</Link>
             <button type="button" className="btn small" onClick={startSample}>{t.pentest.sample}</button></div> : <>
             <ol className="pt-stages" role="list">
               {(["auth", "scope", "testing", "findings", "report"] as const).map((s, i) => (
