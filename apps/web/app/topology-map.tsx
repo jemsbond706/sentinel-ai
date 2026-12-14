@@ -32,6 +32,10 @@ const HEALTH_ORDER: Health[] = ["critical", "down", "warning", "unknown", "ok"];
 const rank = (h: Health) => HEALTH_ORDER.indexOf(h);
 const KIND_RANK: Record<Kind, number> = { firewall: 0, router: 1, switch: 2, server: 3, vm: 3, other: 4 };
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
+/** The LAN segment a device sits in: /24 for IPv4, the first four groups (/64) for IPv6. Same rule as the API. */
+const subnetOf = (address: string) => address.includes(":") ? `${address.split(":").slice(0, 4).join(":")}::/64` : `${address.split(".").slice(0, 3).join(".")}.0/24`;
+type Group = { id: string; net: string; members: MapNode[]; head: MapNode; health: Health; problems: number };
+const bad = (h?: Health) => h === "critical" || h === "down";
 
 /** Layered tree layout: core at the top, gateways, switches, then endpoints; unlinked devices in a row below. */
 function autoLayout(nodes: MapNode[], links: MapLink[]): Record<string, Point> {
@@ -116,6 +120,30 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const byId = useMemo(() => new Map(data.nodes.map((n) => [n.id, n])), [data.nodes]);
   const names = useMemo(() => new Map(data.nodes.map((n) => [n.id, n.name])), [data.nodes]);
 
+  // Networks: the devices of one subnet sit in one box, which collapses into a single node.
+  const groups = useMemo<Group[]>(() => {
+    const bySubnet = new Map<string, MapNode[]>();
+    for (const n of data.nodes) bySubnet.set(subnetOf(n.address), [...(bySubnet.get(subnetOf(n.address)) ?? []), n]);
+    return [...bySubnet.entries()].filter(([, members]) => members.length > 1).map(([net, members]) => ({
+      id: `g:${net}`, net, members,
+      head: [...members].sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.address.localeCompare(b.address, undefined, { numeric: true }))[0],
+      health: [...members].sort((a, b) => rank(a.health) - rank(b.health))[0].health,
+      problems: members.reduce((sum, n) => sum + n.problems.length, 0),
+    }));
+  }, [data.nodes]);
+  const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+  const groupOf = useMemo(() => new Map(groups.flatMap((g) => g.members.map((n) => [n.id, g] as const))), [groups]);
+  // Big networks open with the quiet subnets folded; a subnet with trouble always stays open.
+  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
+    new Set(data.nodes.length > 40 ? groups.filter((g) => g.health === "ok" || g.health === "unknown").map((g) => g.id) : []));
+  const folded = (id: string) => { const g = groupOf.get(id); return g && collapsed.has(g.id) ? g : undefined; };
+  const repOf = (id: string) => folded(id)?.id ?? id;
+  const toggleGroup = (id: string, open?: boolean) => setCollapsed((c) => {
+    const next = new Set(c);
+    if (open ?? next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
   const worstNode = useMemo(() => [...data.nodes].sort((a, b) => rank(a.health) - rank(b.health))[0], [data.nodes]);
   const [selected, setSelected] = useState<string | null>(worstNode && worstNode.health !== "ok" && worstNode.health !== "unknown" ? worstNode.id : null);
   const [editing, setEditing] = useState(false);
@@ -152,9 +180,16 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const scopeShown = engagement && (!replaying ? engagement.state === "active" : steps.slice(0, stepIndex + 1).some((s) => s.scope));
 
   // Geometry
-  const points = data.nodes.map(pos);
-  const minX = Math.min(...points.map((p) => p.x), 0), maxX = Math.max(...points.map((p) => p.x), 0);
-  const minY = Math.min(...points.map((p) => p.y), 0), maxY = Math.max(...points.map((p) => p.y), 0);
+  const at = (id: string): Point => {
+    const g = groupById.get(id) ?? folded(id);
+    if (g) return pos(g.head);
+    const n = byId.get(id);
+    return n ? pos(n) : { x: 0, y: 0 };
+  };
+  // Fit what is drawn: open devices plus one point per folded network.
+  const points = [...data.nodes.filter((n) => !folded(n.id)).map(pos), ...groups.filter((g) => collapsed.has(g.id)).map((g) => pos(g.head))];
+  const xs = points.length ? points.map((p) => p.x) : [0], ys = points.length ? points.map((p) => p.y) : [0];
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const attacked = layers.attacks ? data.nodes.filter((n) => n.attacks > 0) : [];
   const internet: Point = { x: (minX + maxX) / 2, y: minY - GAP_Y };
   const red: Point = { x: minX - GAP_X * 1.6, y: (minY + maxY) / 2 };
@@ -162,7 +197,10 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     const xs = [minX, maxX, ...(attacked.length ? [internet.x] : []), ...(engagement ? [red.x] : [])];
     const ys = [minY, maxY, ...(attacked.length ? [internet.y] : []), ...(engagement ? [red.y] : [])];
     const pad = 90;
-    return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2, h: Math.max(...ys) - Math.min(...ys) + pad * 2.4 };
+    // Never zoom in so far that one or two devices fill the whole screen.
+    const w = Math.max(Math.max(...xs) - Math.min(...xs) + pad * 2, 600), h = Math.max(Math.max(...ys) - Math.min(...ys) + pad * 2.4, 400);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2 + pad * 0.2;
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
   }, [minX, maxX, minY, maxY, attacked.length, internet.x, internet.y, engagement, red.x, red.y]);
   const [view, setView] = useState(bounds);
   const fit = useCallback(() => setView(bounds), [bounds]);
@@ -170,6 +208,9 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   useEffect(() => { if (!fitted.current) { fitted.current = true; fit(); } }, [fit]);
   const engagementId = engagement?.id;
   useEffect(() => { if (engagementId) fit(); }, [engagementId]); // eslint-disable-line react-hooks/exhaustive-deps -- refit only when a pentest appears
+  const foldKey = [...collapsed].sort().join(",");
+  const firstFold = useRef(true);
+  useEffect(() => { if (firstFold.current) { firstFold.current = false; return; } fit(); }, [foldKey]); // eslint-disable-line react-hooks/exhaustive-deps -- refit when networks fold or open
 
   const toSvg = (event: { clientX: number; clientY: number }): Point => {
     const el = svg.current; const ctm = el?.getScreenCTM();
@@ -191,7 +232,25 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
 
   // Pointer: pan the background, drag a device in edit mode, click to select or link.
   const drag = useRef<{ kind: "pan" | "node"; id?: string; start: Point; origin: Point; moved: boolean } | null>(null);
-  const flash = (text: string) => { setToast(text); window.setTimeout(() => setToast(null), 2200); };
+  const flash = (text: string, ms = 2200) => { setToast(text); window.setTimeout(() => setToast(null), ms); };
+
+  // Live: the map reloads every 30 s (not while editing or dragging); a device that just broke is selected.
+  useEffect(() => {
+    if (editing) return;
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !drag.current) router.refresh(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [editing, router]);
+  const updatedAt = useMemo(() => ({ data, at: new Date() }), [data]).at;
+  const previous = useRef(new Map(data.nodes.map((n) => [n.id, n.health])));
+  useEffect(() => {
+    const fresh = data.nodes.filter((n) => bad(n.health) && previous.current.has(n.id) && !bad(previous.current.get(n.id)));
+    previous.current = new Map(data.nodes.map((n) => [n.id, n.health]));
+    if (!fresh.length) return;
+    flash(fill(t.live.newProblem, { name: fresh.map((n) => n.name).join(", ") }), 8000);
+    const g = groupOf.get(fresh[0].id);
+    if (g) toggleGroup(g.id, true);
+    setSelected(fresh[0].id);
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps -- react to new data only
   const onBackgroundDown = (e: ReactPointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
     drag.current = { kind: "pan", start: { x: e.clientX, y: e.clientY }, origin: { x: view.x, y: view.y }, moved: false };
@@ -259,7 +318,25 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const visible = (n: MapNode) => (!filter || n.health === filter) && (!layers.problems || n.health !== "ok");
   const current = selected ? byId.get(selected) : undefined;
   const neighbours = current ? data.links.filter((l) => l.source === current.id || l.target === current.id).map((l) => byId.get(l.source === current.id ? l.target : l.source)).filter(Boolean) as MapNode[] : [];
-  const focus = (n: MapNode) => { setSelected(n.id); const p = pos(n); setView((v) => ({ ...v, x: p.x - v.w / 2, y: p.y - v.h / 2 })); };
+  const focus = (n: MapNode) => {
+    const g = folded(n.id); if (g) toggleGroup(g.id, true);
+    setSelected(n.id); const p = pos(n); setView((v) => ({ ...v, x: p.x - v.w / 2, y: p.y - v.h / 2 }));
+  };
+  const currentGroup = selected ? groupById.get(selected) : undefined;
+  // Links between what is drawn: a link into a folded network ends at its node; links inside it disappear.
+  const shownLinks: (MapLink & { a: string; b: string })[] = [];
+  const seenLinks = new Set<string>();
+  for (const l of data.links) {
+    const a = repOf(l.source), b = repOf(l.target);
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (a !== b && !seenLinks.has(key)) { seenLinks.add(key); shownLinks.push({ ...l, a, b }); }
+  }
+  const box = (g: Group) => {
+    const ps = g.members.map(pos);
+    const x0 = Math.min(...ps.map((p) => p.x)) - 72, x1 = Math.max(...ps.map((p) => p.x)) + 72;
+    const y0 = Math.min(...ps.map((p) => p.y)) - 62, y1 = Math.max(...ps.map((p) => p.y)) + 58;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
 
   if (!data.nodes.length) {
     return <div className="topo-empty panel"><p>{t.empty}</p><Link className="btn primary" href={`/${locale}/assets`}>{t.addDevices}</Link></div>;
@@ -309,10 +386,16 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
           <button type="button" className="icon-btn" onClick={() => zoom(1.25)} aria-label={t.tools.zoomOut} title={t.tools.zoomOut}>−</button>
           <button type="button" className="btn small" onClick={fit}>{t.tools.fit}</button>
           {admin ? <>
-            <button type="button" className={`btn small${editing ? " primary" : ""}`} aria-pressed={editing} onClick={() => { setEditing(!editing); setLinkFrom(null); }}>{editing ? t.tools.done : t.tools.edit}</button>
+            <button type="button" className={`btn small${editing ? " primary" : ""}`} aria-pressed={editing} onClick={() => { if (!editing) setCollapsed(new Set()); setEditing(!editing); setLinkFrom(null); }}>{editing ? t.tools.done : t.tools.edit}</button>
             {editing && <><button type="button" className="btn small" onClick={arrange}>{t.tools.autoLayout}</button>
               <button type="button" className="btn small" onClick={restore}>{t.tools.restoreLinks}</button></>}
           </> : <span className="muted small">{t.tools.viewer}</span>}
+          {groups.length > 0 && !editing && (collapsed.size < groups.length
+            ? <button type="button" className="btn small" onClick={() => setCollapsed(new Set(groups.map((g) => g.id)))}>{t.groups.collapseAll}</button>
+            : <button type="button" className="btn small" onClick={() => setCollapsed(new Set())}>{t.groups.expandAll}</button>)}
+          <span className={`topo-live${editing ? " paused" : ""}`} title={editing ? t.live.paused : undefined}>
+            <i aria-hidden="true" />{t.live.label} · <span suppressHydrationWarning>{fill(t.live.updated, { time: updatedAt.toLocaleTimeString(locale) })}</span>
+          </span>
           {toast && <span className="topo-toast" role="status">{toast}</span>}
         </div>
         {editing && <p className="topo-hint" role="note">{linkFrom ? fill(t.tools.linkFrom, { name: names.get(linkFrom) ?? "" }) : t.tools.editHint}</p>}
@@ -322,11 +405,25 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
           <defs>
             <radialGradient id="topo-glow"><stop offset="0" stopColor="currentColor" stopOpacity=".55" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient>
           </defs>
-          {data.links.map((l) => {
-            const a = byId.get(l.source), b = byId.get(l.target); if (!a || !b) return null;
-            const pa = pos(a), pb = pos(b);
-            const broken = a.reachable === false || b.reachable === false;
-            const dim = !visible(a) && !visible(b);
+          {groups.filter((g) => !collapsed.has(g.id)).map((g) => {
+            const b = box(g);
+            return (
+              <g key={g.id} className={`topo-group h-${g.health}`}>
+                <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="18" className="frame" />
+                <text x={b.x + 14} y={b.y + 20} className="label">{fill(t.groups.network, { net: g.net })} · {fill(t.groups.devices, { n: g.members.length })}</text>
+                <g className="fold" transform={`translate(${b.x + b.w - 30} ${b.y + 8})`} role="button" tabIndex={0} aria-label={`${t.groups.collapse}: ${g.net}`}
+                  onPointerDown={(e) => e.stopPropagation()} onClick={() => toggleGroup(g.id, false)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(g.id, false); } }}>
+                  <rect width="22" height="18" rx="5" /><path d="M6 9h10" />
+                </g>
+              </g>
+            );
+          })}
+          {shownLinks.map((l) => {
+            const a = byId.get(l.a), b = byId.get(l.b);
+            const pa = at(l.a), pb = at(l.b);
+            const broken = a?.reachable === false || b?.reachable === false;
+            const dim = Boolean(a && b && !visible(a) && !visible(b));
             const d = `M${pa.x} ${pa.y} L${pb.x} ${pb.y}`;
             return (
               <g key={`${l.source}-${l.target}`} className={`topo-link ${l.kind}${broken ? " broken" : ""}${dim ? " dim" : ""}`} onClick={() => onLinkClick(l)}>
@@ -338,7 +435,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
           })}
           {attacked.length > 0 && <g className="topo-attacks">
             {attacked.map((n) => {
-              const p = pos(n); const d = `M${internet.x} ${internet.y} L${p.x} ${p.y}`;
+              const p = at(n.id); const d = `M${internet.x} ${internet.y} L${p.x} ${p.y}`;
               return <g key={n.id}><path d={d} className="attack-line" />
                 <circle r="4" className="attack-dot"><animateMotion dur={`${Math.max(0.7, 2.4 - n.attacks / 20)}s`} repeatCount="indefinite" path={d} /></circle></g>;
             })}
@@ -353,12 +450,31 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
               <text y={R + 18} textAnchor="middle">{t.redTeam}</text>
             </g>
             {step?.probe && byId.get(step.probe) && (() => {
-              const p = pos(byId.get(step.probe)!); const d = `M${red.x} ${red.y} L${p.x} ${p.y}`;
+              const p = at(step.probe); const d = `M${red.x} ${red.y} L${p.x} ${p.y}`;
               return <g key={`${stepIndex}`}><path d={d} className="probe-line" />
                 <circle r="5" className="probe-dot"><animateMotion dur={`${1.1 / speed}s`} repeatCount="indefinite" path={d} /></circle></g>;
             })()}
           </g>}
-          {data.nodes.map((n) => {
+          {groups.filter((g) => collapsed.has(g.id)).map((g) => {
+            const p = pos(g.head);
+            const inScope = Boolean(scopeShown && g.members.some((n) => engagement?.assets.includes(n.id)));
+            return (
+              <g key={g.id} transform={`translate(${p.x} ${p.y})`} className={`topo-node topo-net h-${g.health}${selected === g.id ? " selected" : ""}`}
+                onPointerDown={(e) => e.stopPropagation()} onClick={() => setSelected(g.id)} onDoubleClick={() => toggleGroup(g.id, true)}
+                role="button" tabIndex={0} aria-label={`${fill(t.groups.network, { net: g.net })}: ${fill(t.groups.devices, { n: g.members.length })}, ${t.health[g.health]}`}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(g.id); } }}>
+                {bad(g.health) && <circle r={R * 2.4} className="halo" />}
+                {inScope && <rect x={-R * 1.6 - 9} y={-R - 9} width={R * 3.2 + 18} height={R * 2 + 18} rx="18" className="scope-ring" />}
+                <rect x={-R * 1.6} y={-R} width={R * 3.2} height={R * 2} rx="14" className="body" />
+                <rect x={-R * 1.6} y={-R} width={R * 3.2} height={R * 2} rx="14" className="ring" />
+                <text y="2" textAnchor="middle" className="count">{g.members.length}</text>
+                <text y="15" textAnchor="middle" className="unit">{t.devices}</text>
+                {g.problems > 0 && <g transform={`translate(${R * 1.6 - 2} ${-R + 2})`} className="badge"><circle r="9" /><text y="3.5" textAnchor="middle">{g.problems}</text></g>}
+                <text y={R + 17} textAnchor="middle" className="name">{g.net}</text>
+              </g>
+            );
+          })}
+          {data.nodes.filter((n) => !folded(n.id)).map((n) => {
             const p = pos(n);
             const inScope = Boolean(scopeShown && engagement?.assets.includes(n.id));
             const found = engagement?.findings.filter((f) => f.asset_id === n.id && (!replaying || shownFindings.has(f.id))) ?? [];
@@ -410,14 +526,25 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
 
       {/* Right: the selected device and its problems */}
       <aside className="topo-side topo-right" aria-label={current?.name ?? t.selectHint}>
-        {!current ? <section className="topo-card"><p className="muted">{t.selectHint}</p></section> : (
+        {currentGroup ? (
+          <section className={`topo-card topo-detail h-${currentGroup.health}`}>
+            <header><span className={`topo-chip h-${currentGroup.health}`}>{t.groups.worst}: {t.health[currentGroup.health]}</span>
+              <h2>{fill(t.groups.network, { net: currentGroup.net })}</h2></header>
+            <p className="muted small">{fill(t.groups.devices, { n: currentGroup.members.length })}</p>
+            {collapsed.has(currentGroup.id) && <button type="button" className="btn small primary" onClick={() => toggleGroup(currentGroup.id, true)}>{t.groups.expand}</button>}
+            <h3>{t.groups.members}</h3>
+            <ul className="topo-neighbours" role="list">{[...currentGroup.members].sort((a, b) => rank(a.health) - rank(b.health)).map((n) => (
+              <li key={n.id}><button type="button" onClick={() => focus(n)}><i className={`dot h-${n.health}`} aria-hidden="true" />{n.name}<small>{n.address}</small></button></li>
+            ))}</ul>
+          </section>
+        ) : !current ? <section className="topo-card"><p className="muted">{t.selectHint}</p></section> : (
           <section className={`topo-card topo-detail h-${current.health}`}>
             <header><span className={`topo-chip h-${current.health}`}>{t.health[current.health]}</span><h2>{current.name}</h2></header>
             <dl className="topo-kv">
               <div><dt>{t.details.address}</dt><dd><code>{current.address}</code></dd></div>
               <div><dt>{t.details.kind}</dt><dd>{t.kinds[current.kind]}</dd></div>
               <div><dt>{t.details.latency}</dt><dd>{current.latency_ms === null ? "—" : `${current.latency_ms} ms`}</dd></div>
-              <div><dt>{t.details.lastCheck}</dt><dd>{current.observed_at ? new Date(current.observed_at).toLocaleString(locale) : t.details.never}</dd></div>
+              <div><dt>{t.details.lastCheck}</dt><dd suppressHydrationWarning>{current.observed_at ? new Date(current.observed_at).toLocaleString(locale) : t.details.never}</dd></div>
             </dl>
             {current.pentest.length > 0 && <p className="topo-chip pentest">{t.details.pentest}</p>}
             <h3>{t.details.problems}</h3>

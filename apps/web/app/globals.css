@@ -1163,3 +1163,19 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 @media (max-width: 80rem) { .topo { grid-template-columns: 15rem minmax(0, 1fr); } .topo-right { grid-column: 1 / -1; position: static; max-height: none; } }
 @media (max-width: 56rem) { .topo { grid-template-columns: minmax(0, 1fr); } .topo-side { position: static; max-height: none; } .topo-left { order: 2; } .topo-right { order: 1; }
   .topo-svg { height: 60vh; } .pt-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* network boxes: devices of one subnet, collapsible into one node */
+.topo-group .frame { fill: color-mix(in srgb, var(--zone, var(--accent)) 4%, transparent); stroke: color-mix(in srgb, var(--h) 45%, var(--border)); stroke-width: 1.5; stroke-dasharray: 8 6; pointer-events: none; }
+.topo-group .label { fill: var(--text-2); font: 700 11px var(--font); letter-spacing: .04em; pointer-events: none; }
+.topo-group .fold { cursor: pointer; }
+.topo-group .fold rect { fill: var(--surface); stroke: var(--border-strong); }
+.topo-group .fold path { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.topo-group .fold:hover rect, .topo-group .fold:focus-visible rect { stroke: var(--zone, var(--accent)); }
+.topo-net .count { fill: var(--text); font: 800 16px var(--font); pointer-events: none; }
+.topo-net .unit { fill: var(--text-2); font: 600 9px var(--font); pointer-events: none; }
+.topo-net .scope-ring { transform: none; animation: topo-flow 1.2s linear infinite; }
+.topo-live { display: inline-flex; align-items: center; gap: .35rem; font-size: .76rem; color: var(--text-2); }
+.topo-live i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--c-healthy); box-shadow: 0 0 0 0 var(--c-healthy); animation: topo-live 2s ease-out infinite; }
+.topo-live.paused i { background: var(--c-muted); animation: none; }
+@keyframes topo-live { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-healthy) 60%, transparent); } to { box-shadow: 0 0 0 .5rem transparent; } }
+@media (prefers-reduced-motion: reduce) { .topo-live i, .topo-net .scope-ring { animation: none; } }

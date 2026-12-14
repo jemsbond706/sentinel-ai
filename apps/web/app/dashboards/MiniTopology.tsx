@@ -3,7 +3,7 @@ import { layerGraph } from "../metrics";
 
 /** Compact static rendering of the backend topology. Interactive exploration lives in the topology workspace. */
 export function MiniTopology({ nodes, links, label }: {
-  nodes: Asset[]; links: { source: string; target: string }[]; label: string;
+  nodes: (Asset & { health?: string })[]; links: { source: string; target: string }[]; label: string;
 }) {
   const levels = layerGraph(nodes.map((node) => node.id), links);
   const width = 360;
@@ -14,8 +14,10 @@ export function MiniTopology({ nodes, links, label }: {
     position.set(id, { x: ((column + 1) / (level.length + 1)) * width, y: row * rowHeight + 24 });
   }));
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const colour = (reachable: boolean | null | undefined) =>
-    reachable === null || reachable === undefined ? "var(--c-muted)" : reachable ? "var(--c-healthy)" : "var(--c-critical)";
+  // Same states as the full map: health when the API gives it, otherwise reachability alone.
+  const tone: Record<string, string> = { ok: "var(--c-healthy)", warning: "var(--c-medium)", critical: "var(--c-critical)", down: "var(--c-high)", unknown: "var(--c-muted)" };
+  const colour = (node?: Asset & { health?: string }) => node?.health ? tone[node.health] ?? "var(--c-muted)"
+    : node?.reachable === null || node?.reachable === undefined ? "var(--c-muted)" : node.reachable ? "var(--c-healthy)" : "var(--c-critical)";
   return (
     <svg className="mini-topology" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
       <title>{label}</title>
@@ -28,7 +30,7 @@ export function MiniTopology({ nodes, links, label }: {
         const at = position.get(node.id);
         return at && (
           <g key={node.id} transform={`translate(${at.x} ${at.y})`}>
-            <circle r="8" fill="var(--surface-2)" stroke={colour(byId.get(node.id)?.reachable)} strokeWidth="2.2" />
+            <circle r="8" fill="var(--surface-2)" stroke={colour(byId.get(node.id))} strokeWidth="2.2" />
             <text y="20" textAnchor="middle" className="topo-label">{node.name.length > 16 ? node.name.slice(0, 15) + "…" : node.name}</text>
           </g>
         );
