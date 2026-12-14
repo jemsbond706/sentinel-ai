@@ -148,3 +148,14 @@ Ollama’da autentifikatsiya yo‘q. Shuning uchun uning porti hostga ochilmaydi
 **AI modellar boshqaruvi** (`/uz/ai-models`) provayder holatini, o‘rnatilgan modellarni, GPU ulushini, cheklovlarni va 24 soatlik token sarfini ko‘rsatadi. Admin tashkilot uchun model tanlaydi.
 
 Batafsil: [AI_KNOWLEDGE.md](docs/AI_KNOWLEDGE.md). Pentest markazi, AI xavfsizlik qalqoni, uzluksiz o‘rganish va laboratoriya dizayni: [ARCHITECTURE_V4.md](docs/ARCHITECTURE_V4.md).
+
+## AI Defense (4-zona)
+
+API ishga tushganda `025_ai_defense.sql` migratsiyasi mavjud ma'lumotlarga tegmasdan AI tahdidlari, AI aktivlari va AI Firewall siyosati jadvallarini qo'shadi. Bosh sahifadagi **AI Defense** plitkasi zonani ochadi:
+
+- **AI Firewall** (`/ai-shield`): Monitor, Alert, Block, Redact va Require approval rejimlari, matnni tekshirish konsoli. Deterministik ishlaydi: model ham, internet ham chaqirilmaydi.
+- **AI tahdidlari** (`/ai-defense/events`): prompt matni saqlanmaydi, faqat SHA-256 va masklangan parcha. Tahdiddan bir bosishda umumiy insident ochiladi.
+- **AI aktivlari va shadow AI** (`/ai-defense/assets`): tasdiqlanmagan AI xizmatlari va har biri uchun tushuntirilgan xavf.
+- **Demo Mode**: aniq belgilangan namunaviy ma'lumotlar. Real raqamlarga hech qachon qo'shilmaydi.
+
+Har bir talabning holati: [docs/AI_DEFENSE.md](docs/AI_DEFENSE.md).
