@@ -5,7 +5,8 @@ export type NavId =
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
-  | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations";
+  | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
+  | "aiDefense" | "aiEvents" | "aiAssets";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -40,7 +41,10 @@ const entries = {
   siem: { id: "siem", icon: "shield", path: "/siem" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },
   pentest: { id: "pentest", icon: "target", path: "/pentest", planned: true },
-  aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield", planned: true },
+  aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield" },
+  aiDefense: { id: "aiDefense", icon: "bot", path: "/ai-defense" },
+  aiEvents: { id: "aiEvents", icon: "alert", path: "/ai-defense/events" },
+  aiAssets: { id: "aiAssets", icon: "layers", path: "/ai-defense/assets" },
   learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
   lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
   agents: { id: "agents", icon: "bot", path: "/agents" },

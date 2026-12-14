@@ -8,6 +8,7 @@ import { navLabels } from "./shell/labels";
 import { navEntries, type NavId } from "./shell/nav";
 import { visibleIn, zones, type ZoneId } from "./zones";
 import { zonesCopy } from "./zones-copy";
+import type { AiOverview } from "./ai-defense-copy";
 import type { Locale } from "./messages";
 import type { ScopeAuthorization } from "./scope-copy";
 import type { Incident, IncidentStats, VulnStats } from "./secops-copy";
@@ -29,6 +30,7 @@ export const loadScope = () => get<{ authorizations: ScopeAuthorization[] }>("/s
 export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?limit=1");
 export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: unknown[]; open_problems: unknown[] }>("/siem/summary?hours=24");
 export const loadSystems = () => get<{ systems: unknown[] }>("/systems");
+export const loadAiOverview = () => get<AiOverview>("/ai-defense/overview");
 
 /** A number, or an honest word when it is not available: never a made-up zero. */
 export function Value({ locale, got, pick }: { locale: Locale; got: Got<unknown>; pick: () => ReactNode }) {
@@ -37,8 +39,8 @@ export function Value({ locale, got, pick }: { locale: Locale; got: Got<unknown>
   return <span className="muted small" title={got.state === "forbidden" ? h.forbidden : h.unavailable}>{h.noData}</span>;
 }
 
-const hubZone: Partial<Record<SectionId, ZoneId>> = { status: "system", blue: "blue", red: "red" };
-const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "system", operations: "system", security: "blue", blue: "blue", red: "red" };
+const hubZone: Partial<Record<SectionId, ZoneId>> = { status: "system", blue: "blue", red: "red", ai: "ai" };
+const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "system", operations: "system", security: "blue", blue: "blue", red: "red", ai: "ai" };
 
 /**
  * Frame of a direction page. A zone's main page (status, blue, red) also lists every section of the zone as

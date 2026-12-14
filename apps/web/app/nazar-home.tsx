@@ -4,7 +4,7 @@ import { isOk, loadAlerts, loadAssets } from "./api";
 import { loadConnect } from "./connect-panel";
 import { modeCookie, parseMode } from "./preferences";
 import { fill } from "./zone-hero";
-import { loadActiveIncidents, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
+import { loadActiveIncidents, loadAiOverview, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
 import { formatWhen } from "./secops-ui";
 import type { Locale } from "./messages";
 import { secopsCopy, type Incident } from "./secops-copy";
@@ -21,8 +21,8 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, sources] = await Promise.all([
-    loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
+  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, sources] = await Promise.all([
+    loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(), loadAiOverview(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
@@ -47,6 +47,12 @@ export async function NazarHome({ locale }: { locale: Locale }) {
       { label: z.stats.authorized, value: auths ? auths.filter((a) => a.status === "active").length : null },
       { label: z.stats.drafts, value: auths ? auths.filter((a) => a.status === "draft").length : null },
       { label: z.stats.findings, value: ok(vulns)?.stats.active ?? null, warn: Boolean(ok(vulns)?.stats.active) },
+    ],
+    // Real figures only: demo data never reaches the home page.
+    ai: [
+      { label: z.stats.aiThreats, value: ok(ai)?.real.active ?? null, warn: Boolean(ok(ai)?.real.active) },
+      { label: z.stats.aiShadow, value: ok(ai)?.assets.unapproved ?? null, warn: Boolean(ok(ai)?.assets.unapproved) },
+      { label: z.stats.aiScore, value: ok(ai)?.risk_score.score ?? null },
     ],
   };
 

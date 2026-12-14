@@ -3,10 +3,10 @@ import type { IconName } from "./shell/Icon";
 import type { NavId } from "./shell/nav";
 
 /**
- * Nazar has three zones. The home page shows one tile per zone; inside a zone the sidebar shows only that
+ * Nazar has four zones. The home page shows one tile per zone; inside a zone the sidebar shows only that
  * zone's sections, so a person always knows where they are and what belongs together.
  */
-export const zoneIds = ["system", "blue", "red"] as const;
+export const zoneIds = ["system", "blue", "red", "ai"] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
 export type ZoneGroup = { id: string; items: NavId[] };
@@ -26,7 +26,7 @@ export const zones: Record<ZoneId, Zone> = {
     groups: [
       { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
       { id: "respond", items: ["incidents", "playbooks", "agents"] },
-      { id: "learn", items: ["mitre", "aiShield", "learning"] },
+      { id: "learn", items: ["mitre", "learning"] },
     ],
   },
   red: {
@@ -35,6 +35,13 @@ export const zones: Record<ZoneId, Zone> = {
       { id: "plan", items: ["red", "scope"] },
       { id: "test", items: ["webscan", "pentest", "lab"] },
       { id: "findings", items: ["vulns"] },
+    ],
+  },
+  ai: {
+    hub: "aiDefense", path: "/ai-defense", icon: "bot",
+    groups: [
+      { id: "aiDetect", items: ["aiDefense", "aiEvents"] },
+      { id: "aiProtect", items: ["aiShield", "aiAssets"] },
     ],
   },
 };
@@ -57,7 +64,8 @@ const segmentZone: Record<string, ZoneId> = {
   status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
   blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
-  playbooks: "blue", agents: "blue", mitre: "blue", "ai-shield": "blue", learning: "blue",
+  playbooks: "blue", agents: "blue", mitre: "blue", learning: "blue",
+  "ai-defense": "ai", "ai-shield": "ai",
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
 };
 export const zoneOfPath = (pathname: string): ZoneId | null => segmentZone[pathname.split("/")[2] ?? ""] ?? null;
