@@ -17,11 +17,26 @@ async function viaMenu(page, locator) {
   return locator;
 }
 
+// Since the three-zone home, the sidebar lists only the current zone's sections. System sections (inventory,
+// monitoring, alerts, topology) live in the System status zone, so enter it first when the link is not listed.
+const systemZone = /^(System status|Tizim holati|Состояние систем)$/;
 async function nav(page, name, options = {}) {
   await page.locator(".topbar").waitFor();
-  const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole("link", { name, ...options }).click();
+  const openMenu = async () => {
+    const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
+    if (await menu.isVisible()) await menu.click();
+  };
+  const sidebar = page.locator(".sidebar");
+  const link = sidebar.getByRole("link", { name, exact: true, ...options });
+  // A closed drawer hides its links from the accessibility tree, so open it and let it settle before looking.
+  await openMenu();
+  if (!(await link.waitFor({ timeout: 3000 }).then(() => true, () => false))) {
+    await sidebar.getByRole("link", { name: systemZone }).first().click();
+    await page.waitForURL(/\/(uz|ru|en)\/status$/);
+    await page.locator(".topbar").waitFor();
+    await openMenu();
+  }
+  await link.click();
 }
 
 before(async () => {
@@ -57,8 +72,8 @@ for (const width of [320, 375, 768, 1440]) {
       await (await viaMenu(page, page.getByRole("link", { name: "English" }))).click();
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
-      // Direction pages need a session; signed-out visitors are sent to sign in.
-      await nav(page, "Alerts", { exact: true });
+      // Zone pages need a session; signed-out visitors are sent to sign in.
+      await nav(page, "System status");
       await page.waitForURL(/\/en\/sign-in$/);
     } finally {
       await page.close();
@@ -88,8 +103,10 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await (await viaMenu(page, page.getByRole("link", { name: "Русский" }))).click();
     await page.waitForURL(/\/ru$/);
     assert.equal(await page.locator("html").getAttribute("lang"), "ru");
-    await page.getByRole("heading", { level: 2, name: "Мониторинг" }).waitFor();
-    await page.getByRole("heading", { level: 2, name: "Практическая работа" }).waitFor();
+    // Signed in, the home page is the Nazar launcher with the three zones.
+    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Требует внимания сейчас" }).waitFor();
+    await page.locator(".zone-tile").filter({ hasText: "Состояние систем" }).waitFor();
     await accountButton(page).click();
     assert.ok(await page.getByRole("button", { name: "Выйти" }).isVisible());
     await page.keyboard.press("Escape");
@@ -97,7 +114,10 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await accountButton(page).click();
     await page.getByRole("button", { name: "Chiqish" }).click();
-    await page.getByRole("link", { name: "Kirish" }).waitFor();
+    // "Kirish" is also the "Enter" label on zone tiles, so wait for the signed-out state itself:
+    // the account button is gone and the sign-in link is shown.
+    await accountButton(page).waitFor({ state: "detached" });
+    await page.locator('a[href="/uz/sign-in"]').first().waitFor();
     assert.ok(!(await page.context().cookies()).some((cookie) => cookie.name === "sentinel_session"));
   } finally {
     await page.close();
@@ -116,13 +136,16 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     await page.getByRole("link", { name: "Core switch" }).click();
     await page.getByRole("heading", { name: "Monitoring history" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    // The live network map: each device is a focusable node named "<name> <address>: <health>".
     await nav(page, "Network topology");
-    await page.getByRole("button", { name: /Core switch/ }).click();
-    await page.getByRole("button", { name: "Application server", exact: true }).click();
-    await page.getByRole("heading", { name: "Application server" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Network map" }).waitFor();
+    await page.getByRole("button", { name: /^Core switch 192\.0\.2\.3:/ }).click();
+    await page.getByRole("heading", { level: 2, name: "Core switch" }).waitFor();
+    await page.getByRole("button", { name: /^Application server 192\.0\.2\.4:/ }).click();
+    await page.getByRole("heading", { level: 2, name: "Application server" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
-    await page.getByRole("heading", { name: "Tarmoq topologiyasi" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Tarmoq xaritasi" }).waitFor();
   } finally {
     await page.close();
   }
