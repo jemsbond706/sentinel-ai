@@ -8,8 +8,11 @@ WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va Op
 
 ```sh
 umask 077
-cp .env.example .env
-sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+if [ ! -e .env ] && [ ! -L .env ]; then
+  generated_password=$(openssl rand -hex 24) &&
+    sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$generated_password/" .env.example > .env
+  unset generated_password
+fi
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 ```
 

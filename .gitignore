@@ -229,3 +229,24 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# Private runtime data and local backups
+*.pem
+*.key
+*.p12
+*.pfx
+*.gguf
+*.safetensors
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+/secrets/
+/backups/
+/uploads/
+/volumes/
+/private-config/
+/private-logs/
+/pentest-results/
+/model-weights/
+/customer-data/

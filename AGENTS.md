@@ -1,16 +1,12 @@
 # Instructions for coding agents — Nazar
 
-Read docs/MASTER_PLAN.md before planning or editing. Treat it as the project baseline; ask the owner before changing scope, security or spending assumptions.
+Read [the master plan](docs/MASTER_PLAN.md), [roadmap](docs/ROADMAP.md) and [implementation status](docs/PROGRESS.md). Preserve existing functionality and the full product roadmap. Ask the owner before changing security, budget or product scope. Use Uzbek Latin for progress and questions. Code and technical documentation may be in English.
 
-Work incrementally: inspect repository, identify smallest useful vertical slice, create feature branch, implement, run available checks, document exact results, and open a draft pull request. Never merge to main without owner approval. Explain progress and questions in Uzbek Latin; code identifiers and technical docs can be English.
+1. Inspect the working tree, local commits, remote branches and open pull requests. Preserve existing edits and check for secrets before staging or publishing.
+2. Fetch GitHub main and create or reuse the appropriate feature branch. Reconcile diverged work without deleting commits or rewriting published history.
+3. Implement the requested change and run lint, build, security and automated tests. Record exact results and any unavailable checks.
+4. Update relevant technical documentation and record shipped changes in the changelog.
+5. Commit with a descriptive message, push the feature branch, and open or update its pull request. Open new PRs as drafts. Never force-push or automatically merge unreviewed changes into main.
+6. Verify GitHub Actions for the published revision and report the branch, commit hash, PR URL and results.
 
-First task after this documentation PR is approved:
-1. Bootstrap FastAPI + Next.js TypeScript modular monorepo, PostgreSQL/Redis Docker Compose, .env.example and local README.
-2. Implement /health API, web home/dashboard skeleton with mock data clearly marked, and unit/smoke tests.
-3. Add GitHub Actions lint/test CI and security-conscious defaults.
-4. Add stub AI Gateway with mock provider and interfaces for local Ollama and external API, but do not make billable calls.
-5. Keep services runnable locally on WSL2 Ubuntu without GPU; no cloud resources required.
-
-Security guardrails: no secrets in Git; no actual customer data; no Internet scanning or privileged discovery without scope approval; tenant isolation; avoid unsafe defaults; external AI calls require explicit opt-in and redaction. Do not overengineer, do not fabricate test results, and do not purchase/deploy anything.
-
-Future work follows docs/MASTER_PLAN.md sprint sequence. Record assumptions, risks, open questions and acceptance criteria in PR descriptions. If permissions prevent writes, provide a patch and explicit instructions rather than claiming completion.
+Keep credentials, customer data, private network settings, uploads, model weights, database contents, sensitive assessment results, private logs and Docker volumes outside Git. Follow [security requirements](docs/SECURITY.md). Keep releases deployable on the supported WSL2/Docker Compose stack with existing configurations and data. Use mock fixtures for automated tests. Obtain owner approval before external deployment, purchases or billable API calls.
