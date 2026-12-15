@@ -145,3 +145,7 @@ Hali yo‘q (keyingi bosqich): Telegram/e-mail bildirishnomalari, SNMP metrikala
 API: `/security/overview`, `/incidents`, `/incidents/{id}` (GET/PATCH), `/incidents/{id}/explain`, `/detection-rules`, `/iocs`, `/exposure`, `/exposure/scan`, `/simulations`, `/security/coverage`, `/security/settings`, `/ai/status`, `/ai/ask`, `/geo/traffic`.
 
 Batafsil: [docs/XAVFSIZLIK.md](docs/XAVFSIZLIK.md).
+
+## Sprint 7. Claude integratsiyasi va aqlli model tanlash
+
+Ixtiyoriy Claude (Anthropic API) provayderi: kritik/yuqori hodisalar va murakkab savollar uchun **Claude Opus 5.5**, o‘rta vazifalar uchun Sonnet 5.5, oddiy va ko‘p sonli vazifalar uchun Haiku 5.5 avtomatik tanlanadi. Admin roziligi, ma’lumotni maskalash, oylik byudjet (80% da arzonroq model, 100% da to‘xtash), sarf hisobi va Claude → Ollama → oflayn zaxira zanjiri bor. `007_claude.sql` migratsiyasi. Batafsil: [docs/CLAUDE_INTEGRATSIYA.md](docs/CLAUDE_INTEGRATSIYA.md).

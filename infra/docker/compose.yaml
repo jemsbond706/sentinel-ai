@@ -45,6 +45,11 @@ services:
       # Optional local LLM. Only private/loopback hosts are accepted.
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      # Optional Claude (Anthropic API). Used only after an admin opts in on the AI page.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL_CRITICAL: ${CLAUDE_MODEL_CRITICAL:-claude-opus-5-5}
+      CLAUDE_MODEL_STANDARD: ${CLAUDE_MODEL_STANDARD:-claude-sonnet-5-5}
+      CLAUDE_MODEL_FAST: ${CLAUDE_MODEL_FAST:-claude-haiku-5-5}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

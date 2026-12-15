@@ -78,4 +78,12 @@ test("blue team detections, IOC, AI explanation, attack surface, coverage and ma
   const answer = await request("/ai/ask", 200, send("POST", viewer, { question: "Holat qanday?", locale: "uz" }));
   assert.match(answer.answer, /Ochiq hodisalar/);
   await request("/security/settings", 403, send("PUT", viewer, { site_name: "x", site_lat: 0, site_lon: 0, ai_mode: "off" }));
+  // Claude stays off without a server key and without explicit consent.
+  const claudeMode = { site_name: "HQ", site_lat: 41.31, site_lon: 69.28, ai_mode: "claude" };
+  const refused = await fetch(api + "/security/settings", send("PUT", admin, claudeMode));
+  assert.ok([409, 422].includes(refused.status));
+  assert.ok(["claude_key", "claude_consent"].includes((await refused.json()).detail.code));
+  const claudeStatus = (await request("/ai/status", 200, send("GET", admin))).claude;
+  assert.deepEqual(claudeStatus.routing.map((row) => row.model), ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+  assert.ok((await request("/ai/status", 200, send("GET", admin))).usage.some((row) => row.provider === "builtin"));
 });

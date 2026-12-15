@@ -362,3 +362,51 @@ def builtin_posture(context: dict, locale: str) -> str:
         )
     )
     return "\n".join(lines)
+
+
+CLAUDE_GUIDANCE = {
+    "uz": "Javob 250 so‘zdan oshmasin. Faqat berilgan ma’lumotlarga tayan. [HOST-1], [ASSET-1], [USER-1] "
+    "kabi belgilar maxfiylik uchun almashtirilgan qiymatlar — ularni o‘zgartirmasdan ishlat. "
+    "Hech qachon qurilmani o‘zgartiradigan buyruqni avtomatik bajarishni taklif qilma; "
+    "har bir o‘zgarish inson tasdig‘i bilan bo‘lsin.",
+    "en": "Keep the answer under 250 words. Rely only on the data given. Tokens such as [HOST-1], "
+    "[ASSET-1], [USER-1] are redacted values; keep them unchanged. Never propose automatic "
+    "changes to devices; every change needs human approval.",
+}
+
+
+def claude_system(locale: str) -> str:
+    key = "uz" if locale == "uz" else "en"
+    return f"{SYSTEM[key]}\n{CLAUDE_GUIDANCE[key]}"
+
+
+def incident_user_message(incident: dict) -> str:
+    facts = {
+        key: incident.get(key)
+        for key in (
+            "title",
+            "rule_key",
+            "severity",
+            "mitre",
+            "source_ip",
+            "event_count",
+            "first_seen",
+            "last_seen",
+            "asset_name",
+        )
+    }
+    evidence = [
+        {key: str(value)[:300] for key, value in item.items()}
+        for item in (incident.get("evidence") or [])[:8]
+    ]
+    return (
+        f"INCIDENT:\n{json.dumps(facts, default=str, ensure_ascii=False)}\n\n"
+        f"EVIDENCE:\n{json.dumps(evidence, ensure_ascii=False)}"
+    )
+
+
+def posture_user_message(question: str, context: dict) -> str:
+    return (
+        f"SECURITY CONTEXT (last 24h):\n"
+        f"{json.dumps(context, default=str, ensure_ascii=False)[:12000]}\n\nQUESTION:\n{question[:1000]}"
+    )

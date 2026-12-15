@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import ai, geoip
+from . import ai, claude, geoip
 from .auth import BoundedBodyRoute, no_cache
 from .detections import RULES, ensure_settings, run_for_org
 from .exposure import CHECK_MITRE, SEVERITY_WEIGHT
@@ -205,6 +205,159 @@ def update_incident(incident_id: UUID, payload: IncidentUpdate, member: Admin):
     return get_incident(incident_id, member)
 
 
+# ------------------------------------------------------------- AI execution
+
+
+def ai_settings(connection, org_id) -> dict:
+    ensure_settings(connection, org_id)
+    with connection.cursor(row_factory=dict_row) as cursor:
+        settings = cursor.execute(
+            """SELECT ai_mode, claude_consent_at, claude_budget_usd FROM org_settings
+               WHERE org_id = %s""",
+            (org_id,),
+        ).fetchone()
+        settings["month_spend"] = float(
+            cursor.execute(
+                """SELECT coalesce(sum(cost_usd), 0) AS spent FROM ai_usage
+                   WHERE org_id = %s AND provider = 'claude'
+                     AND occurred_at >= date_trunc('month', clock_timestamp())""",
+                (org_id,),
+            ).fetchone()["spent"]
+        )
+    settings["claude_budget_usd"] = float(settings["claude_budget_usd"])
+    return settings
+
+
+def record_usage(
+    org_id, actor_id, provider, task, status, *, answer=None, tier=None, reason=None
+):
+    usage = answer.usage if answer else claude.Usage()
+    with connect_postgres() as connection:
+        connection.execute(
+            """INSERT INTO ai_usage (org_id, provider, model, tier, task, effort, input_tokens,
+                   output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, latency_ms,
+                   status, reason, actor_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (
+                org_id,
+                provider,
+                answer.model if answer else None,
+                answer.tier if answer else tier,
+                task,
+                answer.effort if answer else None,
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.cache_read_tokens,
+                usage.cache_write_tokens,
+                usage.cost(answer.model) if answer else 0,
+                answer.latency_ms if answer else None,
+                status,
+                (reason or "")[:200] or None,
+                actor_id,
+            ),
+        )
+
+
+def asset_names(org_id) -> list[str]:
+    with connect_postgres() as connection:
+        return [
+            value
+            for row in connection.execute(
+                "SELECT name, sys_name FROM assets WHERE org_id = %s LIMIT 1000",
+                (org_id,),
+            ).fetchall()
+            for value in row
+            if value
+        ]
+
+
+def run_ai(member, task, mode, locale, *, user_message, tier, builtin, ollama_prompt):
+    """Run the configured provider with fallback: Claude -> Ollama -> built-in."""
+    reasons = []
+    if mode == "claude":
+        with connect_postgres() as connection:
+            settings = ai_settings(connection, member.org_id)
+        allowed = claude.downgrade(
+            tier, settings["month_spend"], settings["claude_budget_usd"]
+        )
+        if not settings["claude_consent_at"]:
+            reasons.append("Claude consent missing")
+        elif allowed is None:
+            reasons.append("Monthly Claude budget reached")
+            record_usage(
+                member.org_id,
+                member.actor_id,
+                "claude",
+                task,
+                "budget",
+                tier=tier,
+                reason="budget",
+            )
+        else:
+            redactor = claude.Redactor(names=asset_names(member.org_id))
+            try:
+                answer = claude.complete(
+                    ai.claude_system(locale), redactor.redact(user_message), allowed
+                )
+                record_usage(
+                    member.org_id, member.actor_id, "claude", task, "ok", answer=answer
+                )
+                return {
+                    "text": redactor.restore(answer.text),
+                    "provider": f"claude:{answer.model}",
+                    "tier": answer.tier,
+                    "effort": answer.effort,
+                    "cost_usd": answer.usage.cost(answer.model),
+                    "downgraded": allowed != tier,
+                    "fallback_reason": None,
+                }
+            except claude.ClaudeUnavailable as error:
+                reasons.append(str(error))
+                record_usage(
+                    member.org_id,
+                    member.actor_id,
+                    "claude",
+                    task,
+                    "error",
+                    tier=allowed,
+                    reason=str(error),
+                )
+    if mode in {"ollama", "claude"} and ai.ollama_config()["url"]:
+        try:
+            text = ai.ollama_generate(ollama_prompt)
+            record_usage(member.org_id, member.actor_id, "ollama", task, "ok")
+            return {
+                "text": text,
+                "provider": "ollama:" + ai.ollama_config()["model"],
+                "tier": None,
+                "effort": None,
+                "cost_usd": 0,
+                "downgraded": False,
+                "fallback_reason": "; ".join(reasons) or None,
+            }
+        except ai.AiUnavailable as error:
+            reasons.append(str(error))
+    elif mode == "ollama":
+        reasons.append("OLLAMA_URL is not configured")
+    record_usage(
+        member.org_id,
+        member.actor_id,
+        "builtin",
+        task,
+        "fallback" if reasons else "ok",
+        reason="; ".join(reasons) or None,
+    )
+    return {
+        "text": builtin,
+        "provider": "builtin",
+        "tier": None,
+        "effort": None,
+        "cost_usd": 0,
+        "downgraded": False,
+        "fallback_reason": "; ".join(reasons) or None,
+    }
+
+
 class ExplainInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     locale: Literal["uz", "en"] = "uz"
@@ -218,36 +371,37 @@ def explain_incident(incident_id: UUID, payload: ExplainInput, member: Member):
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         incident = load_incident(cursor, member.org_id, incident_id)
-        mode = cursor.execute(
-            "SELECT ai_mode FROM org_settings WHERE org_id = %s", (member.org_id,)
-        ).fetchone()
-    mode = (mode or {}).get("ai_mode", "builtin")
+        mode = ai_settings(connection, member.org_id)["ai_mode"]
     if mode == "off":
         raise HTTPException(
             409, {"code": "ai_off", "message": "AI analysis is turned off"}
         )
-    provider, note = "builtin", None
-    if mode == "ollama":
-        try:
-            text = ai.ollama_generate(ai.incident_prompt(incident, payload.locale))
-            provider = "ollama:" + ai.ollama_config()["model"]
-        except ai.AiUnavailable as error:
-            note = str(error)
-            text = ai.builtin_explanation(incident, payload.locale)
-    else:
-        text = ai.builtin_explanation(incident, payload.locale)
+    result = run_ai(
+        member,
+        "explain_incident",
+        mode,
+        payload.locale,
+        user_message=ai.incident_user_message(incident),
+        tier=claude.route("explain_incident", incident["severity"]),
+        builtin=ai.builtin_explanation(incident, payload.locale),
+        ollama_prompt=ai.incident_prompt(incident, payload.locale),
+    )
+    label = result["provider"] + (f" · {result['effort']}" if result["effort"] else "")
     with connect_postgres() as connection:
         connection.execute(
             """UPDATE incidents SET ai_summary = %s, ai_provider = %s
                WHERE org_id = %s AND id = %s""",
-            (text, provider, member.org_id, incident_id),
+            (result["text"], label, member.org_id, incident_id),
         )
         connection.execute(
             """INSERT INTO incident_events (org_id, incident_id, kind, detail, actor_id)
                VALUES (%s, %s, 'ai', %s, %s)""",
-            (member.org_id, incident_id, provider, member.actor_id),
+            (member.org_id, incident_id, label, member.actor_id),
         )
-    return {"summary": text, "provider": provider, "fallback_reason": note}
+    return {
+        "summary": result["text"],
+        **{k: v for k, v in result.items() if k != "text"},
+    }
 
 
 # -------------------------------------------------------------------- rules
@@ -715,21 +869,49 @@ class SecuritySettings(BaseModel):
     site_name: str = Field(min_length=1, max_length=80)
     site_lat: float = Field(ge=-90, le=90)
     site_lon: float = Field(ge=-180, le=180)
-    ai_mode: Literal["off", "builtin", "ollama"]
+    ai_mode: Literal["off", "builtin", "ollama", "claude"]
+    claude_consent: bool = False
+    claude_budget_usd: float | None = Field(default=None, ge=0, le=10000)
 
 
 @router.put("/security/settings")
 def save_settings(payload: SecuritySettings, member: Admin):
+    if payload.ai_mode == "claude":
+        if not claude.configured():
+            raise HTTPException(
+                409,
+                {
+                    "code": "claude_key",
+                    "message": "ANTHROPIC_API_KEY is not configured",
+                },
+            )
+        if not payload.claude_consent:
+            raise HTTPException(
+                422,
+                {
+                    "code": "claude_consent",
+                    "message": "Consent to external AI is required",
+                },
+            )
     with connect_postgres() as connection:
         ensure_settings(connection, member.org_id)
         connection.execute(
-            """UPDATE org_settings SET site_name = %s, site_lat = %s, site_lon = %s, ai_mode = %s
+            """UPDATE org_settings SET site_name = %s, site_lat = %s, site_lon = %s, ai_mode = %s,
+                   claude_budget_usd = coalesce(%s, claude_budget_usd),
+                   claude_consent_at = CASE WHEN %s
+                       THEN coalesce(claude_consent_at, clock_timestamp()) ELSE NULL END,
+                   claude_consent_by = CASE WHEN %s
+                       THEN coalesce(claude_consent_by, %s) ELSE NULL END
                WHERE org_id = %s""",
             (
                 payload.site_name,
                 payload.site_lat,
                 payload.site_lon,
                 payload.ai_mode,
+                payload.claude_budget_usd,
+                payload.claude_consent,
+                payload.claude_consent,
+                member.actor_id,
                 member.org_id,
             ),
         )
@@ -738,12 +920,56 @@ def save_settings(payload: SecuritySettings, member: Admin):
 
 @router.get("/ai/status")
 def ai_status(member: Member):
-    with connect_postgres() as connection:
-        ensure_settings(connection, member.org_id)
-        mode = connection.execute(
-            "SELECT ai_mode FROM org_settings WHERE org_id = %s", (member.org_id,)
-        ).fetchone()[0]
-    return {"mode": mode, "ollama": ai.ollama_status(), "role": member.role}
+    with (
+        connect_postgres() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        settings = ai_settings(connection, member.org_id)
+        by_model = rows(
+            cursor,
+            """SELECT provider, coalesce(model, provider) AS model, tier, count(*) AS requests,
+                      sum(input_tokens)::int AS input_tokens, sum(output_tokens)::int AS output_tokens,
+                      sum(cache_read_tokens)::int AS cache_read_tokens,
+                      sum(cost_usd)::float AS cost_usd
+               FROM ai_usage WHERE org_id = %s
+                 AND occurred_at >= date_trunc('month', clock_timestamp())
+               GROUP BY 1, 2, 3 ORDER BY cost_usd DESC, requests DESC""",
+            (member.org_id,),
+        )
+        recent = rows(
+            cursor,
+            """SELECT occurred_at, provider, model, tier, task, effort, status, reason,
+                      cost_usd::float AS cost_usd, latency_ms
+               FROM ai_usage WHERE org_id = %s ORDER BY id DESC LIMIT 15""",
+            (member.org_id,),
+        )
+    models = claude.models()
+    routing = []
+    for tier in claude.TIERS:
+        price = claude.PRICES.get(models[tier])
+        routing.append(
+            {
+                "tier": tier,
+                "model": models[tier],
+                "effort": claude.EFFORT[tier],
+                "input_per_mtok": price.input if price else None,
+                "output_per_mtok": price.output if price else None,
+            }
+        )
+    return {
+        "mode": settings["ai_mode"],
+        "role": member.role,
+        "ollama": ai.ollama_status(),
+        "claude": {
+            "configured": claude.configured(),
+            "consent_at": settings["claude_consent_at"],
+            "budget_usd": settings["claude_budget_usd"],
+            "month_spend_usd": round(settings["month_spend"], 4),
+            "routing": routing,
+        },
+        "usage": by_model,
+        "recent": recent,
+    }
 
 
 class AskInput(BaseModel):
@@ -795,32 +1021,31 @@ def posture_context(org_id) -> dict:
 def ask(payload: AskInput, member: Member):
     rate_limit_jobs(member)
     with connect_postgres() as connection:
-        ensure_settings(connection, member.org_id)
-        mode = connection.execute(
-            "SELECT ai_mode FROM org_settings WHERE org_id = %s", (member.org_id,)
-        ).fetchone()[0]
+        mode = ai_settings(connection, member.org_id)["ai_mode"]
     if mode == "off":
         raise HTTPException(
             409, {"code": "ai_off", "message": "AI analysis is turned off"}
         )
     context = posture_context(member.org_id)
-    if mode == "ollama":
-        try:
-            return {
-                "answer": ai.ollama_generate(
-                    ai.posture_prompt(payload.question, context, payload.locale)
-                ),
-                "provider": "ollama:" + ai.ollama_config()["model"],
-            }
-        except ai.AiUnavailable as error:
-            return {
-                "answer": ai.builtin_posture(context, payload.locale),
-                "provider": "builtin",
-                "fallback_reason": str(error),
-            }
+    critical_open = any(
+        item["severity"] in {"critical", "high"} and not item["simulated"]
+        for item in context["open_incidents"]
+    )
+    result = run_ai(
+        member,
+        "ask",
+        mode,
+        payload.locale,
+        user_message=ai.posture_user_message(payload.question, context),
+        tier=claude.route(
+            "ask", question=payload.question, critical_open=critical_open
+        ),
+        builtin=ai.builtin_posture(context, payload.locale),
+        ollama_prompt=ai.posture_prompt(payload.question, context, payload.locale),
+    )
     return {
-        "answer": ai.builtin_posture(context, payload.locale),
-        "provider": "builtin",
+        "answer": result["text"],
+        **{k: v for k, v in result.items() if k != "text"},
     }
 
 

@@ -85,6 +85,8 @@ export const live = {
       ioc_invalid: "IP manzil yoki domen kiriting (masalan evil.example).",
       no_ioc: "Bu stsenariy uchun avval kamida bitta indikator (IOC) qo‘shing.",
       ai_off: "AI tahlil o‘chirilgan. “AI tahlil” sahifasida rejimni yoqing.",
+      claude_key: "Claude uchun serverda ANTHROPIC_API_KEY sozlanmagan (.env).",
+      claude_consent: "Claude rejimi uchun ma’lumot yuborishga rozilik belgisini qo‘ying.",
     } as Record<string, string>,
   },
   en: {
@@ -153,6 +155,8 @@ export const live = {
       ioc_invalid: "Enter an IP address or a domain (for example evil.example).",
       no_ioc: "Add at least one indicator (IOC) before this scenario.",
       ai_off: "AI analysis is off. Turn it on on the AI analysis page.",
+      claude_key: "ANTHROPIC_API_KEY is not configured on the server (.env).",
+      claude_consent: "Tick the consent box to use Claude.",
     } as Record<string, string>,
   },
 };

@@ -95,5 +95,7 @@ export async function saveSecuritySettings(locale: Locale, form: FormData) {
     site_lat: Number(text(form, "site_lat")),
     site_lon: Number(text(form, "site_lon")),
     ai_mode: text(form, "ai_mode"),
+    claude_consent: form.get("claude_consent") === "on",
+    claude_budget_usd: text(form, "claude_budget_usd") ? Number(text(form, "claude_budget_usd")) : null,
   }));
 }

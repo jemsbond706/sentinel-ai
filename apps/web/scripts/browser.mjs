@@ -33,7 +33,7 @@ async function signedInPage(options, path) {
   const context = await browser.newContext(options);
   await context.addCookies([{ name: "sentinel_session", value: token, url: web, httpOnly: true, sameSite: "Lax" }]);
   const page = await context.newPage();
-  page.on("close", () => context.close());
+  page.on("close", () => { context.close().catch(() => {}); });
   await page.goto(web + path);
   return page;
 }

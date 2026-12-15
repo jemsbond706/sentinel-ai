@@ -494,3 +494,15 @@ pre { overflow-x: auto; margin: .3rem .9rem .9rem; padding: .8rem; border-radius
   .soc-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .threat-map { grid-template-columns: minmax(0, 1fr) 19rem; }
 }
+
+/* ---------- Claude panel ---------- */
+.claude-panel { border-color: color-mix(in srgb, #d97757 45%, var(--line)); }
+.claude-panel h2 { color: #d97757; }
+.budget { display: grid; gap: .4rem; margin: .8rem 0; }
+.budget .meter { height: .6rem; }
+.budget .meter span.hot { background: #f59e0b; }
+.tier-pill { display: inline-block; margin-inline: .35rem 0; padding: .05rem .45rem; border-radius: .35rem; font-size: .7rem; font-weight: 800; text-transform: uppercase; }
+.tier-pill:first-child { margin-inline: 0; }
+.tier-pill.critical { color: #fff; background: #b4543a; }
+.tier-pill.standard { color: var(--accent); background: var(--tint); }
+.tier-pill.fast { color: var(--good); background: var(--good-bg); }
