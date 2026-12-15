@@ -4,7 +4,7 @@ import { isOk, loadAlerts, loadAssets } from "./api";
 import { loadConnect } from "./connect-panel";
 import { modeCookie, parseMode } from "./preferences";
 import { fill } from "./zone-hero";
-import { aiHealth, aiQuestions, loadActiveIncidents, loadAgent, loadAiStatus, loadAiUsage, loadKnowledgeDocs, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
+import { aiHealth, loadActiveIncidents, loadAgent, loadAiOverview, loadAiStatus, loadScope, loadSiem, loadSystems, loadVulns } from "./directions";
 import { formatWhen } from "./secops-ui";
 import type { Locale } from "./messages";
 import { secopsCopy, type Incident } from "./secops-copy";
@@ -21,9 +21,9 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, aiStatus, aiUsage, docs, agent, sources] = await Promise.all([
+  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
-    loadAiStatus(), loadAiUsage(), loadKnowledgeDocs(), loadAgent(),
+    loadAiOverview(), loadAiStatus(), loadAgent(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
@@ -49,9 +49,10 @@ export async function NazarHome({ locale }: { locale: Locale }) {
       { label: z.stats.drafts, value: auths ? auths.filter((a) => a.status === "draft").length : null },
       { label: z.stats.findings, value: ok(vulns)?.stats.active ?? null, warn: Boolean(ok(vulns)?.stats.active) },
     ],
+    // Real figures only: demo data never reaches the home page.
     ai: [
-      { label: z.stats.docs, value: ok(docs)?.length ?? null, warn: ok(docs)?.length === 0 },
-      { label: z.stats.questions, value: ok(aiUsage) ? aiQuestions(ok(aiUsage)).requests : null },
+      { label: z.stats.aiThreats, value: ok(ai)?.real.active ?? null, warn: Boolean(ok(ai)?.real.active) },
+      { label: z.stats.aiScore, value: ok(ai)?.risk_score.score ?? null },
       { label: z.stats.proposals, value: ok(agent) ? ok(agent)!.proposals.filter((p) => p.state === "pending").length : null,
         warn: Boolean(ok(agent)?.proposals.some((p) => p.state === "pending")) },
     ],

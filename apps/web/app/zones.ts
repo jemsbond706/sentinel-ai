@@ -41,8 +41,10 @@ export const zones: Record<ZoneId, Zone> = {
     hub: "ai", path: "/ai", icon: "bot",
     groups: [
       { id: "assistant", items: ["ai", "knowledge"] },
+      { id: "aiDetect", items: ["aiDefense", "aiEvents"] },
+      { id: "aiProtect", items: ["aiShield", "aiAssets"] },
       { id: "automation", items: ["agents"] },
-      { id: "models", items: ["aiModels", "aiShield"] },
+      { id: "models", items: ["aiModels"] },
     ],
   },
 };
@@ -66,6 +68,7 @@ const segmentZone: Record<string, ZoneId> = {
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
   blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
   playbooks: "blue", mitre: "blue", learning: "blue",
+  "ai-defense": "ai",
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };

@@ -8,6 +8,7 @@ import { navLabels } from "./shell/labels";
 import { navEntries, type NavId } from "./shell/nav";
 import { visibleIn, zones, type ZoneId } from "./zones";
 import { zonesCopy } from "./zones-copy";
+import type { AiOverview } from "./ai-defense-copy";
 import type { Locale } from "./messages";
 import type { ScopeAuthorization } from "./scope-copy";
 import type { Incident, IncidentStats, VulnStats } from "./secops-copy";
@@ -29,6 +30,7 @@ export const loadScope = () => get<{ authorizations: ScopeAuthorization[] }>("/s
 export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?limit=1");
 export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: unknown[]; open_problems: unknown[] }>("/siem/summary?hours=24");
 export const loadSystems = () => get<{ systems: unknown[] }>("/systems");
+export const loadAiOverview = () => get<AiOverview>("/ai-defense/overview");
 
 /** The AI zone: provider state, use in the last day, knowledge base size and agent proposals. */
 export type AiStatus = { provider: string; reachable: boolean; error: string | null; selected: { chat: string | null; embedding: string | null }; models: { name: string }[] };

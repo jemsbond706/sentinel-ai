@@ -148,6 +148,7 @@ jobs:
           export SYSLOG_SENDER="$(docker inspect --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{$net.Gateway}}{{"\n"}}{{end}}' "$syslog_container" | awk '$1 ~ /_ingest$/ {print $2}')"
           test -n "$SYSLOG_SENDER"
           node --test apps/web/scripts/syslog-smoke.mjs
+          node --test apps/web/scripts/ai-defense-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:

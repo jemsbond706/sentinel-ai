@@ -104,7 +104,7 @@ test("vulnerability register and playbook library render; viewer is read-only", 
 test("every planned module opens an honest roadmap page; nothing overflows on a phone", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
   try {
-    for (const path of ["dashboards", "pentest", "ai-shield", "learning", "lab"]) {
+    for (const path of ["dashboards", "pentest", "learning", "lab"]) {
       const response = await page.goto(`${web}/uz/${path}`);
       assert.equal(response.status(), 200, path);
       await page.getByText("Hali ishlamaydi").waitFor();
@@ -116,7 +116,7 @@ test("every planned module opens an honest roadmap page; nothing overflows on a 
     await page.goto(`${web}/uz/not-a-module`);
     await page.getByText("This page could not be found").waitFor();
     // Modules that used to be roadmap pages and now run on real data.
-    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs"]) {
+    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield"]) {
       await page.goto(`${web}/uz/${path}`);
       await page.locator("main h1").first().waitFor();
       assert.ok(await overflow(page) <= 1, `${path} overflows`);
