@@ -339,6 +339,7 @@ class SnmpAgentTests(unittest.TestCase):
                 ]
             }
         )
+
         def pinger(address, timeout):
             return {"reachable": True, "latency_ms": 1, "error": None}
 
