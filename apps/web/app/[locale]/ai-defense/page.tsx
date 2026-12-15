@@ -78,7 +78,7 @@ export default async function AiDefense({ params, searchParams }: {
 
   return (
     <AppShell locale={locale}>
-      <Direction locale={locale} id="ai">
+      <Direction locale={locale} id="ai" head={t.head}>
         {result && <p className={result === "saved" ? "panel" : "error"} role={result === "saved" ? "status" : "alert"}>{t.results[result]}</p>}
         {!o && <p className="error" role="alert">{t.results.error}</p>}
         {o && r && <>

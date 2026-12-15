@@ -63,11 +63,13 @@ const segmentZone: Record<SectionId, ZoneId> = { status: "system", alerts: "syst
  * Frame of a direction page. A zone's main page (status, blue, red) also lists every section of the zone as
  * cards, grouped as in the sidebar, so entering a zone shows at once what is inside.
  */
-export async function Direction({ locale, id, children, after }: { locale: Locale; id: SectionId; children?: ReactNode; after?: ReactNode }) {
+/** `head` turns a hub into a section page of its zone: own title and intro, no section cards. */
+export async function Direction({ locale, id, children, after, head }: { locale: Locale; id: SectionId; children?: ReactNode; after?: ReactNode; head?: { title: string; intro: string } }) {
   const h = homeCopy[locale];
   const z = zonesCopy[locale];
-  const s = h.sections[id];
-  const zone = hubZone[id];
+  const section = h.sections[id];
+  const s = head ?? section;
+  const zone = head ? undefined : hubZone[id];
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const labels = navLabels(locale, mode);
   const title = zone ? z.zones[zone].title : s.title;
@@ -121,9 +123,9 @@ export async function Direction({ locale, id, children, after }: { locale: Local
         </section>
       )}
       {after}
-      {mode === "expert" && s.planned.length > 0 && <details className="panel planned-panel">
+      {mode === "expert" && section.planned.length > 0 && <details className="panel planned-panel">
         <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
-        <ul>{s.planned.map((line) => <li key={line}>{line}</li>)}</ul>
+        <ul>{section.planned.map((line) => <li key={line}>{line}</li>)}</ul>
       </details>}
     </div>
   );

@@ -55,6 +55,7 @@ export const aiResultOf = (value: unknown): AiResult | null =>
 export const isAiCode = (value: unknown): value is AiResult => aiResultOf(value) !== null;
 
 const en = {
+  head: { title: "AI Defense", intro: "AI threats, the AI Firewall policy and the AI services your organization uses." },
   kpi: { active: "Active AI threats", critical: "Critical", shadow: "Unapproved AI", score: "AI risk score", mode: "AI Firewall mode", total: "Recorded" },
   scoreHint: "100 minus penalties for active threats and unapproved AI. Higher is safer.",
   penalties: { critical_events: "Critical threats", high_events: "High threats", medium_events: "Medium threats", shadow_ai: "Unapproved AI", shadow_ai_sensitive: "Unapproved AI with sensitive data" } as Record<string, string>,
@@ -119,6 +120,7 @@ const en = {
 type Copy = typeof en;
 
 const uz: Copy = {
+  head: { title: "AI Defense", intro: "AI tahdidlari, AI Firewall siyosati va tashkilotingiz ishlatadigan AI xizmatlari." },
   kpi: { active: "Faol AI tahdidlari", critical: "Kritik", shadow: "Tasdiqlanmagan AI", score: "AI xavf balli", mode: "AI Firewall rejimi", total: "Qayd etilgan" },
   scoreHint: "100 dan faol tahdidlar va tasdiqlanmagan AI uchun jarimalar ayiriladi. Qancha yuqori bo‘lsa, shuncha xavfsiz.",
   penalties: { critical_events: "Kritik tahdidlar", high_events: "Yuqori tahdidlar", medium_events: "O‘rta tahdidlar", shadow_ai: "Tasdiqlanmagan AI", shadow_ai_sensitive: "Maxfiy ma’lumotga yetadigan tasdiqlanmagan AI" },
@@ -181,6 +183,7 @@ const uz: Copy = {
 };
 
 const ru: Copy = {
+  head: { title: "AI Defense", intro: "AI-угрозы, политика AI Firewall и AI-сервисы, которыми пользуется организация." },
   kpi: { active: "Активные AI-угрозы", critical: "Критические", shadow: "Неутверждённый AI", score: "Оценка AI-риска", mode: "Режим AI Firewall", total: "Записано" },
   scoreHint: "100 минус штрафы за активные угрозы и неутверждённый AI. Чем выше, тем безопаснее.",
   penalties: { critical_events: "Критические угрозы", high_events: "Высокие угрозы", medium_events: "Средние угрозы", shadow_ai: "Неутверждённый AI", shadow_ai_sensitive: "Неутверждённый AI с доступом к чувствительным данным" },
