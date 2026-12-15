@@ -138,6 +138,9 @@ jobs:
           node --test apps/web/scripts/logs-smoke.mjs
           node --test apps/web/scripts/scope-smoke.mjs
           node --test apps/web/scripts/secops-smoke.mjs
+          # The suites above sign in many times; the instance allows 30 logins a minute. Wait for a fresh window
+          # rather than loosening the limit for tests.
+          sleep 61
           node --test apps/web/scripts/platform-smoke.mjs
           # Its own account, so the mode and theme it saves never reach the other suites' sign-ins.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-prefs --password-stdin
