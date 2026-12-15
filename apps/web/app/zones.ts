@@ -26,7 +26,7 @@ export const zones: Record<ZoneId, Zone> = {
     groups: [
       { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
       { id: "respond", items: ["incidents", "playbooks"] },
-      { id: "learn", items: ["mitre", "learning"] },
+      { id: "learn", items: ["mitre", "kb", "learning"] },
     ],
   },
   red: {
@@ -55,7 +55,7 @@ export const operatorOnlyItems: NavId[] = ["platform"];
 
 /** Simple mode keeps the everyday sections; Expert also lists modules that are still planned. */
 const hiddenIn: Record<Mode, NavId[]> = {
-  easy: ["topology", "collectors", "configs", "syslog", "hunting", "mitre", "integrations"],
+  easy: ["topology", "collectors", "configs", "syslog", "hunting", "mitre", "kb", "integrations"],
   professional: [],
   expert: [],
 };
@@ -67,7 +67,7 @@ const segmentZone: Record<string, ZoneId> = {
   status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
   blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
-  playbooks: "blue", mitre: "blue", learning: "blue",
+  playbooks: "blue", mitre: "blue", kb: "blue", learning: "blue",
   "ai-defense": "ai",
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
