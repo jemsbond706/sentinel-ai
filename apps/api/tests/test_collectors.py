@@ -339,11 +339,9 @@ class SnmpAgentTests(unittest.TestCase):
                 ]
             }
         )
-        pinger = lambda address, timeout: {
-            "reachable": True,
-            "latency_ms": 1,
-            "error": None,
-        }  # noqa: E731
+        def pinger(address, timeout):
+            return {"reachable": True, "latency_ms": 1, "error": None}
+
         agent = ca.Agent(client, pinger, profiles=[ca.SnmpProfile(V3)], snmp=snmp)
         agent.cycle()
         self.assertEqual(read, [("10.0.0.5", "core")])
