@@ -36,6 +36,7 @@ from .webscan import router as webscan_router
 from .siem import router as siem_router
 from .agent import router as agent_router
 from .intel_api import router as intel_router
+from .kb_api import router as kb_router
 from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
 from .storage import connect_postgres, connect_redis
@@ -88,6 +89,7 @@ app.include_router(webscan_router)
 app.include_router(siem_router)
 app.include_router(agent_router)
 app.include_router(intel_router)
+app.include_router(kb_router)
 app.include_router(preferences_router)
 
 

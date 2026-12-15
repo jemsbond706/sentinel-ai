@@ -1,8 +1,10 @@
 """Threat intelligence worker (compose profile `intel`): the only Nazar process that downloads blocklists.
 
-Each round it refreshes one due feed (Spamhaus DROP, Feodo, blocklist.de, CINS, CISA KEV, EPSS), answers
-lookups people asked for in the web UI, and asks the configured reputation services about the busiest
-public attacker addresses of the last 24 hours that have no fresh answer yet.
+Each round it refreshes one due feed (Spamhaus DROP, Feodo, blocklist.de, CINS, CISA KEV, EPSS, then the
+security knowledge bases in security_kb.py: ATT&CK, D3FEND, CAPEC, CWE, Sigma and the standards library),
+asks NVD about a few register CVEs when that is enabled, answers lookups people asked for in the web UI,
+and asks the configured reputation services about the busiest public attacker addresses of the last
+24 hours that have no fresh answer yet.
 """
 
 import os
@@ -14,6 +16,7 @@ from pathlib import Path
 import psycopg
 from redis.exceptions import RedisError
 
+from . import security_kb as kb
 from . import threat_intel as intel
 from .storage import connect_postgres, connect_redis
 
@@ -41,6 +44,11 @@ def refresh_one(connection) -> str | None:
             count = (intel.refresh_kev if feed == "kev" else intel.refresh_epss)(
                 connection
             )
+            log(f"feed {feed}: {'failed' if count < 0 else f'{count} entries'}")
+            return feed
+    for feed, spec in kb.FEEDS.items():
+        if intel.due(connection, feed, spec["hours"]):
+            count = spec["refresh"](connection)
             log(f"feed {feed}: {'failed' if count < 0 else f'{count} entries'}")
             return feed
     return None
@@ -86,9 +94,10 @@ def enrich(connection) -> int:
 
 def heartbeat(connection) -> None:
     connection.execute(
-        """INSERT INTO intel_status (id, heartbeat_at, providers) VALUES (1, now(), %s)
-           ON CONFLICT (id) DO UPDATE SET heartbeat_at = now(), providers = EXCLUDED.providers""",
-        (intel.configured(),),
+        """INSERT INTO intel_status (id, heartbeat_at, providers, nvd) VALUES (1, now(), %s, %s)
+           ON CONFLICT (id) DO UPDATE SET heartbeat_at = now(), providers = EXCLUDED.providers,
+             nvd = EXCLUDED.nvd""",
+        (intel.configured(), kb.nvd_enabled()),
     )
     connection.commit()
     if path := os.getenv("WORKER_HEARTBEAT_FILE"):
@@ -105,13 +114,17 @@ def main() -> None:
     signal.signal(signal.SIGTERM, halt)
     signal.signal(signal.SIGINT, halt)
     log(
-        f"started; reputation services: {', '.join(intel.configured()) or 'none (feeds only)'}"
+        f"started; reputation services: {', '.join(intel.configured()) or 'none (feeds only)'};"
+        f" NVD: {'on' if kb.nvd_enabled() else 'off'}"
     )
     while not stop:
         try:
             with connect_postgres() as connection:
                 heartbeat(connection)
                 refresh_one(connection)
+                connection.commit()
+                if n := kb.refresh_nvd(connection):
+                    log(f"NVD: {n} CVE(s) updated")
                 connection.commit()
                 if n := enrich(connection):
                     log(f"looked up {n} attacker address(es)")

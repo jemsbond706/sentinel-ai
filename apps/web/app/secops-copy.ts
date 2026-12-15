@@ -33,7 +33,7 @@ export type Playbook = {
   key: string; title: Record<Locale, string>; techniques: string[];
   steps: ({ phase: (typeof phases)[number] } & Record<Locale, string>)[]; runs?: number; finished?: number;
 };
-export type Technique = { id: string; name: string; tactics: string[]; incidents?: number; active?: number; playbooks?: string[] };
+export type Technique = { id: string; name: string; tactics: string[]; parent?: string | null; incidents?: number; active?: number; playbooks?: string[] };
 
 const en = {
   severity: { critical: "Critical", high: "High", medium: "Medium", low: "Low" },
@@ -82,12 +82,13 @@ const en = {
     techniques: "Covers techniques", howTo: "To use a playbook, open an incident and attach it there.",
   },
   mitre: {
-    title: "MITRE ATT&CK", intro: "Enterprise tactics and a curated set of common techniques. Cells light up when incidents are tagged with a technique; a mark shows that a response playbook covers it.",
+    title: "MITRE ATT&CK", intro: "The full ATT&CK Enterprise matrix, kept current by the intel worker. Cells light up when incidents are tagged with a technique; a mark shows that a response playbook covers it. Open a technique to see its defences, detection rules and the groups that use it.",
+    offline: "The full catalogue has not been downloaded yet: a curated offline subset is shown. Start the intel worker (compose profile intel).", version: "ATT&CK version", subs: "sub-techniques", allKnowledge: "Search all knowledge bases",
     legendIncident: "Tagged on incidents", legendActive: "On an active incident", legendPlaybook: "Covered by a playbook",
     tagged: "Techniques seen", coverage: "Playbook coverage", attribution: "MITRE ATT&CK® is a registered trademark of The MITRE Corporation. IDs and names are used under its terms of use.",
     incidents: "incidents", search: "Find a technique",
     tactics: { TA0043: "Reconnaissance", TA0042: "Resource Development", TA0001: "Initial Access", TA0002: "Execution", TA0003: "Persistence",
-      TA0004: "Privilege Escalation", TA0005: "Defense Evasion", TA0006: "Credential Access", TA0007: "Discovery", TA0008: "Lateral Movement",
+      TA0004: "Privilege Escalation", TA0005: "Stealth", TA0112: "Defense Impairment", TA0006: "Credential Access", TA0007: "Discovery", TA0008: "Lateral Movement",
       TA0009: "Collection", TA0011: "Command and Control", TA0010: "Exfiltration", TA0040: "Impact" },
   },
 };
@@ -139,12 +140,13 @@ const uz: typeof en = {
     techniques: "Qamrab olgan texnikalar", howTo: "Ssenariyni ishlatish uchun incidentni oching va uni o‘sha yerda biriktiring.",
   },
   mitre: {
-    title: "MITRE ATT&CK", intro: "Enterprise taktikalari va ko‘p uchraydigan texnikalarning tanlangan to‘plami. Incidentlar texnika bilan belgilansa, katak yonadi; belgi esa texnikani javob ssenariysi qamrab olganini bildiradi.",
+    title: "MITRE ATT&CK", intro: "To‘liq ATT&CK Enterprise matritsasi, intel worker uni doim yangilab turadi. Incidentlar texnika bilan belgilansa, katak yonadi; belgi esa texnikani javob ssenariysi qamrab olganini bildiradi. Texnikani ochsangiz, unga qarshi himoya choralari, aniqlash qoidalari va uni ishlatadigan guruhlar ko‘rinadi.",
+    offline: "To‘liq katalog hali yuklab olinmagan: oflayn tanlangan to‘plam ko‘rsatilmoqda. Intel worker’ni ishga tushiring (compose profile intel).", version: "ATT&CK versiyasi", subs: "sub-texnika", allKnowledge: "Barcha bilimlar bazasidan qidirish",
     legendIncident: "Incidentlarda belgilangan", legendActive: "Faol incidentda", legendPlaybook: "Ssenariy bilan qamralgan",
     tagged: "Uchragan texnikalar", coverage: "Ssenariy qamrovi", attribution: "MITRE ATT&CK® — The MITRE Corporation’ning ro‘yxatdan o‘tgan savdo belgisi. ID va nomlar uning foydalanish shartlari asosida ishlatiladi.",
     incidents: "incident", search: "Texnikani qidirish",
     tactics: { TA0043: "Razvedka", TA0042: "Resurs tayyorlash", TA0001: "Dastlabki kirish", TA0002: "Bajarish", TA0003: "Tizimda qolish",
-      TA0004: "Huquqlarni oshirish", TA0005: "Himoyani chetlab o‘tish", TA0006: "Kirish ma’lumotlarini olish", TA0007: "Tizimni o‘rganish", TA0008: "Yon tomonga harakat",
+      TA0004: "Huquqlarni oshirish", TA0005: "Yashirinish", TA0112: "Himoyani zaiflashtirish", TA0006: "Kirish ma’lumotlarini olish", TA0007: "Tizimni o‘rganish", TA0008: "Yon tomonga harakat",
       TA0009: "Ma’lumot yig‘ish", TA0011: "Boshqaruv kanali (C2)", TA0010: "Ma’lumotni olib chiqish", TA0040: "Zarar yetkazish" },
   },
 };
@@ -196,12 +198,13 @@ const ru: typeof en = {
     techniques: "Покрывает техники", howTo: "Чтобы использовать сценарий, откройте инцидент и прикрепите его там.",
   },
   mitre: {
-    title: "MITRE ATT&CK", intro: "Тактики Enterprise и подобранный набор частых техник. Ячейки подсвечиваются, когда инциденты помечены техникой; отметка показывает, что её покрывает сценарий реагирования.",
+    title: "MITRE ATT&CK", intro: "Полная матрица ATT&CK Enterprise, которую intel worker поддерживает актуальной. Ячейки подсвечиваются, когда инциденты помечены техникой; отметка показывает, что её покрывает сценарий реагирования. Откройте технику, чтобы увидеть меры защиты, правила обнаружения и группы, которые её используют.",
+    offline: "Полный каталог ещё не загружен: показан подобранный офлайн-набор. Запустите intel worker (compose profile intel).", version: "Версия ATT&CK", subs: "подтехник", allKnowledge: "Искать во всех базах знаний",
     legendIncident: "Отмечено в инцидентах", legendActive: "В активном инциденте", legendPlaybook: "Покрыто сценарием",
     tagged: "Встреченные техники", coverage: "Покрытие сценариями", attribution: "MITRE ATT&CK® — зарегистрированный товарный знак The MITRE Corporation. ID и названия используются в соответствии с её условиями.",
     incidents: "инцидентов", search: "Найти технику",
     tactics: { TA0043: "Разведка", TA0042: "Подготовка ресурсов", TA0001: "Первоначальный доступ", TA0002: "Выполнение", TA0003: "Закрепление",
-      TA0004: "Повышение привилегий", TA0005: "Обход защиты", TA0006: "Доступ к учётным данным", TA0007: "Изучение среды", TA0008: "Боковое перемещение",
+      TA0004: "Повышение привилегий", TA0005: "Скрытность", TA0112: "Ослабление защиты", TA0006: "Доступ к учётным данным", TA0007: "Изучение среды", TA0008: "Боковое перемещение",
       TA0009: "Сбор данных", TA0011: "Управление и контроль", TA0010: "Эксфильтрация", TA0040: "Воздействие" },
   },
 };

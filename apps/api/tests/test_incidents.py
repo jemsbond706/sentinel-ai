@@ -15,7 +15,9 @@ ZERO = "00000000-0000-0000-0000-000000000000"
 class CatalogTests(unittest.TestCase):
     def test_every_technique_belongs_to_known_tactics(self):
         tactics = {tid for tid, _ in mitre.TACTICS}
-        self.assertEqual(len(tactics), 14)
+        self.assertEqual(
+            len(tactics), 15
+        )  # ATT&CK v20 split Defense Evasion into Stealth and Defense Impairment
         for technique, (name, owners) in mitre.TECHNIQUES.items():
             self.assertRegex(technique, mitre.TECHNIQUE_ID)
             self.assertTrue(name and owners)

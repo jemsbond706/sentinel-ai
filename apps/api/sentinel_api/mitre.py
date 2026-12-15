@@ -1,8 +1,14 @@
-"""A curated subset of MITRE ATT&CK Enterprise (tactics and techniques), used to tag incidents and
-playbooks and to show coverage. ATT&CK is a registered trademark of The MITRE Corporation; the IDs and
+"""MITRE ATT&CK Enterprise: tactics and techniques used to tag incidents and playbooks and to show coverage.
+
+The intel worker downloads the full, current catalogue (see security_kb.py) into PostgreSQL. Until that has
+happened, or when the database is unavailable, a curated offline subset below is used (ATT&CK v20 tactics). ATT&CK is a registered trademark of The MITRE Corporation; the IDs and
 names are reproduced under its terms of use (https://attack.mitre.org/resources/legal-and-branding/)."""
 
 import re
+
+import psycopg
+
+from .storage import connect_postgres
 
 TACTICS: tuple[tuple[str, str], ...] = (
     ("TA0043", "Reconnaissance"),
@@ -11,7 +17,8 @@ TACTICS: tuple[tuple[str, str], ...] = (
     ("TA0002", "Execution"),
     ("TA0003", "Persistence"),
     ("TA0004", "Privilege Escalation"),
-    ("TA0005", "Defense Evasion"),
+    ("TA0005", "Stealth"),
+    ("TA0112", "Defense Impairment"),
     ("TA0006", "Credential Access"),
     ("TA0007", "Discovery"),
     ("TA0008", "Lateral Movement"),
@@ -50,14 +57,14 @@ TECHNIQUES: dict[str, tuple[str, tuple[str, ...]]] = {
     "T1505": ("Server Software Component", ("TA0003",)),
     "T1543": ("Create or Modify System Process", ("TA0003", "TA0004")),
     "T1068": ("Exploitation for Privilege Escalation", ("TA0004",)),
-    "T1548": ("Abuse Elevation Control Mechanism", ("TA0004", "TA0005")),
+    "T1548": ("Abuse Elevation Control Mechanism", ("TA0004",)),
     "T1055": ("Process Injection", ("TA0004", "TA0005")),
     "T1134": ("Access Token Manipulation", ("TA0004", "TA0005")),
-    "T1562": ("Impair Defenses", ("TA0005",)),
+    "T1685": ("Disable or Modify Tools", ("TA0112",)),
     "T1070": ("Indicator Removal", ("TA0005",)),
     "T1027": ("Obfuscated Files or Information", ("TA0005",)),
     "T1036": ("Masquerading", ("TA0005",)),
-    "T1112": ("Modify Registry", ("TA0005",)),
+    "T1112": ("Modify Registry", ("TA0003", "TA0112")),
     "T1218": ("System Binary Proxy Execution", ("TA0005",)),
     "T1110": ("Brute Force", ("TA0006",)),
     "T1003": ("OS Credential Dumping", ("TA0006",)),
@@ -84,7 +91,7 @@ TECHNIQUES: dict[str, tuple[str, tuple[str, ...]]] = {
     "T1105": ("Ingress Tool Transfer", ("TA0011",)),
     "T1572": ("Protocol Tunneling", ("TA0011",)),
     "T1090": ("Proxy", ("TA0011",)),
-    "T1219": ("Remote Access Software", ("TA0011",)),
+    "T1219": ("Remote Access Tools", ("TA0011",)),
     "T1568": ("Dynamic Resolution", ("TA0011",)),
     "T1041": ("Exfiltration Over C2 Channel", ("TA0010",)),
     "T1567": ("Exfiltration Over Web Service", ("TA0010",)),
@@ -100,26 +107,81 @@ TECHNIQUES: dict[str, tuple[str, tuple[str, ...]]] = {
     "T1531": ("Account Access Removal", ("TA0040",)),
 }
 
-TECHNIQUE_ID = re.compile(r"^T\d{4}$")
+TECHNIQUE_ID = re.compile(r"^T\d{4}(\.\d{3})?$")
+SOURCE_URL = "https://attack.mitre.org/techniques/"
 
 
-def normalize(values: list[str]) -> list[str]:
-    """Upper-case, de-duplicate and validate technique IDs; raises ValueError naming the first unknown one."""
+def downloaded(connection) -> bool:
+    """True once the intel worker has stored the full ATT&CK catalogue."""
+    row = connection.execute("SELECT count(*) FROM attack_techniques").fetchone()
+    return bool(row and isinstance(row[0], int) and row[0] > 0)
+
+
+def known(connection=None) -> tuple[set[str], dict[str, str]]:
+    """Valid technique IDs, and revoked IDs mapped to the technique that replaced them."""
+    if connection is None or not downloaded(connection):
+        return set(TECHNIQUES), {}
+    ids = {row[0] for row in connection.execute("SELECT id FROM attack_techniques")}
+    revoked = dict(connection.execute("SELECT old, new FROM attack_revoked").fetchall())
+    return ids, revoked
+
+
+def normalize(values: list[str], connection=None) -> list[str]:
+    """Upper-case, de-duplicate and validate technique IDs; a revoked ID becomes its replacement.
+    Raises ValueError naming the first unknown one."""
+    ids, revoked = known(connection)
     result: list[str] = []
     for value in values:
         technique = value.strip().upper()
-        if technique not in TECHNIQUES:
+        technique = revoked.get(technique, technique)
+        if not TECHNIQUE_ID.match(technique) or technique not in ids:
             raise ValueError(technique[:16])
         if technique not in result:
             result.append(technique)
     return result
 
 
-def catalog() -> dict:
+def catalog(connection=None) -> dict:
+    """Tactics and techniques: the downloaded ATT&CK catalogue when present, otherwise the offline subset.
+    Sub-techniques carry `parent`; the matrix shows parents only."""
+    if connection is not None and downloaded(connection):
+        tactics = connection.execute(
+            "SELECT id, name FROM attack_tactics ORDER BY ord"
+        ).fetchall()
+        techniques = connection.execute(
+            """SELECT id, name, tactics, parent FROM attack_techniques ORDER BY id"""
+        ).fetchall()
+        version = connection.execute(
+            "SELECT version FROM kb_meta WHERE feed = 'attack'"
+        ).fetchone()
+        return {
+            "source": "attack",
+            "version": version[0] if version else None,
+            "tactics": [{"id": tid, "name": name} for tid, name in tactics],
+            "techniques": [
+                {"id": tid, "name": name, "tactics": list(tac), "parent": parent}
+                for tid, name, tac, parent in techniques
+            ],
+        }
     return {
+        "source": "builtin",
+        "version": None,
         "tactics": [{"id": tid, "name": name} for tid, name in TACTICS],
         "techniques": [
-            {"id": tid, "name": name, "tactics": list(tactics)}
+            {"id": tid, "name": name, "tactics": list(tactics), "parent": None}
             for tid, (name, tactics) in TECHNIQUES.items()
         ],
     }
+
+
+def validate(values: list[str]) -> list[str]:
+    """normalize() for request input: IDs in the offline subset need no database; anything else is checked
+    against the downloaded catalogue. When that cannot be read, unknown IDs are refused (fail closed)."""
+    try:
+        return normalize(values)
+    except ValueError as offline:
+        try:
+            with connect_postgres() as connection:
+                return normalize(values, connection)
+        except psycopg.Error:
+            raise offline from None

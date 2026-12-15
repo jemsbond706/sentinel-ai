@@ -18,7 +18,7 @@ export function navLabels(locale: Locale, mode: Mode): Record<NavId, string> {
     topology: inventoryCopy[locale].topology,
     siem: t.nav.siem, incidents: t.nav.incidents, hunting: t.nav.hunting, mitre: t.nav.mitre, logs: t.nav.logs,
     vulns: t.nav.vulns, playbooks: t.nav.playbooks, dashboards: t.nav.dashboards, syslog: t.nav.syslog, configs: t.nav.configs,
-    knowledge: t.nav.knowledge, aiModels: t.nav.aiModels, pentest: t.nav.pentest, aiShield: t.nav.aiShield,
+    kb: t.nav.kb, knowledge: t.nav.knowledge, aiModels: t.nav.aiModels, pentest: t.nav.pentest, aiShield: t.nav.aiShield,
     learning: t.nav.learning, lab: t.nav.lab, agents: t.nav.agents, scope: t.nav.scope, webscan: t.nav.webscan, integrations: t.nav.integrations,
     systems: t.nav.systems, platform: t.nav.platform, collectors: t.nav.collectors,
     aiDefense: t.nav.aiDefense, aiEvents: t.nav.aiEvents, aiAssets: t.nav.aiAssets,

@@ -18,6 +18,9 @@ reaches the internet over its own `intel` network. The API never calls outside s
 A failed download is recorded, shown on `/integrations` and retried after an hour. The previous data stays in place
 until then.
 
+The same worker also downloads the security knowledge bases: MITRE ATT&CK, D3FEND, CAPEC, CWE, SigmaHQ rules,
+OWASP and NIST standards, and (opt-in) NVD CVE details. See [SECURITY_KNOWLEDGE.md](SECURITY_KNOWLEDGE.md).
+
 ## Reputation services (opt-in, one address at a time)
 
 Each service is used only when its key is in `.env`. Only **public attacker addresses** are sent: never internal

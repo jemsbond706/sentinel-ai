@@ -133,10 +133,10 @@ export default async function Vulnerabilities({ params, searchParams }: {
                 <div className="vuln-body">
                   <dl className="kv-grid">
                     <div><dt>{t.common.asset}</dt><dd>{item.asset_name ? `${item.asset_name} (${item.asset_address})` : t.common.none}</dd></div>
-                    {!!item.cve.length && <div><dt>CVE</dt><dd>{item.cve.map((c) => <code key={c} className="scope-target">{c}</code>)}</dd></div>}
+                    {!!item.cve.length && <div><dt>CVE</dt><dd>{item.cve.map((c) => <Link key={c} href={`/${locale}/kb/cve/${c}`}><code className="scope-target">{c}</code></Link>)}</dd></div>}
                     {!!item.kev?.length && <div><dt>{ti.kev}</dt><dd>{item.kev.join(", ")}{item.kev_ransomware ? ` · ${ti.ransomware}` : ""}</dd></div>}
                     {item.epss != null && <div><dt>{ti.epss}</dt><dd>{(item.epss * 100).toFixed(2)}%{item.epss_percentile != null ? ` (top ${(100 - item.epss_percentile * 100).toFixed(1)}%)` : ""}</dd></div>}
-                    {item.cwe && <div><dt>CWE</dt><dd><code>{item.cwe}</code></dd></div>}
+                    {item.cwe && <div><dt>CWE</dt><dd><Link href={`/${locale}/kb/cwe/${item.cwe}`}><code>{item.cwe}</code></Link></dd></div>}
                     {item.cvss_vector && <div><dt>CVSS</dt><dd><code>{item.cvss_vector}</code></dd></div>}
                     <div><dt>{v.due}</dt><dd>{day.format(new Date(item.due_at))}</dd></div>
                     {item.accepted_until && <div><dt>{v.acceptedUntil}</dt><dd>{day.format(new Date(item.accepted_until))}</dd></div>}
