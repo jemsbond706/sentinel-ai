@@ -982,6 +982,7 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 
 /* Collectors */
 .collector-targets { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.collector-targets .snmp-line { display: block; margin-top: .15rem; overflow-wrap: anywhere; }
 .collector-checks { border: 0; margin: .4rem 0; padding: 0; display: grid; gap: .35rem; max-height: 18rem; overflow: auto; }
 .collector-check { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .85rem; }
 .collector-check input:disabled + * { opacity: .6; }

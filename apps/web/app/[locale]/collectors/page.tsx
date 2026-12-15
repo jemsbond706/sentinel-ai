@@ -8,7 +8,11 @@ import { formatWhen } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 
-type Target = { asset_id: string; name: string; address: string; reachable: boolean | null; latency_ms: number | null; observed_at: string | null };
+type Target = {
+  asset_id: string; name: string; address: string; reachable: boolean | null; latency_ms: number | null; observed_at: string | null;
+  snmp_ok: boolean | null; snmp_version: "v2c" | "v3" | null; snmp_error: "timeout" | "auth" | "error" | "unavailable" | null;
+  sys_name: string | null; vendor_label: string | null; uptime_seconds: number | null;
+};
 type Collector = {
   id: string; name: string; state: CollectorState; interval_seconds: number; created_at: string; created_by: string | null;
   enrolled_at: string | null; last_seen_at: string | null; agent_version: string | null; agent_host: string | null;
@@ -78,6 +82,13 @@ export default async function Collectors({ params, searchParams }: {
                             {x.name} <code className="small">{x.address}</code>
                             {x.reachable && x.latency_ms !== null && <span className="muted small"> · {x.latency_ms} ms</span>}
                             {x.observed_at && <span className="muted small"> · {when(x.observed_at)}</span>}
+                            {x.snmp_version && (
+                              <span className="small snmp-line">
+                                <span className={`chip kind-chip ${x.snmp_ok ? "kind-live" : "kind-planned"}`}>SNMP{x.snmp_version}</span>{" "}
+                                {[x.vendor_label, x.sys_name].filter(Boolean).join(" · ")}
+                                {x.snmp_ok && x.uptime_seconds !== null && <span className="muted"> · {t.snmp.uptime.replace("{d}", String(Math.floor(x.uptime_seconds / 86400)))}</span>}
+                                {!x.snmp_ok && x.snmp_error && <span className="muted"> · {t.snmp.errors[x.snmp_error]}</span>}
+                              </span>)}
                           </li>))}
                         </ul>)}
                       </dd>

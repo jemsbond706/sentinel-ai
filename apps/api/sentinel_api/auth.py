@@ -32,6 +32,8 @@ password_workers = BoundedSemaphore(4)
 
 
 class BoundedBodyRoute(APIRoute):
+    limit = JSON_BODY_BYTES
+
     def get_route_handler(self):
         handler = super().get_route_handler()
         if self.body_field is None:
@@ -44,7 +46,7 @@ class BoundedBodyRoute(APIRoute):
                 nonlocal received
                 message = await request.receive()
                 received += len(message.get("body", b""))
-                if received > JSON_BODY_BYTES:
+                if received > self.limit:
                     raise HTTPException(
                         413,
                         "Request payload too large",
