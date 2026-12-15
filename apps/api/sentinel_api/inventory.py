@@ -12,7 +12,7 @@ from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
 from .collector import DEVICES, SimulatedIcmpProvider, discover
-from .monitoring_worker import resolve_alert
+from .alerts import resolve_alert
 from .storage import connect_postgres, connect_redis
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
@@ -72,6 +72,8 @@ class Asset(AssetInput):
     id: UUID
     simulated: bool
     reachable: bool | None
+    live: bool = False
+    vendor: str | None = None
 
 
 class Sample(BaseModel):
@@ -79,8 +81,12 @@ class Sample(BaseModel):
     reachable: bool
     latency_ms: int | None
     scheduled: bool
-    collector_protocol: Literal["icmp", "snmpv3"] | None
-    collector_error: Literal["unreachable", "timeout"] | None
+    collector_protocol: Literal["icmp", "snmpv3", "snmpv2c", "tcp"] | None
+    collector_error: (
+        Literal["unreachable", "timeout", "refused", "auth", "out_of_scope", "error"]
+        | None
+    )
+    detail: dict | None = None
 
 
 class DiscoveryInput(BaseModel):
@@ -89,7 +95,9 @@ class DiscoveryInput(BaseModel):
     dry_run: bool = Field(default=True, strict=True)
 
 
-ASSET_FIELDS = "a.id, a.name, host(a.address) AS address, a.kind, a.simulated"
+ASSET_FIELDS = (
+    "a.id, a.name, host(a.address) AS address, a.kind, a.simulated, a.live, a.vendor"
+)
 LATEST = """LEFT JOIN LATERAL (
     SELECT reachable FROM monitoring_samples
     WHERE org_id = a.org_id AND asset_id = a.id
@@ -180,11 +188,13 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
             changed_address = current[0] != payload.address
             connection.execute(
                 """UPDATE assets SET name = %s, address = %s, kind = %s,
-                   simulated = simulated AND NOT %s WHERE org_id = %s AND id = %s""",
+                   simulated = simulated AND NOT %s, live = live AND NOT %s
+                   WHERE org_id = %s AND id = %s""",
                 (
                     payload.name,
                     payload.address,
                     payload.kind,
+                    changed_address,
                     changed_address,
                     member.org_id,
                     asset_id,
@@ -230,7 +240,8 @@ def history(asset_id: UUID, member: Member):
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         return cursor.execute(
-            """SELECT observed_at, reachable, latency_ms, scheduled, collector_protocol, collector_error FROM monitoring_samples
+            """SELECT observed_at, reachable, latency_ms, scheduled, collector_protocol,
+                      collector_error, detail FROM monitoring_samples
                WHERE org_id = %s AND asset_id = %s ORDER BY observed_at DESC LIMIT 100""",
             (member.org_id, asset_id),
         ).fetchall()
@@ -244,7 +255,7 @@ def topology(member: Member):
     ):
         rows = cursor.execute(
             f"""SELECT {ASSET_FIELDS}, latest.reachable FROM assets a {LATEST}
-               WHERE a.org_id = %s AND a.simulated ORDER BY a.address""",
+               WHERE a.org_id = %s AND (a.simulated OR a.live) ORDER BY a.address""",
             (member.org_id,),
         ).fetchall()
     ids = {row["address"]: row["id"] for row in rows}
@@ -255,7 +266,7 @@ def topology(member: Member):
             for device in DEVICES
             if device.parent in ids and device.address in ids
         ],
-        "simulated": True,
+        "simulated": all(row["simulated"] for row in rows),
     }
 
 

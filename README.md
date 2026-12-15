@@ -7,11 +7,11 @@ Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprin
 WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va OpenSSL kerak. Buyruqlarni repozitoriy ildizidan bajaring.
 
 ```sh
-umask 077
-cp .env.example .env
-sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+./scripts/setup-env.sh   # .env, PostgreSQL paroli va SENTINEL_SECRET_KEY ni yaratadi
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 ```
+
+Real qurilmalarni ulash bo‘yicha to‘liq qo‘llanma: [docs/QURILMA_ULASH.md](docs/QURILMA_ULASH.md).
 
 | Manzil | Vazifasi |
 | --- | --- |
@@ -117,3 +117,18 @@ Compose sintetik jadvalni alohida `collector` servisida bajaradi. Servisda host 
 `GET /collector` holat va oxirgi tekshiruv natijasini ko‘rsatadi. `PUT /collector` va `GET /collector/audit` faqat admin uchun. Auditga administrator, vaqt va allowlist o‘zgarishi yoziladi. `GET /assets/{id}/history` natijasida collector protokoli va zarur bo‘lsa xavfsiz xato kodi ko‘rinadi. Monitoring sahifasida holat, so‘nggi tekshiruv va xato o‘zbekcha hamda inglizcha chiqadi.
 
 Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture tarmoq transporti, DNS, shell yoki haqiqiy credential ishlatmaydi. Qurilma va kutubxona mosligini real laboratoriyada tekshirish alohida tasdiq talab qiladi. Kelajakdagi credential faqat serverdagi secret reference sifatida ishlatiladi. Qarang: [collector dizayni](docs/COLLECTOR_DESIGN.md).
+
+## Sprint 5. Real qurilmalar: ICMP, TCP, SNMP v2c/v3 va syslog
+
+`005_live.sql` migratsiyasi mavjud ma’lumotlarni saqlab, tarmoq ruxsatlari, SNMP profillari, collector ishlari navbati, servis heartbeat’lari va syslog jadvallarini qo‘shadi. Sintetik (Sprint 2–4) qurilmalar avvalgidek ishlaydi.
+
+- **Qurilma ulash** sahifasi: ruxsat etilgan tarmoqlar (CIDR, eng kattasi /16, ommaviy diapazonlar standart holatda o‘chiq), shifrlangan SNMP profillari, /22 gacha discovery va bir bosishda import, har bir ishlab chiqaruvchi uchun syslog/SNMP buyruqlari.
+- **Collector** (`collector` servisi): imtiyozsiz ICMP, TCP connect, SNMP GET (sysDescr, sysObjectID, sysUpTime, sysName) va ishlab chiqaruvchini aniqlash (MikroTik, Cisco, Fortinet, Palo Alto, Check Point, Juniper, Huawei, Linux va b.). Tarmoq I/O DB tranzaksiyasidan tashqarida bajariladi; har bir tekshiruvdan oldin ruxsat qayta tekshiriladi.
+- **Syslog** (`syslog` servisi): UDP/TCP (octet-counting va LF framing), RFC 3164/5424, FortiGate key=value, Palo Alto CSV, Check Point Log Exporter va CEF, Cisco, MikroTik, Linux. Manba IP yoki noyob hostname orqali tashkilotga bog‘lanadi, tezlik cheklovi va saqlash muddati bor.
+- **UI**: yangi dizayn (yorug‘/qorong‘i rejim, mobil), real bosh panel (KPI, servis holati, 24 soatlik log grafigi, ogohlantirishlar, ishlab chiqaruvchilar, ulanish bosqichlari), SVG topologiya (rol bo‘yicha qatlamlar, filtr, qidiruv, tafsilot paneli), Loglar va Integratsiyalar sahifalari.
+
+API: `GET/POST/DELETE /networks`, `GET /networks/audit`, `GET/POST/DELETE /snmp-profiles`, `GET/PUT /assets/{id}/monitoring`, `POST /assets/{id}/probe`, `POST/GET /discovery/jobs`, `GET /discovery/jobs/{id}`, `POST /discovery/jobs/{id}/import`, `GET /logs`, `GET /overview`.
+
+Yangi `.env` sozlamalari: `SENTINEL_SECRET_KEY`, `LIVE_ALLOW_PUBLIC_NETWORKS`, `LIVE_TIMEOUT_SECONDS`, `LIVE_CONCURRENCY`, `SYSLOG_BIND`, `SYSLOG_PORT`, `SYSLOG_MATCH_HOSTNAME`, `SYSLOG_RETENTION_DAYS`. Tafsilotlar va muammolarni hal qilish: [docs/QURILMA_ULASH.md](docs/QURILMA_ULASH.md).
+
+Hali yo‘q (keyingi bosqich): Telegram/e-mail bildirishnomalari, SNMP metrikalari (CPU, interfeys trafigi), LLDP/CDP orqali haqiqiy topologiya ulanishlari, log asosidagi alert qoidalari, collector’ni boshqa tarmoqqa alohida o‘rnatish (enrollment + outbound TLS).

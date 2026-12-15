@@ -7,3 +7,9 @@ Sprint 3 faqat xotiradagi fixture’larni hisoblaydi. Quyidagi dizayn keyingi, a
 - Collector, tashkilot va qurilma uchun ish limiti, parallelizm chegarasi va timeout belgilanadi. Natijalar cheklangan mahalliy navbat bilan, qayta yuborishda takroriy yozuvning oldini oluvchi identifikator orqali yetkaziladi. Operator collector ishini to‘xtatishi yoki ro‘yxatdan chiqarishi mumkin.
 - ICMP va SNMPv3 modullari alohida ruxsatga bog‘lanadi. SNMPv3 autentifikatsiya va shifrlash bilan ishlashi kerak. Sirlar mahalliy secret store orqali olinadi va markaziy kuzatuv ma’lumotlariga qo‘shilmaydi.
 - Pilotdan oldin laboratoriyada tashkilotlararo ajratish, bekor qilingan enrollment, qamrovdan tashqaridagi topshiriqni rad etish, kvotalar va audit tekshiriladi. Real muhitda sinov faqat yozma tasdiqdan keyin boshlanadi.
+
+## Sprint 5 holati
+
+Amalga oshirilgan: tashkilot bo‘yicha operator tasdiqlagan CIDR allowlist (audit bilan), doimiy deny-list, discovery uchun /22 chegarasi, tashkilot uchun daqiqasiga 10 ta ish limiti, parallelizm va timeout chegaralari, SNMPv3 authPriv va v2c, sirlarni Fernet bilan shifrlash, har bir tekshiruvdan oldin ruxsatni qayta tekshirish.
+
+Hali amalga oshirilmagan: collector hozircha API bilan bir Compose stekida ishlaydi va DB’ga to‘g‘ridan-to‘g‘ri ulanadi. Mijoz tarmog‘iga alohida o‘rnatiladigan collector uchun bir martalik enrollment, outbound TLS va cheklangan mahalliy navbat keyingi bosqichda.

@@ -60,21 +60,24 @@ jobs:
           umask 077
           printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
           printf 'DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24\n' >> .env
+          printf 'SENTINEL_SECRET_KEY=%s\n' "$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" >> .env
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
-          for service in web api postgres redis collector; do
+          for service in web api postgres redis collector syslog; do
             container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q "$service")"
             docker inspect --format '{{json .NetworkSettings.Networks}}' "$container"
           done | node -e '
             const assert = require("node:assert/strict");
             const { readFileSync } = require("node:fs");
-            const [web, api, postgres, redis, collector] = readFileSync(0, "utf8").trim().split("\n")
+            const [web, api, postgres, redis, collector, syslog] = readFileSync(0, "utf8").trim().split("\n")
               .map(line => Object.keys(JSON.parse(line)));
             const shared = (left, right) => left.some(network => right.includes(network));
             assert.ok(shared(web, api));
-            assert.deepEqual(collector, postgres);
-            assert.ok(!shared(collector, web));
+            for (const worker of [collector, syslog]) {
+              assert.ok(shared(worker, postgres));
+              assert.ok(!shared(worker, web));
+            }
             for (const storage of [postgres, redis]) {
               assert.ok(shared(storage, api));
               assert.ok(!shared(storage, web));
@@ -94,6 +97,7 @@ jobs:
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
+          node --test apps/web/scripts/live-smoke.mjs
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
       - name: Upload private CI mobile screenshots

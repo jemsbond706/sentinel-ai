@@ -42,8 +42,8 @@ for (const width of [320, 375, 768, 1440]) {
       await page.getByRole("link", { name: "English" }).click();
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
-      await page.getByRole("link", { name: "Alerts", exact: true }).click();
-      assert.equal(new URL(page.url()).hash, "#alerts");
+      await page.getByRole("link", { name: "Connect devices" }).waitFor();
+      assert.ok(await page.getByText("Demo data").isVisible());
     } finally {
       await page.close();
     }
@@ -84,12 +84,12 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("link", { name: "Asset inventory" }).click();
+    await page.getByRole("link", { name: "Assets", exact: true }).click();
     await page.getByRole("heading", { name: "Asset inventory" }).waitFor();
     await page.getByRole("link", { name: "Core switch" }).click();
     await page.getByRole("heading", { name: "Monitoring history" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    await page.getByRole("link", { name: "Network topology" }).click();
+    await page.getByRole("link", { name: "Topology", exact: true }).click();
     await page.getByRole("button", { name: /Core switch/ }).click();
     await page.getByRole("button", { name: "Application server", exact: true }).click();
     await page.getByRole("heading", { name: "Application server" }).waitFor();
@@ -110,8 +110,8 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Monitoring", exact: true }).click();
     await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
-    await page.getByText("Discovery, topology and monitoring results are simulated.").waitFor();
-    await page.getByRole("heading", { name: "Synthetic devices" }).waitFor();
+    await page.getByText("Live and synthetic devices share one schedule.").waitFor();
+    await page.getByRole("heading", { name: "Monitored devices" }).waitFor();
     await page.getByRole("button", { name: "Refresh" }).click();
     const alert = page.getByRole("heading", { name: "Alerts", exact: true }).locator("..")
       .getByRole("listitem").filter({ hasText: "Build VM" });
@@ -151,5 +151,37 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
     }
     await page.getByRole("link", { name: "O‘zbekcha" }).click();
     await page.getByRole("heading", { name: "Collector · Simulyatsiya" }).waitFor();
+  } finally { await page.close(); }
+});
+
+test("connect devices, network approval and live topology on phone", { skip: !password }, async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  try {
+    await page.goto(web + "/en/sign-in");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Connect devices" }).click();
+    await page.getByRole("heading", { name: "1. Approved networks" }).waitFor();
+    const networks = page.locator("#networks");
+    await networks.getByLabel("Range (CIDR)").fill("8.8.8.0/24");
+    await networks.getByRole("button", { name: "Add" }).click();
+    await page.getByRole("alert").filter({ hasText: "Public ranges are disabled" }).waitFor();
+    await networks.getByLabel("Name").fill("Browser lab");
+    await networks.getByLabel("Range (CIDR)").fill("10.251.0.0/24");
+    await networks.getByRole("button", { name: "Add" }).click();
+    await page.getByRole("status").filter({ hasText: "Saved." }).waitFor();
+    await networks.getByText("10.251.0.0/24").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.getByRole("heading", { name: "5. Forward syslog" }).waitFor();
+    await page.getByText("Fortinet FortiGate").click();
+    await page.getByText("config log syslogd setting").waitFor();
+    await networks.getByRole("listitem").filter({ hasText: "10.251.0.0/24" }).getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("status").filter({ hasText: "Saved." }).waitFor();
+    await page.getByRole("link", { name: "Logs", exact: true }).click();
+    await page.getByRole("heading", { name: "Logs", exact: true }).waitFor();
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("heading", { name: "Loglar", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   } finally { await page.close(); }
 });

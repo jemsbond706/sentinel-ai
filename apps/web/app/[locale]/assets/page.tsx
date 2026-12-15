@@ -4,6 +4,7 @@ import { InventoryShell } from "../../inventory-chrome";
 import { deleteAsset, saveAsset, simulateDiscovery } from "../../inventory-actions";
 import { inventoryCopy, kinds, status, type Asset, type Sample } from "../../inventory";
 import { isLocale, type Locale } from "../../messages";
+import { LivePanel } from "../../live-panel";
 import { inventoryRequest } from "../../session";
 
 type Audit = {
@@ -85,7 +86,8 @@ export default async function Inventory({ params, searchParams }: {
           <ul className="device-list" role="list">
             {page.map((asset) => <li key={asset.id}>
               <Link href={inventoryLink({ asset: asset.id, offset: String(start) })}>{asset.name}</Link>
-              <code>{asset.address}</code><span>{t.kinds[asset.kind]}</span>
+              <code>{asset.address}</code>
+              <span>{t.kinds[asset.kind]}{asset.live ? <span className="tag done">{t.live}</span> : asset.simulated ? <span className="tag subtle">{t.synthetic}</span> : null}</span>
               <span className={`device-status ${status(asset.reachable)}`}>{t[status(asset.reachable)]}</span>
             </li>)}
           </ul>
@@ -96,7 +98,7 @@ export default async function Inventory({ params, searchParams }: {
           </div>
         </section>
         {selected && <section className="panel inventory-panel" aria-labelledby="selected-asset">
-          <h2 id="selected-asset">{selected.name}</h2>
+          <h2 id="selected-asset">{selected.name} <code className="muted">{selected.address}</code></h2>
           {canEdit && <>
             <AssetForm locale={locale} asset={selected} />
             <form action={deleteAsset.bind(null, locale, selected.id)} className="delete-form">
@@ -104,12 +106,14 @@ export default async function Inventory({ params, searchParams }: {
               <button className="button">{t.delete}</button>
             </form>
           </>}
+          <LivePanel locale={locale} id={selected.id} canEdit={canEdit} query={search} />
           <h3>{t.history}</h3>
           {!samples.length ? <p>{t.noHistory}</p> : <ul className="device-list" role="list">
             {samples.map((sample) => <li key={sample.observed_at}>
               <time dateTime={sample.observed_at}>{labels.format(new Date(sample.observed_at))} UTC</time>
               <span>{sample.reachable ? t.up : t.down}</span>
               <span>{sample.latency_ms === null ? "—" : `${sample.latency_ms} ms`}</span>
+              <span className="muted">{sample.collector_protocol?.toUpperCase() ?? "SIM"}{sample.collector_error ? ` · ${sample.collector_error}` : ""}</span>
             </li>)}
           </ul>}
         </section>}

@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
-from .monitoring_worker import record_event
+from .alerts import record_event
 from .storage import connect_postgres
 
 router = APIRouter(
@@ -52,14 +52,15 @@ def overview(member: Member):
             (member.org_id,),
         ).fetchone()
         assets = cursor.execute(
-            """SELECT a.id, a.name, host(a.address) AS address, latest.reachable,
-                      latest.latency_ms, latest.observed_at
+            """SELECT a.id, a.name, host(a.address) AS address, a.kind, a.live, a.vendor,
+                      latest.reachable, latest.latency_ms, latest.observed_at
                FROM assets a LEFT JOIN LATERAL (
                    SELECT reachable, latency_ms, observed_at FROM monitoring_samples
                    WHERE org_id = a.org_id AND asset_id = a.id AND scheduled
                    ORDER BY observed_at DESC LIMIT 1
                ) latest ON true
-               WHERE a.org_id = %s AND a.simulated ORDER BY a.address""",
+               WHERE a.org_id = %s AND (a.simulated OR a.live)
+               ORDER BY a.live DESC, a.address""",
             (member.org_id,),
         ).fetchall()
     return {

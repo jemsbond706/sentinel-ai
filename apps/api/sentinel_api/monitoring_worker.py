@@ -2,34 +2,17 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from uuid import uuid4
-
 import psycopg
 
+from .alerts import open_alert, record_event, resolve_alert
 from .collector import SimulatedIcmpProvider
 from .collector_mock import FIXTURES, Target, check
+from .live_worker import heartbeat, load_live_work, process_collector_job, run_live_work
 from .storage import connect_postgres
 
+__all__ = ["record_event", "resolve_alert", "process_due_organization"]
+
 logger = logging.getLogger(__name__)
-
-
-def record_event(connection, org_id, alert_id, kind, occurred_at, actor_id=None):
-    connection.execute(
-        """INSERT INTO monitoring_alert_events
-           (org_id, alert_id, kind, occurred_at, actor_id) VALUES (%s, %s, %s, %s, %s)""",
-        (org_id, alert_id, kind, occurred_at, actor_id),
-    )
-
-
-def resolve_alert(connection, org_id, asset_id, kind="recovered", actor_id=None):
-    row = connection.execute(
-        """UPDATE monitoring_alerts SET resolved_at = clock_timestamp()
-           WHERE org_id = %s AND asset_id = %s AND resolved_at IS NULL
-           RETURNING id, resolved_at""",
-        (org_id, asset_id),
-    ).fetchone()
-    if row:
-        record_event(connection, org_id, row[0], kind, row[1], actor_id)
 
 
 def process_due_organization() -> bool:
@@ -86,15 +69,9 @@ def process_due_organization() -> bool:
                 resolve_alert(connection, org_id, asset_id)
                 continue
 
-            alert = connection.execute(
-                """INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at)
-                   VALUES (%s, %s, %s, %s, %s)
-                   ON CONFLICT (org_id, asset_id) WHERE resolved_at IS NULL
-                   DO NOTHING RETURNING id""",
-                (org_id, uuid4(), asset_id, name, observed),
-            ).fetchone()
-            if alert:
-                record_event(connection, org_id, alert[0], "opened", observed)
+            open_alert(connection, org_id, asset_id, name, observed)
+
+        live_work = load_live_work(connection, org_id)
 
         connection.execute(
             """UPDATE monitoring_schedules
@@ -103,6 +80,8 @@ def process_due_organization() -> bool:
                WHERE org_id = %s""",
             (org_id,),
         )
+    # Real network checks run after the schedule row is released.
+    run_live_work(live_work)
     return True
 
 
@@ -114,10 +93,12 @@ async def poll(stop: asyncio.Event) -> None:
                     process_due_organization
                 ):
                     break
+            for _ in range(4):
+                if stop.is_set() or not await asyncio.to_thread(process_collector_job):
+                    break
+            await asyncio.to_thread(heartbeat, "collector")
         except psycopg.Error as error:
-            logger.warning(
-                "Synthetic monitoring transaction failed: %s", type(error).__name__
-            )
+            logger.warning("Monitoring transaction failed: %s", type(error).__name__)
         try:
             await asyncio.wait_for(stop.wait(), timeout=1)
         except TimeoutError:

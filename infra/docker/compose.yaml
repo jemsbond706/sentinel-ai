@@ -38,6 +38,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       MONITORING_WORKER_ENABLED: "false"
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
+      SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:-}
+      LIVE_ALLOW_PUBLIC_NETWORKS: ${LIVE_ALLOW_PUBLIC_NETWORKS:-false}
+      SYSLOG_PUBLIC_PORT: ${SYSLOG_PORT:-514}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -57,8 +60,10 @@ services:
       timeout: 6s
       retries: 12
 
+  # Runs scheduled checks and discovery. It reaches your LAN through the "lan"
+  # network but exposes no ports. ICMP uses unprivileged ping sockets.
   collector:
-    networks: [data]
+    networks: [data, lan]
     image: sentinel-api-local
     pull_policy: never
     command: [python, -m, sentinel_api.monitoring_worker]
@@ -67,12 +72,46 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:-}
+      LIVE_TIMEOUT_SECONDS: ${LIVE_TIMEOUT_SECONDS:-1.5}
+      LIVE_CONCURRENCY: ${LIVE_CONCURRENCY:-32}
+    sysctls:
+      net.ipv4.ping_group_range: "0 2147483647"
     depends_on:
       api:
         condition: service_healthy
     read_only: true
+    tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    restart: unless-stopped
+
+  # Receives syslog from devices whose "Syslog" switch is on in the inventory.
+  # Bound to loopback by default; set SYSLOG_BIND=0.0.0.0 to accept from the LAN.
+  syslog:
+    networks: [data, lan]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.syslog_receiver]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SYSLOG_LISTEN_PORT: "5514"
+      SYSLOG_MATCH_HOSTNAME: ${SYSLOG_MATCH_HOSTNAME:-true}
+      SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-30}
+    ports:
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-514}:5514/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-514}:5514/tcp"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
 
   web:
     networks: [frontend]
@@ -98,6 +137,7 @@ networks:
   frontend:
   data:
     internal: true
+  lan:
 
 volumes:
   postgres-data:

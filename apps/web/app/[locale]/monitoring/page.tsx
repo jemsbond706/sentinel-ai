@@ -13,7 +13,7 @@ import { Submit } from "../../submit";
 type Overview = {
   role: "admin" | "viewer";
   schedule: { enabled: boolean; interval_seconds: number; last_run: string | null; next_run: string } | null;
-  assets: { id: string; name: string; address: string; reachable: boolean | null; latency_ms: number | null }[];
+  assets: { id: string; name: string; address: string; reachable: boolean | null; latency_ms: number | null; live?: boolean; vendor?: string | null }[];
 };
 type Alert = {
   id: string; device_name: string; opened_at: string; acknowledged_at: string | null; resolved_at: string | null;
@@ -47,8 +47,7 @@ export default async function Monitoring({ params, searchParams }: {
   const time = (value: string | null | undefined) => value ? format.format(new Date(value)) + " UTC" : "—";
 
   return (
-    <InventoryShell locale={locale} area="monitoring">
-      <div className="inventory-pages"><MonitoringRefresh label={t.refresh} pending={t.loading} /></div>
+    <InventoryShell locale={locale} area="monitoring" actions={<MonitoringRefresh label={t.refresh} pending={t.loading} />}>
       {(query.result === "error" || !view || !alerts || !collector || (selected && !events)) && <p className="error" role="alert">{t.error}</p>}
       {query.result === "saved" && <p className="panel" role="status">{t.saved}</p>}
       {query.result === "acknowledged" && <p className="panel" role="status">{t.acknowledged}</p>}
@@ -68,7 +67,7 @@ export default async function Monitoring({ params, searchParams }: {
           <h2>{t.devices}</h2>
           {!view.assets.length ? <p>{t.emptyDevices}</p> : <ul className="device-list" role="list">
             {view.assets.map(asset => <li key={asset.id}>
-              <Link href={`/${locale}/assets?asset=${asset.id}`}>{asset.name}</Link>
+              <span><Link href={`/${locale}/assets?asset=${asset.id}`}>{asset.name}</Link>{asset.live ? <span className="tag done">{inventory.live}</span> : <span className="tag subtle">{inventory.synthetic}</span>}</span>
               <code>{asset.address}</code>
               <span className={`device-status ${status(asset.reachable)}`}>{asset.reachable === null ? t.waiting : inventory[status(asset.reachable)]}</span>
               <span>{asset.latency_ms === null ? "—" : `${asset.latency_ms} ms`}</span>
