@@ -15,6 +15,29 @@ before(async () => {
   });
 });
 
+const api = process.env.API_URL ?? "http://127.0.0.1:8000";
+let token;
+
+// One API login shared by the authenticated tests keeps them under the
+// per-account login rate limit (10 per minute) that the smoke tests also use.
+async function signedInPage(options, path) {
+  if (!token) {
+    const response = await fetch(api + "/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    assert.equal(response.status, 200);
+    token = (await response.json()).access_token;
+  }
+  const context = await browser.newContext(options);
+  await context.addCookies([{ name: "sentinel_session", value: token, url: web, httpOnly: true, sameSite: "Lax" }]);
+  const page = await context.newPage();
+  page.on("close", () => context.close());
+  await page.goto(web + path);
+  return page;
+}
+
 after(async () => {
   await browser?.close();
 });
@@ -78,12 +101,8 @@ test("web login, localized session and logout", { skip: !password }, async () =>
 });
 
 test("authenticated inventory and interactive topology on mobile", { skip: !password }, async () => {
-  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  const page = await signedInPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" }, "/en");
   try {
-    await page.goto(web + "/en/assets");
-    await page.getByLabel("Username").fill(username);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Assets", exact: true }).click();
     await page.getByRole("heading", { name: "Asset inventory" }).waitFor();
     await page.getByRole("link", { name: "Core switch" }).click();
@@ -102,12 +121,8 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
 });
 
 test("mobile monitoring, alert audit and localization", { skip: !password }, async () => {
-  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  const page = await signedInPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" }, "/en");
   try {
-    await page.goto(web + "/en/sign-in");
-    await page.getByLabel("Username").fill(username);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Monitoring", exact: true }).click();
     await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
     await page.getByText("Live and synthetic devices share one schedule.").waitFor();
@@ -133,12 +148,8 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
 });
 
 test("collector settings and synthetic status at phone and tablet widths", { skip: !password }, async () => {
-  const page = await browser.newPage({ viewport: { width: 320, height: 900 } });
+  const page = await signedInPage({ viewport: { width: 320, height: 900 } }, "/en");
   try {
-    await page.goto(web + "/en/sign-in");
-    await page.getByLabel("Username").fill(username);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Monitoring", exact: true }).click();
     const section = page.getByRole("heading", { name: "Collector · Simulation" }).locator("..");
     const vm = section.getByRole("listitem").filter({ hasText: "Build VM" });
@@ -155,12 +166,8 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
 });
 
 test("connect devices, network approval and live topology on phone", { skip: !password }, async () => {
-  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  const page = await signedInPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" }, "/en");
   try {
-    await page.goto(web + "/en/sign-in");
-    await page.getByLabel("Username").fill(username);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Connect devices" }).click();
     await page.getByRole("heading", { name: "1. Approved networks" }).waitFor();
     const networks = page.locator("#networks");
