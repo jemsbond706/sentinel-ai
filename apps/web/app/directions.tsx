@@ -123,7 +123,7 @@ export async function Direction({ locale, id, children, after, head }: { locale:
         </section>
       )}
       {after}
-      {mode === "expert" && section.planned.length > 0 && <details className="panel planned-panel">
+      {mode === "expert" && !head && section.planned.length > 0 && <details className="panel planned-panel">
         <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
         <ul>{section.planned.map((line) => <li key={line}>{line}</li>)}</ul>
       </details>}

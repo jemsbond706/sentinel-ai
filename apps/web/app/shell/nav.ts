@@ -6,7 +6,7 @@ export type NavId =
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
-  | "aiDefense" | "aiEvents" | "aiAssets";
+  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -41,6 +41,7 @@ const entries = {
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },
+  threatMap: { id: "threatMap", icon: "globe", path: "/threat-map" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },
   pentest: { id: "pentest", icon: "target", path: "/pentest" },
   aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield" },

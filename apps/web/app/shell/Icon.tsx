@@ -2,6 +2,7 @@ const paths = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   alert: "M12 3l10 18H2L12 3zM12 10v5M12 18v.5",
   server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.5M8 17h.5",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9",
   network: "M12 3v4M12 7H6v4M12 7h6v4M2 11h8v4H2zM14 11h8v4h-8zM6 15v3M18 15v3M3 18h6v3H3zM15 18h6v3h-6z",
   activity: "M3 12h4l3-8 4 16 3-8h4",
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z",

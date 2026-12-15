@@ -24,7 +24,7 @@ export const zones: Record<ZoneId, Zone> = {
   blue: {
     hub: "blue", path: "/blue", icon: "shield",
     groups: [
-      { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
+      { id: "detect", items: ["blue", "siem", "threatMap", "hunting", "integrations"] },
       { id: "respond", items: ["incidents", "playbooks"] },
       { id: "learn", items: ["mitre", "kb", "learning"] },
     ],
@@ -66,7 +66,7 @@ export const visibleIn = (mode: Mode, id: NavId, planned: boolean) =>
 const segmentZone: Record<string, ZoneId> = {
   status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
-  blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
+  blue: "blue", security: "blue", siem: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
   playbooks: "blue", mitre: "blue", kb: "blue", learning: "blue",
   "ai-defense": "ai",
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",

@@ -1250,3 +1250,50 @@ code.hash { overflow-wrap: anywhere; font-size: .8rem; }
 .ai-modes legend { font-weight: 600; margin-bottom: .35rem; }
 table.ai-assets td { vertical-align: top; }
 .row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; }
+
+/* Attack map (threat-map.tsx): a dark stage in every theme, like a monitoring wall. */
+.threat-map { display: grid; gap: 1rem; align-items: start; margin-top: 1rem; }
+@media (min-width: 1100px) { .threat-map { grid-template-columns: minmax(0, 1fr) 19rem; } }
+.map-stage { position: relative; overflow: hidden; border-radius: 1rem; background: radial-gradient(ellipse at 50% 30%, #0c1c33, #040a14 70%); border: 1px solid #16294a; box-shadow: 0 20px 50px #0007; color: #d6e4f7; }
+.map-hud { position: absolute; z-index: 2; inset: .7rem .7rem auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; pointer-events: none; }
+.map-hud > * { pointer-events: auto; }
+.map-stage .chip { color: #a9bcd8; background: #0b1628cc; border-color: #22385c; backdrop-filter: blur(4px); }
+.map-stage .chip[aria-pressed="true"] { color: #062a28; background: #3ddbc2; border-color: #3ddbc2; }
+.live-badge { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .75rem; border-radius: 2rem; background: #0b1628cc; border: 1px solid #22385c; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #3ddbc2; }
+.live-badge .dot { width: .5rem; height: .5rem; border-radius: 50%; background: #3ddbc2; box-shadow: 0 0 0 4px #3ddbc233; }
+.live-badge.demo { color: #ffb020; }
+.live-badge.demo .dot { background: #ffb020; box-shadow: 0 0 0 4px #ffb02033; }
+.map-canvas { position: relative; }
+.map-canvas canvas { display: block; width: 100%; }
+.map-note { margin: 0 1rem .6rem; color: #ffcf73; font-size: .8rem; }
+.map-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); margin: 0; border-top: 1px solid #16294a; }
+.map-counters div { padding: .7rem 1rem; border-inline-start: 1px solid #16294a; }
+.map-counters div:first-child { border: 0; }
+.map-counters dt { color: #8ea4c4; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.map-counters dd { margin: 0; font-size: clamp(1.1rem, 2.6vw, 1.7rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.map-counters .sev-critical dd { color: #ff4d5e; }
+.map-counters .sev-high dd { color: #ff8a3d; }
+.map-counters .sev-medium dd { color: #ffc53d; }
+.map-counters .sev-low dd { color: #2fe3c4; }
+.map-side { display: grid; gap: 1rem; min-width: 0; }
+.map-panel { padding: 1rem; border-radius: 1rem; background: #07101e; border: 1px solid #16294a; color: #d6e4f7; }
+.map-panel h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: #8ea4c4; }
+.map-period { margin: .2rem 0 0; color: #7d93b3; font-size: .75rem; }
+.map-empty { color: #8ea4c4; font-size: .88rem; padding: .6rem 0; margin: 0; }
+.country-list { display: grid; gap: .5rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .86rem; }
+.country-list li { display: grid; grid-template-columns: minmax(0, 7rem) 1fr 2.6rem; align-items: center; gap: .55rem; }
+.country-list li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country-list strong { text-align: end; font-variant-numeric: tabular-nums; }
+.country-bar { display: flex; height: .45rem; border-radius: 1rem; overflow: hidden; background: #12233b; }
+.country-bar .sev-critical, .feed-dot.sev-critical { background: #ff4d5e; }
+.country-bar .sev-high, .feed-dot.sev-high { background: #ff8a3d; }
+.country-bar .sev-medium, .feed-dot.sev-medium { background: #ffc53d; }
+.country-bar .sev-low, .feed-dot.sev-low { background: #2fe3c4; }
+.event-feed { display: grid; gap: .45rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .82rem; }
+.event-feed li { display: flex; gap: .55rem; align-items: start; }
+.event-feed li div { display: grid; min-width: 0; }
+.event-feed p { margin: 0; overflow-wrap: anywhere; }
+.event-feed li span:not(.feed-dot) { color: #8ea4c4; font-size: .74rem; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.feed-dot { width: .55rem; height: .55rem; margin-top: .35rem; border-radius: 50%; flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) { .event-feed li { animation: feed-in .4s ease-out; } }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
