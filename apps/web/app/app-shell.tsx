@@ -2,16 +2,19 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Brand, LanguageSwitch } from "./chrome";
 import { nav } from "./live-copy";
+import { sec } from "./security-copy";
 import { messages, type Locale } from "./messages";
 import { currentSession, signOut } from "./session";
 import { Submit } from "./submit";
 
 export type Area =
-  | "overview" | "assets" | "topology" | "monitoring" | "logs" | "connect" | "integrations";
+  | "overview" | "assets" | "topology" | "monitoring" | "logs" | "connect" | "integrations"
+  | "map" | "soc" | "surface" | "ai";
 
 const paths: Record<Area, string> = {
   overview: "", assets: "/assets", topology: "/topology", monitoring: "/monitoring",
   logs: "/logs", connect: "/connect", integrations: "/integrations",
+  map: "/map", soc: "/soc", surface: "/attack-surface", ai: "/ai",
 };
 
 const icons: Record<Area, ReactNode> = {
@@ -22,6 +25,10 @@ const icons: Record<Area, ReactNode> = {
   logs: <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" />,
   connect: <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5" />,
   integrations: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6" />,
+  map: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />,
+  soc: <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM9 12l2 2 4-4" />,
+  surface: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11v2M3 12h3M18 12h3" />,
+  ai: <path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" />,
 };
 
 function Icon({ area }: { area: Area }) {
@@ -34,11 +41,12 @@ function Icon({ area }: { area: Area }) {
 export async function AppShell({ locale, area, title, intro, actions, children }: {
   locale: Locale; area: Area; title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode;
 }) {
-  const t = nav[locale];
+  const t = { ...nav[locale], map: sec[locale].map, soc: sec[locale].soc, surface: sec[locale].surface, ai: sec[locale].ai };
   const m = messages[locale];
   const account = await currentSession();
   const groups: [string, Area[]][] = [
     [t.section, ["overview", "assets", "topology", "monitoring", "logs"]],
+    [sec[locale].navSection, ["map", "soc", "surface", "ai"]],
     [t.setup, ["connect", "integrations"]],
   ];
   return (

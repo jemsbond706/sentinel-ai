@@ -19,6 +19,8 @@ from ipaddress import ip_address
 
 from psycopg.types.json import Jsonb
 
+from .flows import Flow, extract
+from .geoip import is_public
 from .live_worker import heartbeat
 from .storage import connect_postgres
 from .syslog_parse import SyslogMessage, frames, parse
@@ -53,6 +55,7 @@ class Router:
         self.match_hostname = match_hostname
         self.by_address: dict[str, list[Owner]] = {}
         self.by_name: dict[str, list[Owner]] = {}
+        self.sites: dict = {}
         self.loaded_at = 0.0
 
     def load(self, rows) -> None:
@@ -75,6 +78,12 @@ class Router:
                        WHERE syslog_enabled AND NOT simulated"""
                 ).fetchall()
             )
+            self.sites = {
+                row[0]: (row[1], row[2])
+                for row in connection.execute(
+                    "SELECT org_id, site_lat, site_lon FROM org_settings"
+                ).fetchall()
+            }
 
     def owners(self, source: str, message: SyslogMessage) -> list[Owner]:
         owners = self.by_address.get(source)
@@ -127,8 +136,11 @@ class Receiver:
         if len(self.queue) >= QUEUE_LIMIT:
             self.stats["queue_full"] += 1
             return
+        flow = extract(message)
+        if flow:
+            self.stats["flows"] += 1
         for owner in owners:
-            self.queue.append((owner, source, transport, message))
+            self.queue.append((owner, source, transport, message, flow))
         self.stats["accepted"] += 1
 
     def flush(self) -> int:
@@ -155,20 +167,59 @@ class Receiver:
                         message.message,
                         Jsonb(message.fields),
                     )
-                    for owner, source, transport, message in batch
+                    for owner, source, transport, message, _flow in batch
                 ],
             )
+            flows = [
+                (owner, flow, message.vendor)
+                for owner, _s, _t, message, flow in batch
+                if flow is not None
+            ]
+            if flows:
+                cursor.executemany(
+                    """INSERT INTO traffic_events (org_id, asset_id, vendor, action, src, dst,
+                           dst_port, src_country, src_city, src_lat, src_lon, dst_country,
+                           dst_city, dst_lat, dst_lon)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                    [
+                        self.flow_row(owner, flow, vendor)
+                        for owner, flow, vendor in flows
+                    ],
+                )
         self.stats["stored"] += len(batch)
         return len(batch)
+
+    def flow_row(self, owner: Owner, flow: Flow, vendor: str | None) -> tuple:
+        site = self.router.sites.get(owner.org_id, (41.3111, 69.2797))
+
+        def place(value, address):
+            if value:
+                return (value.country, value.city, value.lat, value.lon)
+            if not is_public(address):
+                return (None, None, *site)  # our side of the connection
+            return (None, None, None, None)  # public address without GeoIP data
+
+        return (
+            owner.org_id,
+            owner.asset_id,
+            vendor,
+            flow.action,
+            flow.src,
+            flow.dst,
+            flow.dst_port,
+            *place(flow.src_place, flow.src),
+            *place(flow.dst_place, flow.dst),
+        )
 
     def prune(self) -> None:
         days = _int_env("SYSLOG_RETENTION_DAYS", 30, 1, 3650)
         with connect_postgres() as connection:
-            connection.execute(
-                """DELETE FROM syslog_messages
-                   WHERE received_at < clock_timestamp() - %s * interval '1 day'""",
-                (days,),
-            )
+            for table in ("syslog_messages", "traffic_events"):
+                connection.execute(
+                    f"""DELETE FROM {table}
+                        WHERE received_at < clock_timestamp() - %s * interval '1 day'""",
+                    (days,),
+                )
 
 
 class UdpProtocol(asyncio.DatagramProtocol):

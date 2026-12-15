@@ -7,6 +7,7 @@ import psycopg
 from .alerts import open_alert, record_event, resolve_alert
 from .collector import SimulatedIcmpProvider
 from .collector_mock import FIXTURES, Target, check
+from .detections import process_detections
 from .live_worker import heartbeat, load_live_work, process_collector_job, run_live_work
 from .storage import connect_postgres
 
@@ -85,7 +86,12 @@ def process_due_organization() -> bool:
     return True
 
 
+DETECTION_SECONDS = 15
+
+
 async def poll(stop: asyncio.Event) -> None:
+    last_detection = 0.0
+    loop = asyncio.get_running_loop()
     while not stop.is_set():
         try:
             for _ in range(16):
@@ -96,6 +102,9 @@ async def poll(stop: asyncio.Event) -> None:
             for _ in range(4):
                 if stop.is_set() or not await asyncio.to_thread(process_collector_job):
                     break
+            if loop.time() - last_detection >= DETECTION_SECONDS:
+                last_detection = loop.time()
+                await asyncio.to_thread(process_detections)
             await asyncio.to_thread(heartbeat, "collector")
         except psycopg.Error as error:
             logger.warning("Monitoring transaction failed: %s", type(error).__name__)

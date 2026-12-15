@@ -132,3 +132,16 @@ API: `GET/POST/DELETE /networks`, `GET /networks/audit`, `GET/POST/DELETE /snmp-
 Yangi `.env` sozlamalari: `SENTINEL_SECRET_KEY`, `LIVE_ALLOW_PUBLIC_NETWORKS`, `LIVE_TIMEOUT_SECONDS`, `LIVE_CONCURRENCY`, `SYSLOG_BIND`, `SYSLOG_PORT`, `SYSLOG_MATCH_HOSTNAME`, `SYSLOG_RETENTION_DAYS`. Tafsilotlar va muammolarni hal qilish: [docs/QURILMA_ULASH.md](docs/QURILMA_ULASH.md).
 
 Hali yo‘q (keyingi bosqich): Telegram/e-mail bildirishnomalari, SNMP metrikalari (CPU, interfeys trafigi), LLDP/CDP orqali haqiqiy topologiya ulanishlari, log asosidagi alert qoidalari, collector’ni boshqa tarmoqqa alohida o‘rnatish (enrollment + outbound TLS).
+
+## Sprint 6. Xavfsizlik markazi: Blue team, Red team, AI va tahdidlar xaritasi
+
+`006_security.sql` migratsiyasi aniqlash qoidalari, incident’lar va ularning tarixi, IOC, hujum yuzasi kamchiliklari, simulyatsiyalar, tashkilot sozlamalari va geolokatsiyalangan trafik jadvallarini qo‘shadi.
+
+- **Tahdidlar xaritasi** (`/map`): firewall loglaridan (FortiGate, Palo Alto, Check Point, Cisco ASA, MikroTik) trafik oqimlari xarita yoki globusda jonli animatsiya bilan; eng faol manbalar va jonli lenta. Oflayn GeoIP (`./scripts/download-geoip.sh`, DB-IP Lite). Taqdimot uchun aniq belgilangan demo rejimi.
+- **Blue team · SOC** (`/soc`): 9 ta aniqlash qoidasi (brute force, port skanerlash, IPS tahdidi, IOC, konfiguratsiya o‘zgarishi, kritik log va 3 ta AI anomaliya qoidasi), incident boshqaruvi, dalillar, tarix, IOC ro‘yxati, qoidalarni sozlash.
+- **Red team · Hujum yuzasi** (`/attack-surface`): o‘z qurilmalaringizni faqat xavfsiz usulda tekshirish (port ochiqligi, TLS sertifikati, SSH banneri, SNMP v2c, log yo‘qligi), tuzatish tavsiyalari, aniqlashni sinash (purple team simulyatsiyalari) va MITRE ATT&CK qamrovi.
+- **AI tahlil** (`/ai`): o‘rnatilgan oflayn ekspert tahlili yoki lokal Ollama LLM (faqat xususiy tarmoq), incident tushuntirishlari va holat bo‘yicha savol-javob.
+
+API: `/security/overview`, `/incidents`, `/incidents/{id}` (GET/PATCH), `/incidents/{id}/explain`, `/detection-rules`, `/iocs`, `/exposure`, `/exposure/scan`, `/simulations`, `/security/coverage`, `/security/settings`, `/ai/status`, `/ai/ask`, `/geo/traffic`.
+
+Batafsil: [docs/XAVFSIZLIK.md](docs/XAVFSIZLIK.md).

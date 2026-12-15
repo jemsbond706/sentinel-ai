@@ -25,7 +25,7 @@ router = APIRouter(
     dependencies=[Depends(no_cache)],
 )
 
-JOBS_PER_MINUTE = 10
+JOBS_PER_MINUTE = 30
 ONLINE_SECONDS = 60
 
 

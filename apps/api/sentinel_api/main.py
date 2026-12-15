@@ -12,6 +12,7 @@ from .auth import router
 from .collector_api import router as collector_router
 from .inventory import router as inventory_router
 from .live_api import router as live_router
+from .security_api import router as security_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
 from .storage import connect_postgres, connect_redis
@@ -22,6 +23,7 @@ app.include_router(inventory_router)
 app.include_router(monitoring_router)
 app.include_router(collector_router)
 app.include_router(live_router)
+app.include_router(security_router)
 
 
 @app.exception_handler(RequestValidationError)

@@ -14,6 +14,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 
 from .alerts import open_alert, resolve_alert
+from .exposure import assess, score
 from .live_probe import ProbeReport, SnmpCredentials, probe, sweep
 from .scope import ScopeError, address_in_scope, hosts, validate_discovery
 from .secrets_box import SecretsUnavailable, unseal
@@ -262,7 +263,9 @@ def process_collector_job() -> bool:
 
     error, results, scanned = None, [], 0
     try:
-        if kind == "discovery":
+        if kind == "exposure":
+            scanned, results = run_exposure(org_id, networks)
+        elif kind == "discovery":
             network = validate_discovery(str(cidr), networks)
             addresses = hosts(network)
             scanned = len(addresses)
@@ -319,6 +322,70 @@ def process_collector_job() -> bool:
             ),
         )
     return True
+
+
+def run_exposure(org_id, networks) -> tuple[int, list]:
+    with connect_postgres() as connection:
+        assets = [
+            row
+            for row in connection.execute(
+                """SELECT a.id, host(a.address), p.version, a.syslog_enabled
+                   FROM assets a LEFT JOIN snmp_profiles p
+                     ON p.org_id = a.org_id AND p.id = a.snmp_profile_id
+                   WHERE a.org_id = %s AND a.live AND NOT a.simulated
+                   ORDER BY a.address LIMIT %s""",
+                (org_id, MAX_LIVE_ASSETS),
+            ).fetchall()
+            if address_in_scope(row[1], networks)
+        ]
+
+    async def everything():
+        limit = asyncio.Semaphore(concurrency())
+
+        async def one(asset):
+            async with limit:
+                return asset, await assess(
+                    asset[1], snmp_version=asset[2], syslog=asset[3]
+                )
+
+        return await asyncio.gather(*(one(asset) for asset in assets))
+
+    outcome = asyncio.run(everything())
+    summary = []
+    with connect_postgres() as connection:
+        for (asset_id, address, _version, _syslog), findings in outcome:
+            keys = [finding.check_key for finding in findings]
+            for finding in findings:
+                connection.execute(
+                    """INSERT INTO exposure_findings (org_id, id, asset_id, check_key, severity, detail)
+                       VALUES (%s, gen_random_uuid(), %s, %s, %s, %s)
+                       ON CONFLICT (org_id, asset_id, check_key) DO UPDATE SET
+                           severity = EXCLUDED.severity, detail = EXCLUDED.detail,
+                           last_seen = clock_timestamp(),
+                           status = CASE WHEN exposure_findings.status = 'fixed'
+                                         THEN 'open' ELSE exposure_findings.status END""",
+                    (
+                        org_id,
+                        asset_id,
+                        finding.check_key,
+                        finding.severity,
+                        Jsonb(finding.detail),
+                    ),
+                )
+            connection.execute(
+                """UPDATE exposure_findings SET status = 'fixed', last_seen = clock_timestamp()
+                   WHERE org_id = %s AND asset_id = %s AND status = 'open'
+                     AND NOT (check_key = ANY(%s))""",
+                (org_id, asset_id, keys),
+            )
+            summary.append(
+                {
+                    "address": address,
+                    "findings": len(findings),
+                    "score": score([finding.severity for finding in findings]),
+                }
+            )
+    return len(assets), summary
 
 
 def heartbeat(name: str, detail: dict | None = None, every: float = 10.0) -> None:

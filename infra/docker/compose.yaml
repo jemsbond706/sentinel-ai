@@ -41,6 +41,14 @@ services:
       SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:-}
       LIVE_ALLOW_PUBLIC_NETWORKS: ${LIVE_ALLOW_PUBLIC_NETWORKS:-false}
       SYSLOG_PUBLIC_PORT: ${SYSLOG_PORT:-514}
+      GEOIP_DB_PATH: /data/geoip/geoip.mmdb
+      # Optional local LLM. Only private/loopback hosts are accepted.
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../../data/geoip:/data/geoip:ro
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -101,6 +109,9 @@ services:
       SYSLOG_LISTEN_PORT: "5514"
       SYSLOG_MATCH_HOSTNAME: ${SYSLOG_MATCH_HOSTNAME:-true}
       SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-30}
+      GEOIP_DB_PATH: /data/geoip/geoip.mmdb
+    volumes:
+      - ../../data/geoip:/data/geoip:ro
     ports:
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-514}:5514/udp"
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-514}:5514/tcp"

@@ -6,3 +6,4 @@ cryptography==51.0.1
 icmplib==3.0.4
 pysnmp==7.1.36
 pyasn1==0.6.5
+maxminddb==3.3.0

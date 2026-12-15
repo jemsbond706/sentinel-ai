@@ -192,3 +192,25 @@ test("connect devices, network approval and live topology on phone", { skip: !pa
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   } finally { await page.close(); }
 });
+
+test("security center: threat map, SOC incident with AI explanation, attack surface", { skip: !password }, async () => {
+  const page = await signedInPage({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" }, "/en/map?demo=1");
+  try {
+    await page.getByRole("heading", { name: "Threat map" }).waitFor();
+    await page.getByText("Demo mode", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelectorAll(".event-feed li").length > 2, null, { timeout: 15000 });
+    await page.getByRole("button", { name: "Globe" }).click();
+    assert.equal(await page.getByRole("button", { name: "Globe" }).getAttribute("aria-pressed"), "true");
+    await page.getByRole("link", { name: "Blue team · SOC" }).click();
+    await page.getByRole("heading", { name: "Incidents" }).waitFor();
+    await page.locator(".incident-list a").first().click();
+    await page.getByRole("button", { name: "Explain with AI" }).click();
+    await page.getByText("What happened").first().waitFor();
+    await page.getByRole("link", { name: "Red team · Attack surface" }).click();
+    await page.getByRole("heading", { name: "MITRE ATT&CK coverage" }).waitFor();
+    await page.setViewportSize({ width: 320, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("heading", { name: "Red team · Hujum yuzasi" }).waitFor();
+  } finally { await page.close(); }
+});

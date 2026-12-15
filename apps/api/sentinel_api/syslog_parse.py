@@ -172,7 +172,7 @@ def _enrich(result: SyslogMessage, structured: str | None) -> None:
         result.event_type = "/".join(value for value in columns[3:5] if value)
         names = ("future", "receive_time", "serial", "type", "subtype")
         result.fields = _limit_fields(zip(names, columns[:5], strict=False))
-        if columns[3] == "TRAFFIC" and len(columns) > 30:
+        if columns[3] in {"TRAFFIC", "THREAT"} and len(columns) > 30:
             extra = {
                 "src": columns[7],
                 "dst": columns[8],
@@ -180,8 +180,13 @@ def _enrich(result: SyslogMessage, structured: str | None) -> None:
                 "app": columns[14],
                 "from_zone": columns[16],
                 "to_zone": columns[17],
+                "sport": columns[24],
+                "dport": columns[25],
+                "proto": columns[29],
                 "action": columns[30],
             }
+            if columns[3] == "THREAT" and len(columns) > 32:
+                extra["threat"] = columns[32]
             result.fields.update(_limit_fields(extra.items()))
         return
 

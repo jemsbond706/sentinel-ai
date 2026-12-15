@@ -98,6 +98,10 @@ jobs:
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
           node --test apps/web/scripts/live-smoke.mjs
+          node --test apps/web/scripts/security-smoke.mjs
+          # The smoke tests log in many times; wait for the 60 s login rate-limit window
+          # (30 logins per minute per instance) to reset before the browser tests sign in.
+          sleep 61
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
       - name: Upload private CI mobile screenshots

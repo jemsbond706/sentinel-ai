@@ -81,6 +81,10 @@ export const live = {
       profile: "SNMP profili topilmadi.",
       simulated: "Sintetik qurilma uchun real tekshiruv yoqilmaydi.",
       duplicate: "Bu qiymat allaqachon mavjud.",
+      ioc_private: "Indikator sifatida ommaviy IP manzilni kiriting.",
+      ioc_invalid: "IP manzil yoki domen kiriting (masalan evil.example).",
+      no_ioc: "Bu stsenariy uchun avval kamida bitta indikator (IOC) qo‘shing.",
+      ai_off: "AI tahlil o‘chirilgan. “AI tahlil” sahifasida rejimni yoqing.",
     } as Record<string, string>,
   },
   en: {
@@ -145,6 +149,10 @@ export const live = {
       profile: "SNMP profile not found.",
       simulated: "Live checks cannot be enabled for synthetic devices.",
       duplicate: "This value already exists.",
+      ioc_private: "Use a public IP address as an indicator.",
+      ioc_invalid: "Enter an IP address or a domain (for example evil.example).",
+      no_ioc: "Add at least one indicator (IOC) before this scenario.",
+      ai_off: "AI analysis is off. Turn it on on the AI analysis page.",
     } as Record<string, string>,
   },
 };
