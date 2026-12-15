@@ -45,3 +45,21 @@ class HealthTests(unittest.TestCase):
                         },
                     },
                 )
+
+
+class SecurityHeaderTests(unittest.TestCase):
+    def test_json_responses_are_locked_down_and_not_cors_readable(self):
+        with TestClient(app) as client:
+            response = client.get("/health", headers={"Origin": "https://evil.example"})
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(response.headers["x-frame-options"], "DENY")
+        self.assertIn(
+            "frame-ancestors 'none'", response.headers["content-security-policy"]
+        )
+        self.assertNotIn("access-control-allow-origin", response.headers)
+
+    def test_errors_also_carry_headers(self):
+        with TestClient(app) as client:
+            response = client.get("/assets")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["x-frame-options"], "DENY")

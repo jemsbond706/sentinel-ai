@@ -1,6 +1,6 @@
-# Sentinel AI
+# Nazar
 
-Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Dashboard o‘zbek va ingliz tillarida namuna ma’lumotlarini ko‘rsatadi.
+Nazar infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Interfeys uch tilda ishlaydi: o‘zbek, rus va ingliz.
 
 ## Mahalliy ishga tushirish
 
@@ -8,14 +8,17 @@ WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va Op
 
 ```sh
 umask 077
-cp .env.example .env
-sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+if [ ! -e .env ] && [ ! -L .env ]; then
+  generated_password=$(openssl rand -hex 24) &&
+    sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$generated_password/" .env.example > .env
+  unset generated_password
+fi
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 ```
 
 | Manzil | Vazifasi |
 | --- | --- |
-| http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Inglizcha versiya uchun `/en` ni oching. |
+| http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Ruscha versiya uchun `/ru`, inglizcha uchun `/en` ni oching. |
 | http://127.0.0.1:3000/health | Web jarayoni holati |
 | http://127.0.0.1:8000/health | API jarayoni holati |
 | http://127.0.0.1:8000/health/ready | PostgreSQL va Redis tayyorligi. Bog‘liqlik ishlamasa, HTTP 503 qaytadi. |
@@ -36,6 +39,12 @@ Dashboard demo rejimida ochiq. Kirish va chiqishni sinash uchun stek ishga tushg
 ```sh
 docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m sentinel_api.accounts create-user demo-user
 ```
+
+Hisobga tajriba rejimini ham biriktirish mumkin: `--mode easy`, `--mode professional` (standart) yoki `--mode expert`. Foydalanuvchi tizimga kirganda shu rejim ochiladi. Keyinroq o‘zgartirish uchun: `python -m sentinel_api.accounts set-mode demo-user expert`. Rejim faqat ko‘rinish darajasi; nima qilish mumkinligini serverdagi rol (admin yoki viewer) belgilaydi.
+
+Tashkilot va hisoblarni webdan boshqarish uchun platforma operatori kerak: `python -m sentinel_api.accounts grant-operator <nom>`. Batafsil: [docs/PLATFORM_ADMIN.md](docs/PLATFORM_ADMIN.md).
+
+Kirishdan keyin bosh sahifa ikki ustun va oltita yo‘nalishdan iborat (Monitoring: Ogohlantirishlar, Tizimlar holati, Kiberxavfsizlik; Amaliy ishlar: Tizimlarni boshqarish, Blue Team, Red Team). Har bir sahifaning tuzilmasi va qabul mezonlari: [docs/NAZAR_NAVIGATION.md](docs/NAZAR_NAVIGATION.md).
 
 So‘rov chiqqanda kamida 12 belgili sinov parolini kiriting. Dashboard tepasidagi **Kirish** tugmasidan foydalaning. API mijozlari uchun `POST /auth/login` bearer token beradi, `GET /auth/me` joriy hisobni qaytaradi va `POST /auth/logout` sessiyani bekor qiladi.
 
@@ -117,3 +126,39 @@ Compose sintetik jadvalni alohida `collector` servisida bajaradi. Servisda host 
 `GET /collector` holat va oxirgi tekshiruv natijasini ko‘rsatadi. `PUT /collector` va `GET /collector/audit` faqat admin uchun. Auditga administrator, vaqt va allowlist o‘zgarishi yoziladi. `GET /assets/{id}/history` natijasida collector protokoli va zarur bo‘lsa xavfsiz xato kodi ko‘rinadi. Monitoring sahifasida holat, so‘nggi tekshiruv va xato o‘zbekcha hamda inglizcha chiqadi.
 
 Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture tarmoq transporti, DNS, shell yoki haqiqiy credential ishlatmaydi. Qurilma va kutubxona mosligini real laboratoriyada tekshirish alohida tasdiq talab qiladi. Kelajakdagi credential faqat serverdagi secret reference sifatida ishlatiladi. Qarang: [collector dizayni](docs/COLLECTOR_DESIGN.md).
+
+
+## Enterprise UI v2
+Three experience modes (Easy / Professional / Expert), eight themes, command palette (Ctrl+K) and honest data labelling. See `docs/UI_V2.md`, `docs/DESIGN_SYSTEM.md`, `docs/CAPABILITY_MATRIX.md`, `docs/ROADMAP.md` and `docs/ARCHITECTURE_V3.md`.
+
+## AI bilimlar markazi va AI modellar boshqaruvi
+
+AI sukut bo‘yicha o‘chirilgan (`AI_PROVIDER=disabled`). Platforma AI’siz ham to‘liq ishlaydi: hujjat yuklash, kalit so‘z qidiruvi, monitoring va inventar modelga bog‘liq emas. API ishga tushganda `005_knowledge.sql` migratsiyasi pgvector kengaytmasini va bilimlar jadvallarini qo‘shadi. PostgreSQL image’i endi `infra/docker/postgres` ichida xuddi shu Alpine asosda, tekshirilgan pgvector manbasidan yig‘iladi. Mavjud volume’lar saqlanadi.
+
+Mahalliy modellar bilan ishlatish (taxminan 3,7 GB yuklanadi):
+
+```sh
+# .env ichida AI_PROVIDER=ollama ni belgilang
+docker compose --env-file .env -f infra/docker/compose.yaml --profile ollama up -d --build --wait
+docker compose --env-file .env -f infra/docker/compose.yaml exec ollama ollama pull qwen3:4b
+docker compose --env-file .env -f infra/docker/compose.yaml exec ollama ollama pull bge-m3
+```
+
+Ollama’da autentifikatsiya yo‘q. Shuning uchun uning porti hostga ochilmaydi va unga faqat `api` servisi yopiq `ai` tarmog‘i orqali ulanadi. GPU uchun ikkala buyruqqa `-f infra/docker/compose.gpu.yaml` qo‘shing. Oflayn sinov uchun `AI_PROVIDER=mock` qo‘ying: u model chaqirmaydi va har doim bir xil javob qaytaradi.
+
+**AI bilimlar markazi** (`/uz/knowledge`) PDF va TXT fayllarni 10 MB gacha qabul qiladi. Fayl alohida, resurslari cheklangan jarayonda tahlil qilinadi va asl faylning o‘zi saqlanmaydi. Javoblar faqat topilgan parchalarga asoslanadi, `[S1]` ko‘rinishida manba va sahifa ko‘rsatiladi. Dalil yetarli bo‘lmasa, modelga so‘rov yuborilmaydi. Ko‘rsatmaga o‘xshash matn (prompt injection) modelga berilmaydi. Hujjat yuklash modelni o‘qitmaydi. Faqat `admin` yuklaydi va o‘chiradi, `viewer` qidiradi va savol beradi. Ma’lumotlar tashkilotlar orasida ajratilgan.
+
+**AI modellar boshqaruvi** (`/uz/ai-models`) provayder holatini, o‘rnatilgan modellarni, GPU ulushini, cheklovlarni va 24 soatlik token sarfini ko‘rsatadi. Admin tashkilot uchun model tanlaydi.
+
+Batafsil: [AI_KNOWLEDGE.md](docs/AI_KNOWLEDGE.md). Pentest markazi, AI xavfsizlik qalqoni, uzluksiz o‘rganish va laboratoriya dizayni: [ARCHITECTURE_V4.md](docs/ARCHITECTURE_V4.md).
+
+## AI Defense (4-zona)
+
+API ishga tushganda `025_ai_defense.sql` migratsiyasi mavjud ma'lumotlarga tegmasdan AI tahdidlari, AI aktivlari va AI Firewall siyosati jadvallarini qo'shadi. Bosh sahifadagi **AI Defense** plitkasi zonani ochadi:
+
+- **AI Firewall** (`/ai-shield`): Monitor, Alert, Block, Redact va Require approval rejimlari, matnni tekshirish konsoli. Deterministik ishlaydi: model ham, internet ham chaqirilmaydi.
+- **AI tahdidlari** (`/ai-defense/events`): prompt matni saqlanmaydi, faqat SHA-256 va masklangan parcha. Tahdiddan bir bosishda umumiy insident ochiladi.
+- **AI aktivlari va shadow AI** (`/ai-defense/assets`): tasdiqlanmagan AI xizmatlari va har biri uchun tushuntirilgan xavf.
+- **Demo Mode**: aniq belgilangan namunaviy ma'lumotlar. Real raqamlarga hech qachon qo'shilmaydi.
+
+Har bir talabning holati: [docs/AI_DEFENSE.md](docs/AI_DEFENSE.md).

@@ -5,6 +5,7 @@ from psycopg.types.json import Jsonb
 from .auth import BoundedBodyRoute, no_cache
 from .collector_mock import FIXTURES, Policy
 from .inventory import Admin, Member
+from .activity import write_event
 from .storage import connect_postgres
 
 router = APIRouter(
@@ -81,6 +82,16 @@ def save_policy(payload: Policy, member: Admin):
                    VALUES (%s, %s, %s, %s)""",
                 (member.org_id, member.actor_id, payload.enabled, Jsonb(targets)),
             )
+    if changed:
+        write_event(
+            member.org_id,
+            "collector",
+            "policy.saved",
+            f"Collector policy {'enabled' if payload.enabled else 'disabled'} "
+            f"for {len(addresses)} targets",
+            actor=member.username,
+            details={"enabled": payload.enabled, "targets": len(addresses)},
+        )
     return payload
 
 

@@ -1,7 +1,9 @@
 services:
   postgres:
+    restart: unless-stopped
     networks: [data]
-    image: postgres:17.12-alpine
+    image: sentinel-postgres-local
+    build: ./postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
@@ -15,6 +17,7 @@ services:
       retries: 12
 
   redis:
+    restart: unless-stopped
     networks: [data]
     image: redis:7.4.12-alpine
     command: [redis-server, --appendonly, "yes"]
@@ -27,9 +30,12 @@ services:
       retries: 12
 
   api:
-    networks: [frontend, data]
+    restart: unless-stopped
+    networks: [frontend, data, ai, metrics]
     image: sentinel-api-local
-    build: ../../apps/api
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
@@ -38,6 +44,23 @@ services:
       REDIS_URL: redis://redis:6379/0
       MONITORING_WORKER_ENABLED: "false"
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
+      # AI is off unless configured: disabled | mock | ollama. External APIs are not supported yet.
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_TOKEN: ${OLLAMA_TOKEN:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3:4b}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-bge-m3}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-120}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-2}
+      AI_CONTEXT_TOKENS: ${AI_CONTEXT_TOKENS:-8192}
+      KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-10}
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      # Real metrics (optional): empty means "not connected". Only members of the listed organizations see them.
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
+    volumes:
+      - activity-logs:/var/log/sentinel
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -45,6 +68,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=64m]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     healthcheck:
@@ -58,23 +83,351 @@ services:
       retries: 12
 
   collector:
+    restart: unless-stopped
     networks: [data]
     image: sentinel-api-local
     pull_policy: never
     command: [python, -m, sentinel_api.monitoring_worker]
     environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - activity-logs:/var/log/sentinel
     depends_on:
       api:
         condition: service_healthy
     read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    # The worker touches the heartbeat after every successful loop; stale for 90 s means stuck.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 90 else 1)"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # Syslog receiver: its own process so a message flood cannot slow the API. It accepts messages only from
+  # source networks registered in the web UI. The host port binds to 127.0.0.1 by default; set SYSLOG_BIND
+  # to a LAN address (and open the firewall) only when real devices should send to this host.
+  syslog:
+    restart: unless-stopped
+    networks: [data, ingest]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.syslog_receiver]
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SYSLOG_PORT: "5514"
+      SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-30}
+      SYSLOG_RATE_PER_SOURCE: ${SYSLOG_RATE_PER_SOURCE:-50}
+      SYSLOG_BURST_PER_SOURCE: ${SYSLOG_BURST_PER_SOURCE:-500}
+      SYSLOG_MAX_MESSAGES_PER_ORG: ${SYSLOG_MAX_MESSAGES_PER_ORG:-500000}
+    ports:
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/tcp"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 30 else 1)"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # Optional local model server: `--profile ollama`. No host port is published; only the API
+  # shares its network. The network is not internal so `ollama pull` can download models.
+  ollama:
+    restart: unless-stopped
+    profiles: [ollama]
+    networks: [ai]
+    image: ollama/ollama:0.40.21
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    volumes:
+      - ollama-models:/root/.ollama
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  # Optional Telegram bot: `--profile telegram`. Read-only; long polling, so no inbound port and no webhook.
+  # It needs TELEGRAM_BOT_TOKEN in .env and outbound HTTPS to api.telegram.org (the `telegram` network).
+  telegram:
+    restart: unless-stopped
+    profiles: [telegram]
+    networks: [data, telegram, metrics]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.telegram_bot]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_TIMEZONE: ${TELEGRAM_TIMEZONE:-Asia/Tashkent}
+      IPHUB_API_KEY: ${IPHUB_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      GREYNOISE_API_KEY: ${GREYNOISE_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
+      PROXYCHECK_API_KEY: ${PROXYCHECK_API_KEY:-}
+      PROXYCHECK_ENABLED: ${PROXYCHECK_ENABLED:-}
+      IPQS_API_KEY: ${IPQS_API_KEY:-}
+      VPNAPI_API_KEY: ${VPNAPI_API_KEY:-}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 90 else 1)"
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  # Optional threat intelligence: `--profile intel`. Downloads public blocklists, CISA KEV and EPSS, and asks
+  # the reputation services whose keys are set about public attacker addresses. Outbound HTTPS only.
+  intel:
+    restart: unless-stopped
+    profiles: [intel]
+    networks: [data, intel]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.intel_worker]
+    environment:
+      IPHUB_API_KEY: ${IPHUB_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      GREYNOISE_API_KEY: ${GREYNOISE_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
+      PROXYCHECK_API_KEY: ${PROXYCHECK_API_KEY:-}
+      PROXYCHECK_ENABLED: ${PROXYCHECK_ENABLED:-}
+      IPQS_API_KEY: ${IPQS_API_KEY:-}
+      VPNAPI_API_KEY: ${VPNAPI_API_KEY:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 300 else 1)"
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  # Optional real metrics: `--profile metrics`. Prometheus scrapes node_exporter (this host) and any servers
+  # listed in infra/prometheus/prometheus.yml. No host ports; only the API reads Prometheus.
+  prometheus:
+    restart: unless-stopped
+    profiles: [metrics]
+    networks: [metrics]
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  # Host metrics for Prometheus. Reads /proc, /sys and the root filesystem read-only (disk usage).
+  node-exporter:
+    restart: unless-stopped
+    profiles: [metrics]
+    networks: [metrics]
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
+  # Optional passive web checks: `--profile webscan`. OWASP ZAP daemon in protected mode (no active attacks),
+  # driven only by the webscan worker; no host port. Targets must be inside an approved scope authorization.
+  zap:
+    restart: unless-stopped
+    profiles: [webscan]
+    networks: [webscan]
+    image: ghcr.io/zaproxy/zaproxy:2.16.1
+    command:
+      - zap.sh
+      - -daemon
+      - -host
+      - 0.0.0.0
+      - -port
+      - "8090"
+      - -config
+      - api.key=${ZAP_API_KEY:-}
+      - -config
+      - api.addrs.addr.name=.*
+      - -config
+      - api.addrs.addr.regex=true
+      - -config
+      - start.checkForUpdates=false
+      - -config
+      - start.dayLastChecked=never
+    mem_limit: 2g
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, curl, -fsS, -H, "X-ZAP-API-Key: ${ZAP_API_KEY:-}", "http://127.0.0.1:8090/JSON/core/view/version/"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  webscan:
+    restart: unless-stopped
+    profiles: [webscan]
+    networks: [data, webscan]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.webscan_worker]
+    environment:
+      ZAP_URL: http://zap:8090
+      ZAP_API_KEY: ${ZAP_API_KEY:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+      zap:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 600 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  analyzer:
+    restart: unless-stopped
+    networks: [data]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.analyzer]
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 120 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
   web:
+    restart: unless-stopped
     networks: [frontend]
     build: ../../apps/web
     environment:
@@ -98,7 +451,23 @@ networks:
   frontend:
   data:
     internal: true
+  ai:
+  # Only the syslog receiver joins this network; it exists so the receiver's port can be published while
+  # the database network stays internal.
+  ingest:
+  # Only the Telegram bot joins this network: outbound HTTPS to api.telegram.org.
+  telegram:
+  # Only the threat intelligence worker joins this network: outbound HTTPS to the feeds and services.
+  intel:
+  # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
+  # scrape servers on your LAN; nothing on it publishes a host port.
+  metrics:
+  # ZAP and the web check worker. Not internal: ZAP must reach the web systems on your LAN.
+  webscan:
 
 volumes:
+  activity-logs:
   postgres-data:
   redis-data:
+  ollama-models:
+  prometheus-data:

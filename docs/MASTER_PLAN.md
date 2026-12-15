@@ -1,4 +1,4 @@
-# Sentinel AI — Master Product & Engineering Plan
+# Nazar — Master Product & Engineering Plan
 Status: planning baseline, 2026-11. Owner: solo founder. Repository: jemsbondd/sentinel-ai.
 
 ## Mission
@@ -63,3 +63,31 @@ Monthly 1.5m UZS CAP: VPS+backup 300k, runtime AI API 200k, coding assistant 200
 
 ## Acceptance and delivery rules
 For each sprint produce working code, automated tests, README, migration and reproducible run instructions; issue/PR with screenshots or evidence. Prefer thin vertical slices. Use feature branches and draft PRs, never push unreviewed changes to main. Do not claim tests ran unless actually executed. If unavailable environment, state limitations and add CI verification. No external deployment, purchases or production scanning without explicit approval.
+
+## Owner expansion (2026-12-06)
+Requested by the owner; delivered one stacked draft PR per step, in this order:
+1. **Russian** as a third UI language (uz / ru / en) across every page, test and document title.
+2. **Platform administrator mode**: a platform-operator role, separate from organization admins, that creates
+   organizations and accounts (one-time initial password, changed at first sign-in), sets role and
+   experience mode, and assigns systems, assets and web targets to an organization. Every action is audited.
+3. **Blue Team / Red Team workspaces** and two AI roles.
+   - Blue AI explains alerts, drafts hardening and incident steps, and helps the administrator.
+   - Red AI maps the attack surface, summarises reconnaissance and proposes vulnerability hypotheses.
+   - Both are advisory. Red works only on targets inside an approved Scope Manager authorization and never
+     exploits, attacks credentials, persists, evades or moves laterally.
+4. **Web application security testing** for registered web systems.
+   - A target must be covered by an approved (four-eyes) authorization.
+   - Checks are non-destructive: TLS, security headers, cookie flags, CORS, exposed well-known files,
+     version disclosure, security.txt.
+   - Checks are rate limited, guarded against SSRF and private-address rebinding, and write their findings
+     into the vulnerability register.
+5. **Model training (Expert mode)**: curate datasets from the knowledge base, define local Ollama model
+   variants and evaluations. Runs locally; no GPU or cloud is bought or rented without approval.
+6. Finish every panel still marked *planned*, one by one.
+7. **Security review and authorized self-pentest** of Nazar in the lab stack.
+   - Covers authentication, tenant isolation, CSRF, SSRF, injection, rate limits and container hardening.
+   - Ends with a findings report, fixes and regression tests.
+8. **Telegram bot** with easy / professional / expert answer modes.
+   - The token is read from `.env` only.
+   - Accounts are linked with a one-time code.
+   - The bot is read-only and sends alerts; any change needs confirmation in the web app.

@@ -74,3 +74,26 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(response.headers["Retry-After"], "60")
         increment.assert_called_once()
         connect.assert_not_called()
+
+
+class ExperienceModeTests(unittest.TestCase):
+    def test_issued_mode_is_validated_before_storage(self):
+        from sentinel_api import accounts
+
+        with self.assertRaisesRegex(ValueError, "Mode must be"):
+            accounts.create_user("mode-user", "a-long-enough-password", "admin")
+        with self.assertRaisesRegex(ValueError, "Mode must be"):
+            accounts.set_mode("mode-user", "root")
+        self.assertEqual(accounts.MODES, ("easy", "professional", "expert"))
+
+    def test_session_and_account_carry_a_mode(self):
+        from uuid import uuid4
+
+        from pydantic import ValidationError
+
+        from sentinel_api.auth import Account, Session
+
+        self.assertEqual(Session(access_token="x").mode, "professional")
+        self.assertEqual(Account(id=uuid4(), username="u", mode="easy").mode, "easy")
+        with self.assertRaises(ValidationError):
+            Account(id=uuid4(), username="u", mode="admin")

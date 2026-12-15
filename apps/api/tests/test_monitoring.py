@@ -40,3 +40,72 @@ class MonitoringTests(unittest.TestCase):
                 ).status_code,
                 401,
             )
+
+
+class WorkerResilienceTests(unittest.TestCase):
+    def test_backoff_grows_and_is_capped(self):
+        from sentinel_api.monitoring_worker import next_delay
+
+        self.assertEqual(
+            [next_delay(n) for n in (0, 1, 2, 3, 5, 9)],
+            [1.0, 2.0, 4.0, 8.0, 30.0, 30.0],
+        )
+
+    def test_unexpected_error_does_not_stop_the_worker(self):
+        import asyncio
+        from unittest.mock import patch
+
+        from sentinel_api import monitoring_worker
+
+        calls = []
+
+        def flaky():
+            calls.append(1)
+            if len(calls) == 1:
+                raise ValueError("corrupt policy row")
+            return False
+
+        async def scenario():
+            stop = asyncio.Event()
+            with (
+                patch.object(monitoring_worker, "process_due_organization", flaky),
+                patch.object(monitoring_worker, "next_delay", lambda failures: 0.01),
+            ):
+                task = asyncio.create_task(monitoring_worker.poll(stop))
+                while len(calls) < 2:
+                    await asyncio.sleep(0.01)
+                stop.set()
+                await task
+
+        with self.assertLogs("sentinel_api.monitoring_worker", "ERROR"):
+            asyncio.run(scenario())
+        self.assertGreaterEqual(len(calls), 2)
+
+
+class WorkerShutdownTests(unittest.TestCase):
+    def test_sigterm_stops_the_worker_cleanly(self):
+        import os
+        import signal
+        import subprocess
+        import sys
+        import time
+        from pathlib import Path
+
+        api = Path(__file__).resolve().parents[1]
+        env = {
+            **os.environ,
+            "POSTGRES_HOST": "127.0.0.1",
+            "POSTGRES_PASSWORD": "unused",
+            "PYTHONPATH": str(api),
+        }
+        worker = subprocess.Popen(
+            [sys.executable, "-m", "sentinel_api.monitoring_worker"],
+            cwd=api,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        time.sleep(1.5)
+        worker.send_signal(signal.SIGTERM)
+        self.assertEqual(worker.wait(timeout=10), 0)
+        self.assertIn(b"worker stopped", worker.stderr.read())

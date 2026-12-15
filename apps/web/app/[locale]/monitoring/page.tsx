@@ -86,6 +86,7 @@ export default async function Monitoring({ params, searchParams }: {
             <span>{alert.resolved_at ? t.resolved : alert.acknowledged_at ? t.acknowledged : t.open}</span>
             <div className="monitoring-actions">
               <Link href={`/${locale}/monitoring?alert=${alert.id}`}>{t.events}</Link>
+              {view?.role === "admin" && <Link href={`/${locale}/incidents?alert=${alert.id}#new`}>{t.incident}</Link>}
               {view?.role === "admin" && !alert.acknowledged_at && !alert.resolved_at &&
                 <form action={acknowledgeAlert.bind(null, locale, alert.id)}>
                   <Submit label={t.ack} pending={t.loading} />

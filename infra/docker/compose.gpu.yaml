@@ -1,0 +1,11 @@
+# Optional NVIDIA GPU access for the Ollama profile (Docker Desktop + WSL2 GPU support).
+# Usage: docker compose -f infra/docker/compose.yaml -f infra/docker/compose.gpu.yaml --profile ollama up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

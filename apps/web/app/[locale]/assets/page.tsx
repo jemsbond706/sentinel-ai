@@ -6,6 +6,10 @@ import { inventoryCopy, kinds, status, type Asset, type Sample } from "../../inv
 import { isLocale, type Locale } from "../../messages";
 import { inventoryRequest } from "../../session";
 
+type Change = {
+  id: number; asset_id: string; actor: string | null; name: string; address: string; occurred_at: string;
+  action: keyof (typeof inventoryCopy)["en"]["changeActions"];
+};
 type Audit = {
   id: string; scope: string; occurred_at: string; matched: number;
   outcome: keyof (typeof inventoryCopy)["en"]["outcomes"];
@@ -55,6 +59,8 @@ export default async function Inventory({ params, searchParams }: {
   const samples: Sample[] = history?.ok ? await history.json() : [];
   const audit = canEdit ? await inventoryRequest("/discovery/audit") : null;
   const audits: Audit[] = audit?.ok ? await audit.json() : [];
+  const changeResponse = canEdit ? await inventoryRequest("/inventory/audit") : null;
+  const changes: Change[] = changeResponse?.ok ? (await changeResponse.json()).slice(0, 20) : [];
   const labels = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   const page = rows.slice(0, 25);
   const alerts = page.filter((row) => row.reachable === false);
@@ -131,6 +137,16 @@ export default async function Inventory({ params, searchParams }: {
               {audits.map((entry) => <li key={entry.id}>
                 <time dateTime={entry.occurred_at}>{labels.format(new Date(entry.occurred_at))} UTC</time>
                 <code>{entry.scope}</code><span>{t.outcomes[entry.outcome]}</span><span>{t.result}: {entry.matched}</span>
+              </li>)}
+            </ul>}
+          </section>
+          <section className="panel inventory-panel">
+            <h2>{t.changes}</h2>
+            {!changes.length ? <p>{t.empty}</p> : <ul className="device-list" role="list">
+              {changes.map((entry) => <li key={entry.id}>
+                <time dateTime={entry.occurred_at}>{labels.format(new Date(entry.occurred_at))} UTC</time>
+                <span><b>{t.changeActions[entry.action]}</b> · {entry.name}</span><code>{entry.address}</code>
+                <span>{t.actor}: {entry.actor ?? "—"}</span>
               </li>)}
             </ul>}
           </section>

@@ -1,0 +1,133 @@
+import type { Locale } from "./messages";
+
+export const POSTURE_FACTORS = ["kev", "critical_vulns", "high_vulns", "overdue_vulns", "critical_incidents", "high_incidents", "attackers", "device_problems"] as const;
+export type PostureFactor = (typeof POSTURE_FACTORS)[number];
+export const SERVICE_TOPICS = ["link", "vpn", "ha", "routing", "license"] as const;
+export const RESOURCE_TOPICS = ["cpu", "memory", "disk", "temperature", "power", "fan"] as const;
+type Topic = (typeof SERVICE_TOPICS)[number] | (typeof RESOURCE_TOPICS)[number];
+
+const en = {
+  source: "Security summary API",
+  posture: "Security posture", postureHint: "100 minus penalties", postureWhy: "Why this score",
+  grades: { good: "Good", fair: "Needs attention", poor: "Poor" },
+  factors: {
+    kev: "Exploited vulnerabilities (CISA KEV)", critical_vulns: "Critical vulnerabilities", high_vulns: "High vulnerabilities",
+    overdue_vulns: "Vulnerabilities past their deadline", critical_incidents: "Open critical incidents", high_incidents: "Open high incidents",
+    attackers: "High/critical attackers (24 h)", device_problems: "Unresolved device problems",
+  } satisfies Record<PostureFactor, string>,
+  noPenalty: "Nothing lowers the score right now.",
+  eps: "Events per second", epsHint: "last 5 minutes", events24: "Security events (24 h)", noEvents: "No security events in the last 24 hours.",
+  noSources: "No syslog source is connected yet: firewalls and servers send their logs to Nazar's receiver (Syslog page).",
+  mttd: "Mean time to detect", mttdHint: "{n} incidents, 30 days", mttdNone: "no incidents with evidence yet",
+  mitre: "MITRE ATT&CK coverage", mitreLine: "{used} of {total} techniques seen on incidents · {covered} with a playbook",
+  mitreNone: "No incident is tagged with an ATT&CK technique yet.", openMitre: "Open ATT&CK",
+  incidentsCol: "Incidents", activeCol: "Active",
+  risk: "Asset risk matrix", riskNone: "No active vulnerability is linked to an asset.", unassigned: "{n} active vulnerabilities are not linked to an asset.",
+  assetCol: "Asset", sev: { critical: "Critical", high: "High", medium: "Medium", low: "Low" }, openVulns: "Open vulnerabilities",
+  stream: "Security event stream", openSiem: "Open SIEM",
+  findings: "AI agent findings", findingsNone: "The agent has not opened incidents or proposed actions yet.",
+  pending: "Waiting for approval", openAgent: "Open AI agent",
+  proposalKinds: { block_ip: "Block address" } as Record<string, string>,
+  states: { pending: "pending", approved: "approved", rejected: "rejected", applied: "applied", expired: "expired" } as Record<string, string>,
+  analyzerOn: "Analyzer running", analyzerOff: "Analyzer is not running",
+  services: "Links, VPN, HA, routing and licences", servicesOk: "No open problem reported by devices in the last 7 days.",
+  resources: "Device health from logs", resourcesOk: "No device reported CPU, memory, disk, power, fan or temperature problems in the last 7 days.",
+  topics: {
+    link: "Links / internet", vpn: "VPN tunnels", ha: "High availability", routing: "Routing", license: "Licences",
+    cpu: "CPU", memory: "Memory", disk: "Disk", temperature: "Temperature", power: "Power", fan: "Fans",
+  } satisfies Record<Topic, string>,
+  since: "since", ok: "OK", problems: "{n} open",
+  website: "Web applications", websiteNone: "No web application is registered (Systems → type “web application”).",
+  lastCheck: "Last passive check", never: "not checked yet", openWebscan: "Open web checks",
+  scanStates: { queued: "queued", running: "running", done: "done", failed: "failed", refused: "refused" } as Record<string, string>,
+  internet: "Internet and links", internetNone: "No link problem reported by your devices in the last 7 days.",
+  internetSources: "Based on link-down/up messages from {n} syslog sources.",
+  aiDiag: "AI diagnostics",
+  aiProvider: "AI provider", aiModel: "Model",
+  epsUnit: "ev/s", throughput: "Log ingestion throughput",
+};
+type Copy = typeof en;
+
+const uz: Copy = {
+  source: "Xavfsizlik xulosasi API",
+  posture: "Xavfsizlik holati", postureHint: "100 dan jarimalar ayirilgan", postureWhy: "Ball nega shunday",
+  grades: { good: "Yaxshi", fair: "E’tibor kerak", poor: "Yomon" },
+  factors: {
+    kev: "Hujumda ishlatilayotgan zaifliklar (CISA KEV)", critical_vulns: "Kritik zaifliklar", high_vulns: "Yuqori zaifliklar",
+    overdue_vulns: "Muddati o‘tgan zaifliklar", critical_incidents: "Ochiq kritik insidentlar", high_incidents: "Ochiq yuqori insidentlar",
+    attackers: "Yuqori/kritik hujumchilar (24 soat)", device_problems: "Hal qilinmagan qurilma muammolari",
+  },
+  noPenalty: "Hozir ballni hech narsa pasaytirmayapti.",
+  eps: "Soniyadagi hodisalar", epsHint: "oxirgi 5 daqiqa", events24: "Xavfsizlik hodisalari (24 soat)", noEvents: "Oxirgi 24 soatda xavfsizlik hodisasi yo‘q.",
+  noSources: "Hali syslog manbasi ulanmagan: tarmoq ekranlari va serverlar loglarini Nazar qabul qiluvchisiga yuboradi (Syslog sahifasi).",
+  mttd: "O‘rtacha aniqlash vaqti", mttdHint: "{n} ta insident, 30 kun", mttdNone: "dalilli insident hali yo‘q",
+  mitre: "MITRE ATT&CK qamrovi", mitreLine: "{total} ta texnikadan {used} tasi insidentlarda uchragan · {covered} tasiga ssenariy bor",
+  mitreNone: "Hali birorta insidentga ATT&CK texnikasi belgilanmagan.", openMitre: "ATT&CK’ni ochish",
+  incidentsCol: "Insidentlar", activeCol: "Faol",
+  risk: "Aktivlar xavf matritsasi", riskNone: "Hech bir faol zaiflik aktivga bog‘lanmagan.", unassigned: "{n} ta faol zaiflik aktivga bog‘lanmagan.",
+  assetCol: "Aktiv", sev: { critical: "Kritik", high: "Yuqori", medium: "O‘rta", low: "Past" }, openVulns: "Zaifliklarni ochish",
+  stream: "Xavfsizlik hodisalari oqimi", openSiem: "SIEM’ni ochish",
+  findings: "AI agent topilmalari", findingsNone: "Agent hali insident ochmagan va harakat taklif qilmagan.",
+  pending: "Tasdiq kutilmoqda", openAgent: "AI agentni ochish",
+  proposalKinds: { block_ip: "Manzilni bloklash" },
+  states: { pending: "kutilmoqda", approved: "tasdiqlangan", rejected: "rad etilgan", applied: "qo‘llangan", expired: "muddati o‘tgan" },
+  analyzerOn: "Tahlilchi ishlayapti", analyzerOff: "Tahlilchi ishlamayapti",
+  services: "Kanallar, VPN, HA, marshrutlash va litsenziyalar", servicesOk: "Oxirgi 7 kunda qurilmalar ochiq muammo haqida xabar bermagan.",
+  resources: "Loglar bo‘yicha qurilma salomatligi", resourcesOk: "Oxirgi 7 kunda hech bir qurilma CPU, xotira, disk, quvvat, ventilyator yoki harorat muammosi haqida xabar bermagan.",
+  topics: {
+    link: "Kanallar / internet", vpn: "VPN tunnellar", ha: "Yuqori mavjudlik (HA)", routing: "Marshrutlash", license: "Litsenziyalar",
+    cpu: "CPU", memory: "Xotira", disk: "Disk", temperature: "Harorat", power: "Quvvat", fan: "Ventilyatorlar",
+  },
+  since: "dan beri", ok: "Joyida", problems: "{n} ta ochiq",
+  website: "Veb-ilovalar", websiteNone: "Veb-ilova ro‘yxatga olinmagan (Tizimlar → turi “veb-ilova”).",
+  lastCheck: "Oxirgi passiv tekshiruv", never: "hali tekshirilmagan", openWebscan: "Veb tekshiruvni ochish",
+  scanStates: { queued: "navbatda", running: "bajarilmoqda", done: "tayyor", failed: "xato", refused: "rad etilgan" },
+  internet: "Internet va kanallar", internetNone: "Oxirgi 7 kunda qurilmalaringiz kanal uzilishi haqida xabar bermagan.",
+  internetSources: "{n} ta syslog manbasidan kelgan kanal uzildi/tiklandi xabarlari asosida.",
+  aiDiag: "AI diagnostika",
+  aiProvider: "AI provayder", aiModel: "Model",
+  epsUnit: "hod/s", throughput: "Log qabul qilish oqimi",
+};
+
+const ru: Copy = {
+  source: "API сводки безопасности",
+  posture: "Состояние безопасности", postureHint: "100 минус штрафы", postureWhy: "Почему такая оценка",
+  grades: { good: "Хорошо", fair: "Нужно внимание", poor: "Плохо" },
+  factors: {
+    kev: "Эксплуатируемые уязвимости (CISA KEV)", critical_vulns: "Критические уязвимости", high_vulns: "Высокие уязвимости",
+    overdue_vulns: "Уязвимости с истёкшим сроком", critical_incidents: "Открытые критические инциденты", high_incidents: "Открытые высокие инциденты",
+    attackers: "Атакующие высокого/критического уровня (24 ч)", device_problems: "Нерешённые проблемы устройств",
+  },
+  noPenalty: "Сейчас ничто не снижает оценку.",
+  eps: "Событий в секунду", epsHint: "последние 5 минут", events24: "События безопасности (24 ч)", noEvents: "За последние 24 часа событий безопасности нет.",
+  noSources: "Источник syslog ещё не подключён: межсетевые экраны и серверы отправляют журналы на приёмник Nazar (страница Syslog).",
+  mttd: "Среднее время обнаружения", mttdHint: "инцидентов: {n}, 30 дней", mttdNone: "инцидентов с доказательствами пока нет",
+  mitre: "Покрытие MITRE ATT&CK", mitreLine: "{used} из {total} техник встречались в инцидентах · для {covered} есть сценарий",
+  mitreNone: "Ни один инцидент ещё не помечен техникой ATT&CK.", openMitre: "Открыть ATT&CK",
+  incidentsCol: "Инциденты", activeCol: "Активные",
+  risk: "Матрица рисков активов", riskNone: "Ни одна активная уязвимость не привязана к активу.", unassigned: "Активных уязвимостей без актива: {n}.",
+  assetCol: "Актив", sev: { critical: "Критическая", high: "Высокая", medium: "Средняя", low: "Низкая" }, openVulns: "Открыть уязвимости",
+  stream: "Поток событий безопасности", openSiem: "Открыть SIEM",
+  findings: "Находки AI-агента", findingsNone: "Агент ещё не открывал инцидентов и не предлагал действий.",
+  pending: "Ждёт подтверждения", openAgent: "Открыть AI-агента",
+  proposalKinds: { block_ip: "Заблокировать адрес" },
+  states: { pending: "ожидает", approved: "одобрено", rejected: "отклонено", applied: "применено", expired: "истекло" },
+  analyzerOn: "Анализатор работает", analyzerOff: "Анализатор не запущен",
+  services: "Каналы, VPN, HA, маршрутизация и лицензии", servicesOk: "За 7 дней устройства не сообщали об открытых проблемах.",
+  resources: "Состояние устройств по журналам", resourcesOk: "За 7 дней ни одно устройство не сообщало о проблемах CPU, памяти, диска, питания, вентиляторов или температуры.",
+  topics: {
+    link: "Каналы / интернет", vpn: "VPN-туннели", ha: "Отказоустойчивость (HA)", routing: "Маршрутизация", license: "Лицензии",
+    cpu: "CPU", memory: "Память", disk: "Диск", temperature: "Температура", power: "Питание", fan: "Вентиляторы",
+  },
+  since: "с", ok: "В норме", problems: "открыто: {n}",
+  website: "Веб-приложения", websiteNone: "Веб-приложения не зарегистрированы (Системы → тип «веб-приложение»).",
+  lastCheck: "Последняя пассивная проверка", never: "ещё не проверялось", openWebscan: "Открыть веб-проверки",
+  scanStates: { queued: "в очереди", running: "выполняется", done: "готово", failed: "ошибка", refused: "отклонено" },
+  internet: "Интернет и каналы", internetNone: "За 7 дней ваши устройства не сообщали об обрывах каналов.",
+  internetSources: "По сообщениям о падении/восстановлении каналов от источников syslog: {n}.",
+  aiDiag: "AI-диагностика",
+  aiProvider: "AI-провайдер", aiModel: "Модель",
+  epsUnit: "соб/с", throughput: "Поток приёма журналов",
+};
+
+export const dashboardCopy: Record<Locale, Copy> = { en, uz, ru };

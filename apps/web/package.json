@@ -6,9 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "eslint .",
-    "test:unit": "node --test scripts/origin.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test scripts/origin.test.mjs scripts/i18n.test.mjs scripts/preferences.test.mjs scripts/metrics.test.mjs",
     "test:smoke": "node --test scripts/smoke.mjs",
-    "test:browser": "node --test scripts/browser.mjs"
+    "test:browser": "node --test --test-concurrency=1 scripts/browser.mjs scripts/experience.mjs scripts/knowledge-browser.mjs scripts/secops-browser.mjs scripts/platform-browser.mjs scripts/ai-defense-browser.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

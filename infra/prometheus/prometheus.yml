@@ -1,0 +1,17 @@
+# Nazar metrics: Prometheus scrapes node_exporter on this host. Add your own servers under `servers`
+# (each needs node_exporter on port 9100, reachable from this host). Nazar reads these through the API.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: nazar-host
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          name: "Nazar host"
+  # - job_name: servers
+  #   static_configs:
+  #     - targets: ["10.0.0.10:9100"]
+  #       labels:
+  #         name: "Web server"

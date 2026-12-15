@@ -1,7 +1,7 @@
 import re
 import secrets
 from threading import BoundedSemaphore
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
@@ -13,12 +13,15 @@ from redis.exceptions import RedisError
 
 from .credentials import (
     MAX_PASSWORD,
+    MIN_PASSWORD,
+    derive_password,
     SESSION_SECONDS,
     digest,
     normalize_username,
     valid_username,
     verify_password,
 )
+from .activity import write_event
 from .storage import connect_postgres, connect_redis
 
 JSON_BODY_BYTES = 8192
@@ -66,14 +69,37 @@ class LoginInput(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
 
 
+Mode = Literal["easy", "professional", "expert"]
+Theme = Literal[
+    "cyber-dark",
+    "cyber-blue",
+    "cyber-green",
+    "cyber-purple",
+    "graphite",
+    "enterprise-light",
+    "oled-black",
+    "command-center",
+    "cyberpunk",
+]
+
+
 class Session(BaseModel):
     access_token: str
     expires_in: int = SESSION_SECONDS
+    mode: Mode = "professional"
+    # False when `mode` is only the one assigned with the account (see preferences.py).
+    mode_saved: bool = False
+    # The account's saved theme (see preferences.py); None until the person picks one.
+    theme: Theme | None = None
+    password_change_required: bool = False
 
 
 class Account(BaseModel):
     id: UUID
     username: str
+    mode: Mode = "professional"
+    platform_operator: bool = False
+    password_change_required: bool = False
 
 
 def unauthorized() -> HTTPException:
@@ -148,7 +174,12 @@ def login(payload: LoginInput) -> Session:
         limit_attempts(username)
         with connect_postgres() as connection:
             row = connection.execute(
-                "SELECT id, password_salt, password_hash FROM local_accounts WHERE username = %s",
+                """SELECT a.id, a.password_salt, a.password_hash,
+                          COALESCE(p.mode, a.experience_mode), a.disabled,
+                          a.must_change_password, p.theme, p.mode IS NOT NULL
+                   FROM local_accounts a
+                   LEFT JOIN user_preferences p ON p.account_id = a.id
+                   WHERE a.username = %s""",
                 (username,),
             ).fetchone()
 
@@ -157,17 +188,78 @@ def login(payload: LoginInput) -> Session:
             not check_password(payload.password.get_secret_value(), salt, expected)
             or not row
         ):
+            if row:
+                log_sign_in(row[0], username, ok=False)
+            raise unauthorized()
+        if row[4]:
+            # A disabled account gets the same answer as a wrong password: no account enumeration.
+            log_sign_in(row[0], username, ok=False, disabled=True)
             raise unauthorized()
 
         token = secrets.token_urlsafe(32)
         with connect_redis() as client:
-            client.set(
-                "sentinel:session:" + digest(token), str(row[0]), ex=SESSION_SECONDS
-            )
+            key = "sentinel:session:" + digest(token)
+            index = session_index(row[0])
+            with client.pipeline() as transaction:
+                transaction.set(key, str(row[0]), ex=SESSION_SECONDS)
+                # Per-account index, so disabling an account or changing its password ends every session.
+                transaction.sadd(index, key)
+                transaction.expire(index, SESSION_SECONDS)
+                transaction.execute()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
 
-    return Session(access_token=token)
+    log_sign_in(row[0], username, ok=True)
+    return Session(
+        access_token=token,
+        mode=row[3],
+        mode_saved=row[7],
+        theme=row[6],
+        password_change_required=row[5],
+    )
+
+
+def session_index(account_id) -> str:
+    return f"sentinel:account-sessions:{account_id}"
+
+
+def revoke_sessions(account_id, keep: str | None = None) -> None:
+    """End every session of an account (optionally except the current one). Raises RedisError."""
+    with connect_redis() as client:
+        index = session_index(account_id)
+        keys = [
+            k.decode() if isinstance(k, bytes) else k for k in client.smembers(index)
+        ]
+        doomed = [k for k in keys if k != keep]
+        if doomed:
+            with client.pipeline() as transaction:
+                transaction.delete(*doomed)
+                transaction.srem(index, *doomed)
+                transaction.execute()
+
+
+def log_sign_in(account_id, username: str, ok: bool, disabled: bool = False) -> None:
+    """Record sign-ins in the account's organization log. Never logs the password."""
+    try:
+        with connect_postgres() as connection:
+            org = connection.execute(
+                "SELECT org_id FROM memberships WHERE account_id = %s", (account_id,)
+            ).fetchone()
+    except psycopg.Error:
+        return
+    if org:
+        write_event(
+            org[0],
+            "auth",
+            "sign_in.succeeded" if ok else "sign_in.failed",
+            f"{username} signed in"
+            if ok
+            else f"Refused sign-in for {username}: account disabled"
+            if disabled
+            else f"Failed sign-in for {username}: wrong password",
+            level="info" if ok else "security",
+            actor=username,
+        )
 
 
 @router.get("/me", dependencies=[Depends(no_cache)])
@@ -181,13 +273,21 @@ def account(credentials: Bearer) -> Account:
 
         with connect_postgres() as connection:
             row = connection.execute(
-                "SELECT id, username FROM local_accounts WHERE id = %s", (account_id,)
+                """SELECT id, username, experience_mode, platform_operator, must_change_password
+                   FROM local_accounts WHERE id = %s AND NOT disabled""",
+                (account_id,),
             ).fetchone()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
     if not row:
         raise unauthorized()
-    return Account(id=row[0], username=row[1])
+    return Account(
+        id=row[0],
+        username=row[1],
+        mode=row[2],
+        platform_operator=row[3],
+        password_change_required=row[4],
+    )
 
 
 @router.post("/logout", status_code=204, dependencies=[Depends(no_cache)])
@@ -198,3 +298,66 @@ def logout(credentials: Bearer) -> None:
             client.delete(key)
     except RedisError as error:
         raise unavailable() from error
+
+
+class PasswordInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
+    new_password: SecretStr = Field(min_length=MIN_PASSWORD, max_length=MAX_PASSWORD)
+
+
+@router.post("/password", status_code=204, dependencies=[Depends(no_cache)])
+def change_password(
+    payload: PasswordInput,
+    credentials: Bearer,
+    user: Annotated[Account, Depends(account)],
+) -> None:
+    """Replace the password (also the one-time password an operator issued). Other sessions end.
+
+    The session is a dependency, so an anonymous caller gets 401 before the body is even validated."""
+    key = session_key(credentials)
+    current = payload.current_password.get_secret_value()
+    new = payload.new_password.get_secret_value()
+    if new == current:
+        raise HTTPException(
+            422, {"code": "same_password"}, headers={"Cache-Control": "no-store"}
+        )
+    try:
+        limit_attempts(user.username)
+        with connect_postgres() as connection:
+            row = connection.execute(
+                "SELECT password_salt, password_hash FROM local_accounts WHERE id = %s",
+                (user.id,),
+            ).fetchone()
+        if not row or not check_password(current, row[0], row[1]):
+            raise HTTPException(
+                403, {"code": "wrong_password"}, headers={"Cache-Control": "no-store"}
+            )
+        salt = secrets.token_bytes(16)
+        with connect_postgres() as connection:
+            connection.execute(
+                """UPDATE local_accounts SET password_salt = %s, password_hash = %s,
+                          must_change_password = false WHERE id = %s""",
+                (salt, derive_password(new, salt), user.id),
+            )
+        revoke_sessions(user.id, keep=key)
+    except (psycopg.Error, RedisError) as error:
+        raise unavailable() from error
+    org = None
+    try:
+        with connect_postgres() as connection:
+            org = connection.execute(
+                "SELECT org_id FROM memberships WHERE account_id = %s", (user.id,)
+            ).fetchone()
+    except psycopg.Error:
+        pass
+    if org:
+        write_event(
+            org[0],
+            "auth",
+            "password.changed",
+            f"{user.username} changed their password; other sessions were ended",
+            level="security",
+            actor=user.username,
+        )

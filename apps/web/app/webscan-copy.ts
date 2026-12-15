@@ -1,0 +1,96 @@
+import type { Locale } from "./messages";
+
+const en = {
+  title: "Web checks",
+  intro: "Passive security check of your registered web applications with OWASP ZAP: a short crawl (GET requests only, no forms submitted) and passive rules on the answers. No attacks, no password guessing, no exploitation.",
+  rule: "Only systems of type “web application” whose host is inside an approved Scope Manager authorization can be checked; requests are limited to the authorization's rate (at most 5 per second).",
+  scannerOn: "Scanner online", scannerOff: "Scanner is not running", scannerHint: "An administrator starts it with the webscan profile (docs/WEB_CHECKS.md).",
+  systems: "Web applications", noSystems: "No web applications are registered. Add one under Systems with type “web application”.",
+  check: "Run passive check", viewerNote: "Only organization administrators start checks.",
+  history: "Check history", noScans: "No checks yet.",
+  cols: { system: "System", target: "Address", state: "State", when: "Requested", by: "By", result: "Result" },
+  states: { queued: "Queued", running: "Running", done: "Done", failed: "Failed", refused: "Refused" },
+  pages: "{n} pages",
+  risks: { high: "High", medium: "Medium", low: "Low", informational: "Info" },
+  findings: "Findings", noFindings: "No findings: the passive rules found nothing on the crawled pages.",
+  instances: "{n} pages", example: "Example", evidence: "Evidence", fix: "How to fix", reference: "References",
+  back: "All checks",
+  results: {
+    queued: "Check queued.", error: "Something went wrong. Try again.",
+    not_in_scope: "Refused: the host is not in any approved scope authorization.",
+    not_approved: "Refused: the scope authorization is not approved yet (four-eyes rule).",
+    expired: "Refused: the scope authorization has expired.", not_yet_valid: "Refused: the scope authorization is not valid yet.",
+    outside_window: "Refused: outside the authorization's time window.", excluded: "Refused: the host is excluded from the scope.",
+    revoked: "Refused: the scope authorization was revoked.",
+    public_address: "Refused: public addresses cannot be checked.", public_hostname: "Refused: only internal host names can be checked.",
+    not_a_web_app: "Only web applications can be checked.", not_a_web_address: "The system's location is not an http(s) address.",
+    credentials_in_url: "The address contains a password; remove it.", already_queued: "A check of this system is already queued or running.",
+    daily_limit: "Daily limit of checks reached.", resolves_outside_scope: "Refused: the host name resolves outside the allowed private ranges.",
+    does_not_resolve: "The host name does not resolve.", interrupted: "The check was interrupted.",
+  },
+};
+type Copy = typeof en;
+
+const uz: Copy = {
+  title: "Veb tekshiruv",
+  intro: "Ro‘yxatdan o‘tgan veb ilovalaringizni OWASP ZAP bilan passiv tekshirish: qisqa aylanib chiqish (faqat GET so‘rovlar, formalar yuborilmaydi) va javoblarga passiv qoidalar. Hujum, parol tanlash yoki exploit yo‘q.",
+  rule: "Faqat “veb ilova” turidagi va manzili tasdiqlangan ruxsat doirasida bo‘lgan tizimlar tekshiriladi; so‘rovlar ruxsatdagi tezlik bilan cheklanadi (soniyasiga ko‘pi bilan 5 ta).",
+  scannerOn: "Skaner ishlayapti", scannerOff: "Skaner ishga tushirilmagan", scannerHint: "Administrator uni webscan profili bilan ishga tushiradi (docs/WEB_CHECKS.md).",
+  systems: "Veb ilovalar", noSystems: "Veb ilova ro‘yxatdan o‘tmagan. Tizimlar bo‘limida “veb ilova” turi bilan qo‘shing.",
+  check: "Passiv tekshirish", viewerNote: "Tekshiruvni faqat tashkilot administratorlari boshlaydi.",
+  history: "Tekshiruvlar tarixi", noScans: "Hali tekshiruv yo‘q.",
+  cols: { system: "Tizim", target: "Manzil", state: "Holat", when: "So‘ralgan", by: "Kim", result: "Natija" },
+  states: { queued: "Navbatda", running: "Bajarilmoqda", done: "Tugadi", failed: "Xatolik", refused: "Rad etildi" },
+  pages: "{n} sahifa",
+  risks: { high: "Yuqori", medium: "O‘rta", low: "Past", informational: "Ma’lumot" },
+  findings: "Topilmalar", noFindings: "Topilma yo‘q: passiv qoidalar ko‘rilgan sahifalarda hech narsa topmadi.",
+  instances: "{n} sahifada", example: "Misol", evidence: "Dalil", fix: "Qanday tuzatish", reference: "Manbalar",
+  back: "Barcha tekshiruvlar",
+  results: {
+    queued: "Tekshiruv navbatga qo‘yildi.", error: "Xatolik yuz berdi. Qayta urinib ko‘ring.",
+    not_in_scope: "Rad etildi: manzil hech qaysi tasdiqlangan ruxsat doirasida emas.",
+    not_approved: "Rad etildi: ruxsat hali tasdiqlanmagan (to‘rt ko‘z qoidasi).",
+    expired: "Rad etildi: ruxsat muddati tugagan.", not_yet_valid: "Rad etildi: ruxsat hali kuchga kirmagan.",
+    outside_window: "Rad etildi: ruxsatdagi vaqt oralig‘idan tashqarida.", excluded: "Rad etildi: manzil doiradan chiqarilgan.",
+    revoked: "Rad etildi: ruxsat bekor qilingan.",
+    public_address: "Rad etildi: ochiq (public) manzillar tekshirilmaydi.", public_hostname: "Rad etildi: faqat ichki domen nomlari tekshiriladi.",
+    not_a_web_app: "Faqat veb ilovalar tekshiriladi.", not_a_web_address: "Tizim manzili http(s) emas.",
+    credentials_in_url: "Manzilda parol bor; uni olib tashlang.", already_queued: "Bu tizim tekshiruvi allaqachon navbatda yoki bajarilmoqda.",
+    daily_limit: "Kunlik tekshiruvlar chegarasiga yetildi.", resolves_outside_scope: "Rad etildi: domen ruxsat etilgan xususiy diapazondan tashqariga yo‘naltirilgan.",
+    does_not_resolve: "Domen nomi topilmadi.", interrupted: "Tekshiruv uzilib qoldi.",
+  },
+};
+
+const ru: Copy = {
+  title: "Веб-проверки",
+  intro: "Пассивная проверка безопасности зарегистрированных веб-приложений с OWASP ZAP: короткий обход (только GET-запросы, формы не отправляются) и пассивные правила для ответов. Никаких атак, подбора паролей и эксплуатации.",
+  rule: "Проверяются только системы типа «веб-приложение», чей адрес входит в утверждённое разрешение; запросы ограничены скоростью разрешения (не более 5 в секунду).",
+  scannerOn: "Сканер работает", scannerOff: "Сканер не запущен", scannerHint: "Администратор запускает его с профилем webscan (docs/WEB_CHECKS.md).",
+  systems: "Веб-приложения", noSystems: "Веб-приложения не зарегистрированы. Добавьте их в разделе «Системы» с типом «веб-приложение».",
+  check: "Пассивная проверка", viewerNote: "Проверки запускают только администраторы организации.",
+  history: "История проверок", noScans: "Проверок пока нет.",
+  cols: { system: "Система", target: "Адрес", state: "Состояние", when: "Запрошено", by: "Кем", result: "Результат" },
+  states: { queued: "В очереди", running: "Выполняется", done: "Готово", failed: "Ошибка", refused: "Отказано" },
+  pages: "страниц: {n}",
+  risks: { high: "Высокий", medium: "Средний", low: "Низкий", informational: "Инфо" },
+  findings: "Находки", noFindings: "Находок нет: пассивные правила ничего не нашли на просмотренных страницах.",
+  instances: "страниц: {n}", example: "Пример", evidence: "Доказательство", fix: "Как исправить", reference: "Источники",
+  back: "Все проверки",
+  results: {
+    queued: "Проверка поставлена в очередь.", error: "Что-то пошло не так. Попробуйте ещё раз.",
+    not_in_scope: "Отказано: адрес не входит ни в одно утверждённое разрешение.",
+    not_approved: "Отказано: разрешение ещё не утверждено (правило четырёх глаз).",
+    expired: "Отказано: срок разрешения истёк.", not_yet_valid: "Отказано: разрешение ещё не действует.",
+    outside_window: "Отказано: вне временного окна разрешения.", excluded: "Отказано: адрес исключён из области.",
+    revoked: "Отказано: разрешение отозвано.",
+    public_address: "Отказано: публичные адреса не проверяются.", public_hostname: "Отказано: проверяются только внутренние имена.",
+    not_a_web_app: "Проверяются только веб-приложения.", not_a_web_address: "Адрес системы не http(s).",
+    credentials_in_url: "В адресе есть пароль; удалите его.", already_queued: "Проверка этой системы уже в очереди или выполняется.",
+    daily_limit: "Достигнут дневной лимит проверок.", resolves_outside_scope: "Отказано: имя указывает за пределы разрешённых частных диапазонов.",
+    does_not_resolve: "Имя хоста не разрешается.", interrupted: "Проверка прервана.",
+  },
+};
+
+export const webscanCopy: Record<Locale, Copy> = { uz, ru, en };
+export type WebscanResult = keyof Copy["results"];
+export const isWebscanResult = (value: unknown): value is WebscanResult => typeof value === "string" && value in en.results;

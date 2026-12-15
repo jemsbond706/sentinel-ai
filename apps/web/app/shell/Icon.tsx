@@ -1,0 +1,39 @@
+const paths = {
+  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  alert: "M12 3l10 18H2L12 3zM12 10v5M12 18v.5",
+  server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.5M8 17h.5",
+  network: "M12 3v4M12 7H6v4M12 7h6v4M2 11h8v4H2zM14 11h8v4h-8zM6 15v3M18 15v3M3 18h6v3H3zM15 18h6v3h-6z",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
+  bell: "M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2zM10 21h4",
+  bot: "M12 3v3M5 8h14v10H5zM9 13h.5M14.5 13h.5M3 12v3M21 12v3",
+  maximize: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z",
+  left: "M15 5l-7 7 7 7",
+  right: "M9 5l7 7-7 7",
+  down: "M6 9l6 6 6-6",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  terminal: "M4 5h16v14H4zM8 10l3 2-3 2M13 15h4",
+  bug: "M9 8a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0zM4 10h4M16 10h4M4 16h4M16 16h4M12 8v10",
+  target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
+  close: "M6 6l12 12M18 6L6 18",
+  user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
+  layers: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  cmd: "M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z",
+} as const;
+
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={paths[name]} />
+    </svg>
+  );
+}

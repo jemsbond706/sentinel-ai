@@ -1,0 +1,69 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
+from psycopg.rows import dict_row
+
+from . import activity
+from .auth import BoundedBodyRoute, no_cache
+from .inventory import Admin, Member
+from .storage import connect_postgres
+
+router = APIRouter(
+    prefix="/activity",
+    tags=["activity log"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
+
+LevelFilter = Annotated[
+    list[activity.Level] | None, Query(max_length=len(activity.LEVELS))
+]
+
+
+@router.get("")
+def list_events(
+    member: Member,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    level: LevelFilter = None,
+    category: Annotated[str | None, Query(pattern=r"^[a-z]{2,20}$")] = None,
+    q: Annotated[str, Query(max_length=120)] = "",
+):
+    events = activity.read_events(
+        member.org_id,
+        limit=limit,
+        levels=set(level) if level else None,
+        category=category,
+        query=q.strip(),
+    )
+    return {
+        "events": events,
+        "stats": activity.stats(member.org_id),
+        "role": member.role,
+    }
+
+
+@router.get("/resets")
+def resets(member: Admin):
+    with (
+        connect_postgres() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        return cursor.execute(
+            """SELECT r.id, a.username AS actor, r.bytes_removed, r.occurred_at
+               FROM activity_log_resets r LEFT JOIN local_accounts a ON a.id = r.actor_id
+               WHERE r.org_id = %s ORDER BY r.id DESC LIMIT 20""",
+            (member.org_id,),
+        ).fetchall()
+
+
+@router.delete("", status_code=204)
+def clear_log(member: Admin):
+    removed = activity.clear(member.org_id)
+    # The deletion itself is recorded in PostgreSQL, not in the file that was just removed.
+    with connect_postgres() as connection:
+        connection.execute(
+            """INSERT INTO activity_log_resets (org_id, actor_id, bytes_removed)
+               VALUES (%s, %s, %s)""",
+            (member.org_id, member.actor_id, removed),
+        )
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

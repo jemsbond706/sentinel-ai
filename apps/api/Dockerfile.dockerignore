@@ -1,0 +1,5 @@
+*
+!apps/api/requirements.txt
+!apps/api/sentinel_api
+!services/ai-gateway/sentinel_ai_gateway
+**/__pycache__

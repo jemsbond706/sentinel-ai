@@ -25,23 +25,52 @@ def migrate() -> None:
             connection.execute(migration.read_text(encoding="utf-8"))
 
 
-def create_user(username: str, password: str) -> None:
+MODES = ("easy", "professional", "expert")
+
+
+def create_user(username: str, password: str, mode: str = "professional") -> None:
     username = normalize_username(username)
     if not valid_username(username):
         raise ValueError("Use 3–64 letters, digits, dots, underscores or hyphens.")
     if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
         raise ValueError(f"Use a password of {MIN_PASSWORD}–{MAX_PASSWORD} characters.")
+    if mode not in MODES:
+        raise ValueError("Mode must be easy, professional or expert.")
 
     salt = secrets.token_bytes(16)
     password_hash = derive_password(password, salt)
     try:
         with connect_postgres() as connection:
             connection.execute(
-                "INSERT INTO local_accounts VALUES (%s, %s, %s, %s)",
-                (uuid.uuid4(), username, salt, password_hash),
+                """INSERT INTO local_accounts (id, username, password_salt, password_hash, experience_mode)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (uuid.uuid4(), username, salt, password_hash, mode),
             )
     except UniqueViolation as error:
         raise ValueError("That username already exists.") from error
+
+
+def set_mode(username: str, mode: str) -> None:
+    if mode not in MODES:
+        raise ValueError("Mode must be easy, professional or expert.")
+    with connect_postgres() as connection:
+        changed = connection.execute(
+            "UPDATE local_accounts SET experience_mode = %s WHERE username = %s",
+            (mode, normalize_username(username)),
+        ).rowcount
+    if not changed:
+        raise ValueError("Account does not exist.")
+
+
+def set_operator(username: str, enabled: bool) -> None:
+    """Platform operators manage every organization. Granted only here, on the server, never via the API."""
+    with connect_postgres() as connection:
+        changed = connection.execute(
+            "UPDATE local_accounts SET platform_operator = %s WHERE username = %s",
+            (enabled, normalize_username(username)),
+        ).rowcount
+    if not changed:
+        raise ValueError("Account does not exist.")
 
 
 def assign_membership(slug: str, username: str, role: str) -> None:
@@ -76,6 +105,17 @@ def main() -> None:
     create = commands.add_parser("create-user")
     create.add_argument("username")
     create.add_argument("--password-stdin", action="store_true")
+    create.add_argument(
+        "--mode",
+        choices=MODES,
+        default="professional",
+        help="Experience mode opened at sign-in (display only; the role decides permissions).",
+    )
+    for name in ("grant-operator", "revoke-operator"):
+        commands.add_parser(name).add_argument("username")
+    mode = commands.add_parser("set-mode")
+    mode.add_argument("username")
+    mode.add_argument("mode", choices=MODES)
     membership = commands.add_parser("assign-membership")
     membership.add_argument("slug")
     membership.add_argument("username")
@@ -84,6 +124,20 @@ def main() -> None:
 
     if args.command == "migrate":
         migrate()
+        return
+
+    if args.command in ("grant-operator", "revoke-operator"):
+        try:
+            set_operator(args.username, args.command == "grant-operator")
+        except ValueError as error:
+            parser.error(str(error))
+        return
+
+    if args.command == "set-mode":
+        try:
+            set_mode(args.username, args.mode)
+        except ValueError as error:
+            parser.error(str(error))
         return
 
     if args.command == "assign-membership":
@@ -100,7 +154,7 @@ def main() -> None:
         if password != getpass("Confirm password: "):
             parser.error("Passwords do not match.")
     try:
-        create_user(args.username, password)
+        create_user(args.username, password, args.mode)
     except ValueError as error:
         parser.error(str(error))
 

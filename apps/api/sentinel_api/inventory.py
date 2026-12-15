@@ -4,6 +4,7 @@ from ipaddress import ip_network
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
@@ -11,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validato
 from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
-from .collector import DEVICES, SimulatedIcmpProvider, discover
+from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
+from .activity import write_event
 from .storage import connect_postgres, connect_redis
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
@@ -23,16 +25,29 @@ class Membership(BaseModel):
     actor_id: UUID
     org_id: UUID
     role: Literal["admin", "viewer"]
+    username: str = ""
 
 
 def membership(user: Annotated[Account, Depends(account)]) -> Membership:
-    with connect_postgres() as connection:
-        row = connection.execute(
-            "SELECT org_id, role FROM memberships WHERE account_id = %s", (user.id,)
-        ).fetchone()
+    if user.password_change_required:
+        # A one-time password only opens the password-change form, never organization data.
+        raise HTTPException(403, {"code": "password_change_required"})
+    try:
+        with connect_postgres() as connection:
+            row = connection.execute(
+                "SELECT org_id, role FROM memberships WHERE account_id = %s", (user.id,)
+            ).fetchone()
+    except psycopg.Error as error:
+        raise HTTPException(
+            503,
+            "Service temporarily unavailable",
+            headers={"Cache-Control": "no-store"},
+        ) from error
     if not row:
         raise HTTPException(403, "Organization membership required")
-    return Membership(actor_id=user.id, org_id=row[0], role=row[1])
+    return Membership(
+        actor_id=user.id, org_id=row[0], role=row[1], username=user.username
+    )
 
 
 Member = Annotated[Membership, Depends(membership)]
@@ -97,6 +112,14 @@ LATEST = """LEFT JOIN LATERAL (
 ) AS latest ON true"""
 
 
+def record_asset_event(connection, member, asset_id, action, name, address) -> None:
+    connection.execute(
+        """INSERT INTO asset_events (org_id, asset_id, actor_id, action, name, address)
+           VALUES (%s, %s, %s, %s, %s, %s)""",
+        (member.org_id, asset_id, member.actor_id, action, name, str(address)),
+    )
+
+
 def missing() -> HTTPException:
     return HTTPException(404, "Asset not found")
 
@@ -158,10 +181,21 @@ def create_asset(payload: AssetInput, member: Admin):
                 "INSERT INTO assets (org_id, id, name, address, kind) VALUES (%s, %s, %s, %s, %s)",
                 (member.org_id, asset_id, payload.name, payload.address, payload.kind),
             )
+            record_asset_event(
+                connection, member, asset_id, "created", payload.name, payload.address
+            )
     except UniqueViolation as error:
         raise HTTPException(
             409, "Address already exists in this organization"
         ) from error
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.created",
+        f"Asset {payload.name} ({payload.address}) added",
+        actor=member.username,
+        details={"asset_id": asset_id, "kind": payload.kind},
+    )
     return Asset(
         id=asset_id, simulated=False, reachable=None, **payload.model_dump(mode="json")
     )
@@ -190,6 +224,9 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
                     asset_id,
                 ),
             )
+            record_asset_event(
+                connection, member, asset_id, "updated", payload.name, payload.address
+            )
             if changed_address:
                 resolve_alert(
                     connection, member.org_id, asset_id, "retired", member.actor_id
@@ -202,6 +239,14 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
         raise HTTPException(
             409, "Address already exists in this organization"
         ) from error
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.updated",
+        f"Asset {payload.name} ({payload.address}) edited",
+        actor=member.username,
+        details={"asset_id": asset_id, "address_changed": changed_address},
+    )
     return get_asset(asset_id, member)
 
 
@@ -209,16 +254,27 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
 def delete_asset(asset_id: UUID, member: Admin):
     with connect_postgres() as connection:
         asset = connection.execute(
-            "SELECT id FROM assets WHERE org_id = %s AND id = %s FOR UPDATE",
+            """SELECT id, name, host(address) FROM assets
+               WHERE org_id = %s AND id = %s FOR UPDATE""",
             (member.org_id, asset_id),
         ).fetchone()
         if not asset:
             raise missing()
+        record_asset_event(connection, member, asset_id, "deleted", asset[1], asset[2])
         resolve_alert(connection, member.org_id, asset_id, "retired", member.actor_id)
         connection.execute(
             "DELETE FROM assets WHERE org_id = %s AND id = %s",
             (member.org_id, asset_id),
         )
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.deleted",
+        f"Asset {asset[1]} ({asset[2]}) deleted",
+        level="warning",
+        actor=member.username,
+        details={"asset_id": asset_id},
+    )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
@@ -236,29 +292,6 @@ def history(asset_id: UUID, member: Member):
         ).fetchall()
 
 
-@router.get("/topology")
-def topology(member: Member):
-    with (
-        connect_postgres() as connection,
-        connection.cursor(row_factory=dict_row) as cursor,
-    ):
-        rows = cursor.execute(
-            f"""SELECT {ASSET_FIELDS}, latest.reachable FROM assets a {LATEST}
-               WHERE a.org_id = %s AND a.simulated ORDER BY a.address""",
-            (member.org_id,),
-        ).fetchall()
-    ids = {row["address"]: row["id"] for row in rows}
-    return {
-        "nodes": rows,
-        "links": [
-            {"source": ids[device.parent], "target": ids[device.address]}
-            for device in DEVICES
-            if device.parent in ids and device.address in ids
-        ],
-        "simulated": True,
-    }
-
-
 def audit(connection, member, payload, scope, outcome, matched):
     connection.execute(
         """INSERT INTO discovery_audit (id, org_id, actor_id, scope, dry_run, outcome, matched)
@@ -273,6 +306,21 @@ def audit(connection, member, payload, scope, outcome, matched):
             matched,
         ),
     )
+
+
+@router.get("/inventory/audit")
+def inventory_audit(member: Admin):
+    with (
+        connect_postgres() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        return cursor.execute(
+            """SELECT e.id, e.asset_id, a.username AS actor, e.action, e.name,
+                      host(e.address) AS address, e.occurred_at
+               FROM asset_events e LEFT JOIN local_accounts a ON a.id = e.actor_id
+               WHERE e.org_id = %s ORDER BY e.id DESC LIMIT 100""",
+            (member.org_id,),
+        ).fetchall()
 
 
 @router.get("/discovery/audit")
@@ -301,6 +349,15 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
     except RedisError as error:
         raise HTTPException(503, "Discovery temporarily unavailable") from error
     if count > 5:
+        write_event(
+            member.org_id,
+            "discovery",
+            "discovery.limited",
+            "Discovery rate limit reached",
+            level="warning",
+            actor=member.username,
+            details={"scope": scope},
+        )
         if count == 6:
             with connect_postgres() as connection:
                 audit(connection, member, payload, scope, "limited", 0)
@@ -313,6 +370,15 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
     except ValueError as error:
         with connect_postgres() as connection:
             audit(connection, member, payload, scope, "denied", 0)
+        write_event(
+            member.org_id,
+            "discovery",
+            "discovery.denied",
+            f"Discovery scope {scope} refused: outside the allowed ranges",
+            level="security",
+            actor=member.username,
+            details={"scope": scope},
+        )
         raise HTTPException(422, "Scope is not permitted for simulation") from error
 
     with connect_postgres() as connection:
@@ -341,4 +407,13 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
             "preview" if payload.dry_run else "imported",
             len(devices),
         )
+    write_event(
+        member.org_id,
+        "discovery",
+        "discovery.preview" if payload.dry_run else "discovery.imported",
+        f"Simulated discovery of {scope}: {len(devices)} devices"
+        + (" previewed" if payload.dry_run else " imported"),
+        actor=member.username,
+        details={"scope": scope, "matched": len(devices)},
+    )
     return {"simulated": True, "dry_run": payload.dry_run, "matches": devices}

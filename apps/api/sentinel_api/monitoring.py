@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .monitoring_worker import record_event
+from .activity import write_event
 from .storage import connect_postgres
 
 router = APIRouter(
@@ -37,6 +38,15 @@ def save_schedule(payload: ScheduleInput, member: Admin):
                   OR monitoring_schedules.interval_seconds IS DISTINCT FROM EXCLUDED.interval_seconds""",
             (member.org_id, payload.enabled, payload.interval_seconds),
         )
+    write_event(
+        member.org_id,
+        "monitoring",
+        "schedule.saved",
+        f"Monitoring schedule {'enabled' if payload.enabled else 'disabled'}, "
+        f"every {payload.interval_seconds} s",
+        actor=member.username,
+        details={"enabled": payload.enabled, "interval": payload.interval_seconds},
+    )
     return {"enabled": payload.enabled, "interval_seconds": payload.interval_seconds}
 
 
@@ -126,5 +136,13 @@ def acknowledge(alert_id: UUID, member: Admin):
                 "acknowledged",
                 acknowledged,
                 member.actor_id,
+            )
+            write_event(
+                member.org_id,
+                "monitoring",
+                "alert.acknowledged",
+                "Alert acknowledged",
+                actor=member.username,
+                details={"alert_id": alert_id},
             )
     return {"acknowledged_at": acknowledged}

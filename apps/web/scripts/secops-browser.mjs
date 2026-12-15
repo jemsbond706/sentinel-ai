@@ -1,0 +1,165 @@
+// Browser flow for incidents, playbooks, vulnerabilities, MITRE ATT&CK, syslog sources and the roadmap pages.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+
+const web = process.env.WEB_URL ?? "http://127.0.0.1:3000";
+const password = process.env.SMOKE_PASSWORD;
+const shots = process.env.UI_SCREENSHOT_DIR;
+const run = Date.now().toString(36);
+let browser;
+
+before(async () => { if (password) browser = await chromium.launch({ executablePath: process.env.BROWSER_BIN || undefined }); });
+after(async () => { await browser?.close(); });
+
+async function signIn(username, viewport = { width: 1440, height: 1000 }) {
+  const context = await browser.newContext({ viewport });
+  // Expert mode shows every module group.
+  await context.addCookies([{ name: "sentinel_mode", value: "expert", url: web }]);
+  const page = await context.newPage();
+  await page.goto(web + "/en/sign-in");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(web + "/en");
+  return { context, page };
+}
+
+async function shot(page, name) {
+  if (!shots) return;
+  await mkdir(shots, { recursive: true });
+  await page.screenshot({ path: join(shots, name), fullPage: true });
+}
+
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("admin works an incident end to end in the browser", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/incidents?new=1");
+    await page.getByRole("heading", { name: "Incidents", level: 1 }).waitFor();
+    await page.getByLabel("Title").fill(`Ransom note on file server ${run}`);
+    await page.locator("#new").getByLabel("Severity").selectOption("critical");
+    await page.getByLabel("MITRE ATT&CK techniques").fill("T1486, t1490");
+    await page.getByRole("button", { name: "New incident" }).click();
+    await page.waitForURL(/\/en\/incidents\/[0-9a-f-]{36}\?result=saved/);
+    await page.getByText("Saved.").waitFor();
+    assert.ok(await page.getByRole("link", { name: "T1486" }).isVisible());
+
+    await page.getByLabel("Attach playbook").selectOption("ransomware");
+    await page.getByRole("button", { name: "Attach playbook" }).click();
+    await page.getByRole("heading", { name: "Ransomware", level: 3 }).waitFor();
+    const first = page.locator(".checklist li").first().getByRole("button");
+    await first.click();
+    await page.getByText("1 of 7 steps").waitFor();
+
+    await page.getByLabel("New status").selectOption("contained");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Saved.").waitFor();
+    assert.ok(await page.locator(".incident-badges").getByText("Contained").isVisible());
+    await page.getByLabel("New status").selectOption("resolved");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Write a short note explaining this change.").waitFor();
+    await shot(page, "incident-detail-en.png");
+
+    await page.goto(web + "/en/mitre?q=T1486");
+    await page.getByRole("heading", { name: "MITRE ATT&CK", level: 1 }).waitFor();
+    const cell = page.locator("#T1486");
+    assert.match(await cell.getAttribute("class"), /active/);
+    await shot(page, "mitre-en.png");
+  } finally { await context.close(); }
+});
+
+test("vulnerability register and playbook library render; viewer is read-only", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/vulnerabilities?new=1");
+    await page.getByRole("heading", { name: "Vulnerabilities", level: 1 }).waitFor();
+    await page.getByLabel("Title").fill(`OpenSSH regreSSHion ${run}`);
+    await page.getByLabel("CVSS score (0.1–10)").fill("8.1");
+    await page.getByLabel("CVE IDs (comma-separated)").fill(`CVE-2024-6387, CVE-2026-${String(10000 + Math.floor(Math.random() * 89999))}`);
+    await page.getByRole("button", { name: "Record a vulnerability" }).click();
+    await page.getByText("Saved.").waitFor();
+    const row = page.locator("details.vuln[open]");
+    assert.ok(await row.getByText("High").first().isVisible());
+    assert.ok(await row.getByText("CVE-2024-6387").isVisible());
+    await shot(page, "vulnerabilities-en.png");
+
+    await page.goto(web + "/en/playbooks");
+    await page.getByRole("heading", { name: "Response playbooks", level: 1 }).waitFor();
+    assert.equal(await page.locator(".playbook-card").count(), 6);
+    await shot(page, "playbooks-en.png");
+  } finally { await context.close(); }
+
+  const viewer = await signIn("smoke-viewer");
+  try {
+    await viewer.page.goto(web + "/en/incidents");
+    await viewer.page.getByText("Only administrators can change records.").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "New incident" }).count(), 0);
+  } finally { await viewer.context.close(); }
+});
+
+test("every planned module opens an honest roadmap page; nothing overflows on a phone", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
+  try {
+    for (const path of ["dashboards", "learning", "lab"]) {
+      const response = await page.goto(`${web}/uz/${path}`);
+      assert.equal(response.status(), 200, path);
+      await page.getByText("Hali ishlamaydi").waitFor();
+      assert.ok(await page.getByRole("heading", { name: "Xavfsizlik qoidalari" }).isVisible(), path);
+      assert.ok(await overflow(page) <= 1, `${path} overflows`);
+    }
+    // With a streaming loading boundary the status can already be 200, so check the rendered not-found page.
+    await page.goto(`${web}/uz/not-a-module`);
+    await page.getByText("This page could not be found").waitFor();
+    // Modules that used to be roadmap pages and now run on real data.
+    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield", "pentest"]) {
+      await page.goto(`${web}/uz/${path}`);
+      await page.locator("main h1").first().waitFor();
+      assert.ok(await overflow(page) <= 1, `${path} overflows`);
+      await shot(page, `${path}-uz-375.png`);
+    }
+  } finally { await context.close(); }
+});
+
+test("syslog page: admin registers, disables and removes a source; viewer only reads", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  const name = `edge-fw-${run}`;
+  const network = `198.51.100.${1 + Math.floor(Math.random() * 254)}/32`;
+  try {
+    await page.goto(web + "/en/syslog?tab=sources&new=1");
+    await page.getByRole("heading", { name: "Syslog", level: 1 }).waitFor();
+    assert.ok(await page.getByRole("heading", { name: /Receiver: Online/ }).isVisible());
+    await page.getByLabel("Network or address").fill("10.0.0.0/8");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Register source" }).click();
+    await page.getByText("The network is too large").waitFor();
+
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Network or address").fill(network);
+    await page.getByRole("button", { name: "Register source" }).click();
+    await page.getByText("Source registered.").waitFor();
+    const row = page.locator("tr", { hasText: name });
+    assert.ok(await row.getByText(network).isVisible());
+    await shot(page, "syslog-en-1440.png");
+
+    await row.getByRole("button", { name: "Disable" }).click();
+    await page.getByText("Source disabled.").waitFor();
+    assert.ok(await page.locator("tr", { hasText: name }).getByRole("button", { name: "Enable" }).isVisible());
+
+    await page.locator("tr", { hasText: name }).locator("summary", { hasText: "Remove" }).click();
+    await page.locator("tr", { hasText: name }).getByRole("button", { name: "Remove source" }).click();
+    await page.getByText("Source removed.").waitFor();
+    assert.equal(await page.locator("tr", { hasText: name }).count(), 0);
+  } finally { await context.close(); }
+
+  const viewer = await signIn("smoke-viewer");
+  try {
+    await viewer.page.goto(web + "/en/syslog?tab=sources");
+    await viewer.page.getByText("Viewers can read messages").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "Register source" }).count(), 0);
+    assert.equal(await viewer.page.getByRole("button", { name: "Disable" }).count(), 0);
+  } finally { await viewer.context.close(); }
+});

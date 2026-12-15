@@ -19,14 +19,15 @@ test("API liveness and real dependency readiness", async () => {
   });
 });
 
-test("dashboard identifies demo data in both locales and exposes web health", async () => {
+test("dashboard identifies demo data in every locale and exposes web health", async () => {
   assert.deepEqual(await (await request(web + "/health")).json(), { status: "ok" });
   const landing = await request(web, { redirect: "manual" }, 307);
   assert.equal(landing.headers.get("location"), "/uz");
 
   for (const [locale, title, demo, signIn] of [
-    ["uz", "Infratuzilma holati", "Demo ma’lumotlari", "Sentinel AI hisobiga kiring"],
-    ["en", "Infrastructure overview", "Demo data", "Sign in to Sentinel AI"],
+    ["uz", "Infratuzilma holati", "Demo ma’lumotlari", "Nazar hisobiga kiring"],
+    ["ru", "Обзор инфраструктуры", "Демо-данные", "Вход в Nazar"],
+    ["en", "Infrastructure overview", "Demo data", "Sign in to Nazar"],
   ]) {
     const html = await (await request(web + "/" + locale)).text();
     assert.match(html, new RegExp(`<html lang="${locale}"`));

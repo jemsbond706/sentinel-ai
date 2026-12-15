@@ -1,0 +1,73 @@
+/* Nazar design tokens. Components only read semantic tokens; themes only define them. */
+:root,
+html[data-theme="cyber-dark"] {
+  --bg: #080d16; --bg-2: #0d1624; --surface: #111c2d; --surface-2: #17243a;
+  --border: #243247; --border-strong: #38506f;
+  --text: #e5edf8; --text-2: #91a3ba;
+  --accent: #36dfb4; --accent-2: #3b82f6; --accent-contrast: #04130f;
+  --c-critical: #ef4444; --c-high: #f97316; --c-medium: #eab308; --c-healthy: #22c55e; --c-info: #3b82f6; --c-muted: #6b7c93;
+  --focus: #7cc4ff; --shadow: 0 1px 2px #0006;
+  --radius: 6px; --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; --mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+html[data-theme="cyber-blue"] {
+  --bg: #060e24; --bg-2: #0a1733; --surface: #0f1f44; --surface-2: #152a57;
+  --border: #22397a; --border-strong: #3a57a3; --text: #e6eeff; --text-2: #9db2dd;
+  --accent: #4da3ff; --accent-2: #8aa4ff; --accent-contrast: #031025; --focus: #9cc8ff;
+}
+html[data-theme="cyber-green"] {
+  --bg: #050a07; --bg-2: #09120c; --surface: #0d1a11; --surface-2: #12241a;
+  --border: #1e3a28; --border-strong: #2f5e42; --text: #d8f5e2; --text-2: #8fb5a0;
+  --accent: #4ade80; --accent-2: #2dd4bf; --accent-contrast: #03140a; --focus: #86efac; --font: var(--mono);
+}
+html[data-theme="cyber-purple"] {
+  --bg: #0b0714; --bg-2: #120c20; --surface: #1a112e; --surface-2: #231742;
+  --border: #35255c; --border-strong: #4f3a8a; --text: #eee8ff; --text-2: #a99bcf;
+  --accent: #a78bfa; --accent-2: #38bdf8; --accent-contrast: #12082b; --focus: #c4b5fd;
+}
+html[data-theme="graphite"] {
+  --bg: #121316; --bg-2: #17191d; --surface: #1e2126; --surface-2: #272b32;
+  --border: #343a43; --border-strong: #4d5561; --text: #e8eaed; --text-2: #a0a7b2;
+  --accent: #8ab4f8; --accent-2: #5eead4; --accent-contrast: #08121f; --focus: #b4d0fb;
+}
+html[data-theme="enterprise-light"] {
+  --bg: #f3f6fa; --bg-2: #ffffff; --surface: #ffffff; --surface-2: #eef2f7;
+  --border: #d5dde8; --border-strong: #aebbd0; --text: #172033; --text-2: #46566e;
+  --accent: #0b6f5c; --accent-2: #1d4ed8; --accent-contrast: #ffffff;
+  --c-critical: #b91c1c; --c-high: #b45309; --c-medium: #8a5a00; --c-healthy: #15803d; --c-info: #1d4ed8; --c-muted: #5b6b82;
+  --focus: #1d4ed8; --shadow: 0 1px 2px #1e3c6620;
+}
+html[data-theme="oled-black"] {
+  --bg: #000; --bg-2: #000; --surface: #0a0a0a; --surface-2: #151515;
+  --border: #2a2a2a; --border-strong: #4a4a4a; --text: #fff; --text-2: #aaa;
+  --accent: #36dfb4; --accent-2: #5ea0ff; --accent-contrast: #000; --focus: #7cc4ff; --shadow: none;
+}
+html[data-theme="command-center"] {
+  --bg: #03060c; --bg-2: #070d18; --surface: #0b1424; --surface-2: #111e36;
+  --border: #25385a; --border-strong: #3e5a8c; --text: #fff; --text-2: #b6c4d8;
+  --accent: #3df5c8; --accent-2: #4da3ff; --accent-contrast: #021a14; --focus: #9be7ff;
+  --c-muted: #8aa0bd;
+}
+/* Wall displays: scale every rem-based size. Narrow screens opt out so the layout never overflows. */
+html[data-theme="command-center"] { font-size: 125%; }
+@media (max-width: 64rem) { html[data-theme="command-center"] { font-size: 100%; } }
+@media (min-width: 120rem) { html[data-theme="command-center"] { font-size: 150%; } }
+
+/* Legacy aliases used by the pre-redesign pages (inventory, topology, monitoring). */
+:root {
+  --paper: var(--bg); --muted: var(--text-2); --line: var(--border); --tint: var(--surface-2);
+  --good: var(--c-healthy); --warn: var(--c-high);
+  --good-bg: color-mix(in srgb, var(--c-healthy) 16%, transparent);
+  --warn-bg: color-mix(in srgb, var(--c-high) 18%, transparent);
+  --bar: var(--accent);
+}
+
+/* Cyberpunk Neon (default): deep violet-black, cyan and magenta neon. Effects live in globals.css. */
+html[data-theme="cyberpunk"] {
+  --bg: #07040f; --bg-2: #0d0819; --surface: #120b22; --surface-2: #1b1033;
+  --border: #2e1d52; --border-strong: #5a3a9a; --text: #f3eeff; --text-2: #b8a8de;
+  --accent: #00e5ff; --accent-2: #ff2a6d; --accent-contrast: #00141a;
+  --c-critical: #ff3b6b; --c-high: #ff8a3d; --c-medium: #f9e300; --c-healthy: #39ff9f; --c-info: #00e5ff; --c-muted: #8a7bb0;
+  --focus: #f9e300; --shadow: 0 0 0 1px #00e5ff14, 0 8px 24px #00000080;
+  --glow: 0 0 .45rem #00e5ff99, 0 0 1.4rem #00e5ff33; --glow-2: 0 0 .45rem #ff2a6d99, 0 0 1.4rem #ff2a6d33;
+  --radius: 3px; --font: "Rajdhani", "Orbitron", Inter, "Segoe UI", system-ui, sans-serif;
+}

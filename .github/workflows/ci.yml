@@ -12,6 +12,18 @@ env:
   NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
+  dependencies:
+    # Known vulnerabilities in Nazar's own Python and npm dependencies, and secrets committed by mistake.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Trivy (vulnerabilities and secrets)
+        run: >
+          docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.77.0 fs
+          --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed
+          --skip-dirs apps/web/node_modules --skip-dirs apps/web/.next
+          --exit-code 1 /src
+
   api:
     runs-on: ubuntu-latest
     steps:
@@ -27,6 +39,8 @@ jobs:
       - run: ruff format --check apps/api services/ai-gateway
       - run: python -m unittest discover -s tests -v
         working-directory: apps/api
+        env:
+          PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
       - run: python -m unittest discover -s tests -v
         working-directory: services/ai-gateway
 
@@ -44,6 +58,7 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
 
@@ -60,21 +75,27 @@ jobs:
           umask 077
           printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
           printf 'DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24\n' >> .env
+          # Deterministic offline provider: CI never downloads models or calls an AI service.
+          printf 'AI_PROVIDER=mock\n' >> .env
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
-          for service in web api postgres redis collector; do
+          for service in web api postgres redis collector syslog; do
             container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q "$service")"
             docker inspect --format '{{json .NetworkSettings.Networks}}' "$container"
           done | node -e '
             const assert = require("node:assert/strict");
             const { readFileSync } = require("node:fs");
-            const [web, api, postgres, redis, collector] = readFileSync(0, "utf8").trim().split("\n")
+            const [web, api, postgres, redis, collector, syslog] = readFileSync(0, "utf8").trim().split("\n")
               .map(line => Object.keys(JSON.parse(line)));
             const shared = (left, right) => left.some(network => right.includes(network));
             assert.ok(shared(web, api));
             assert.deepEqual(collector, postgres);
             assert.ok(!shared(collector, web));
+            // The receiver reaches the database and its own ingest network, never the web tier.
+            assert.ok(shared(syslog, postgres));
+            assert.ok(!shared(syslog, web));
+            assert.deepEqual(syslog.filter(network => !postgres.includes(network)).map(n => n.split("_").pop()), ["ingest"]);
             for (const storage of [postgres, redis]) {
               assert.ok(shared(storage, api));
               assert.ok(!shared(storage, web));
@@ -84,23 +105,65 @@ jobs:
       - name: Provision synthetic accounts and run smoke and browser tests
         run: |
           export SMOKE_PASSWORD="$(openssl rand -hex 24)"
-          for username in smoke-user smoke-user-other smoke-viewer; do
+          for username in smoke-user smoke-user-other smoke-viewer smoke-approver; do
             printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user "$username" --password-stdin
           done
+          # An account issued with an assigned experience mode (checked by experience.mjs).
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-easy --password-stdin --mode easy
+          # A platform operator; the flag can only be granted from the server CLI.
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-operator --password-stdin
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts grant-operator smoke-operator
           npm --prefix apps/web run test:smoke
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-approver admin
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-easy viewer
+          export SMOKE_EASY=1 SMOKE_OPERATOR=1
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
+          node --test apps/web/scripts/collectors-smoke.mjs
+          # The API allows 10 logins per account per minute. The smoke scripts above use part of that
+          # budget, so let the window expire instead of loosening the limit for tests.
+          sleep 61
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
+            UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
+          # Runs last so its logins do not push the browser suite over the per-account login limit.
+          node --test apps/web/scripts/knowledge-smoke.mjs
+          # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
+          WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
+          node --test apps/web/scripts/logs-smoke.mjs
+          node --test apps/web/scripts/scope-smoke.mjs
+          node --test apps/web/scripts/secops-smoke.mjs
+          # The suites above sign in many times; the instance allows 30 logins a minute. Wait for a fresh window
+          # rather than loosening the limit for tests.
+          sleep 61
+          node --test apps/web/scripts/platform-smoke.mjs
+          # Its own account, so the mode and theme it saves never reach the other suites' sign-ins.
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-prefs --password-stdin
+          node --test apps/web/scripts/preferences-smoke.mjs
+          # Real UDP/TCP to the receiver on 127.0.0.1:5514. Through the published port the receiver sees the
+          # gateway of the compose ingest network as the sender, so that is the address the test registers.
+          syslog_container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q syslog)"
+          export SYSLOG_SENDER="$(docker inspect --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{$net.Gateway}}{{"\n"}}{{end}}' "$syslog_container" | awk '$1 ~ /_ingest$/ {print $2}')"
+          test -n "$SYSLOG_SENDER"
+          node --test apps/web/scripts/syslog-smoke.mjs
+          node --test apps/web/scripts/ai-defense-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:
           name: synthetic-monitoring-mobile
           path: ${{ runner.temp }}/sentinel-monitoring-preview/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload private CI experience-mode and theme screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: enterprise-ui-v2-screenshots
+          path: ${{ runner.temp }}/sentinel-ui-v2/*.png
           retention-days: 7
           if-no-files-found: error
       - if: failure()

@@ -1,0 +1,203 @@
+"""Per-organization activity log: one JSON object per line in ``<ACTIVITY_LOG_DIR>/<org_id>.jsonl``.
+
+The file is the single source of truth. Deleting it (from the UI or from disk) removes every entry,
+and the next event starts a new file. Writes reopen the file each time, so a deleted file is never
+written through a stale handle.
+
+What is logged: who did what, to which object, and the outcome. What is never logged: passwords,
+session tokens, document text, AI questions or answers, collector credentials. ``details`` accepts
+only short scalar values, and keys that look sensitive are dropped.
+
+The security audit tables in PostgreSQL (discovery, inventory, AI audit, log resets) are separate
+and are not affected by deleting this file.
+"""
+
+import fcntl
+import json
+import logging
+import os
+import re
+import secrets
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+logger = logging.getLogger(__name__)
+
+Level = Literal["debug", "info", "warning", "error", "security"]
+LEVELS: tuple[str, ...] = ("debug", "info", "warning", "error", "security")
+CATEGORIES = (
+    "auth",
+    "inventory",
+    "discovery",
+    "monitoring",
+    "collector",
+    "ai",
+    "knowledge",
+    "scope",
+    "incidents",
+    "vulns",
+    "syslog",
+    "lab",
+    "pentest",
+    "system",
+)
+SENSITIVE = re.compile(
+    r"pass|secret|token|key|credential|question|answer|text|body", re.I
+)
+MAX_LINE = 4096
+TAIL_BLOCK = 64 * 1024
+
+
+def log_dir() -> Path:
+    return Path(os.getenv("ACTIVITY_LOG_DIR", "/var/log/sentinel"))
+
+
+def max_bytes() -> int:
+    try:
+        megabytes = int(os.getenv("ACTIVITY_LOG_MAX_MB", "20"))
+    except ValueError:
+        megabytes = 20
+    return min(max(megabytes, 1), 500) * 1024 * 1024
+
+
+def log_path(org_id: UUID) -> Path:
+    # UUID() rejects anything that is not a UUID, so the name can never contain a path separator.
+    return log_dir() / f"{UUID(str(org_id))}.jsonl"
+
+
+def clean_details(details: dict | None) -> dict:
+    clean: dict = {}
+    for key, value in (details or {}).items():
+        if not isinstance(key, str) or SENSITIVE.search(key) or len(clean) >= 16:
+            continue
+        if isinstance(value, bool | int | float) or value is None:
+            clean[key[:40]] = value
+        else:
+            clean[key[:40]] = str(value)[:200]
+    return clean
+
+
+def write_event(
+    org_id: UUID | None,
+    category: str,
+    action: str,
+    message: str,
+    *,
+    level: Level = "info",
+    actor: str | None = None,
+    details: dict | None = None,
+) -> None:
+    """Append one entry. Never raises: logging must not break the request that triggered it."""
+    if org_id is None:
+        return
+    entry = {
+        "id": secrets.token_hex(8),
+        "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
+        "level": level if level in LEVELS else "info",
+        "category": category if category in CATEGORIES else "system",
+        "action": action[:60],
+        "actor": (actor or "system")[:64],
+        "message": message[:500],
+        "details": clean_details(details),
+    }
+    line = json.dumps(entry, ensure_ascii=False, separators=(",", ":"))
+    if len(line.encode()) > MAX_LINE:
+        entry["details"] = {}
+        line = json.dumps(entry, ensure_ascii=False, separators=(",", ":"))
+    try:
+        path = log_path(org_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+        with os.fdopen(fd, "a", encoding="utf-8") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                if handle.tell() > max_bytes():
+                    os.replace(path, path.with_suffix(".jsonl.1"))
+                    fresh = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+                    with os.fdopen(fresh, "a", encoding="utf-8") as rotated:
+                        rotated.write(line + "\n")
+                else:
+                    handle.write(line + "\n")
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+    except (OSError, ValueError) as error:
+        logger.warning("Activity log write failed: %s", type(error).__name__)
+
+
+def tail_lines(path: Path, limit: int) -> list[str]:
+    """Return up to ``limit`` last lines without reading the whole file."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            position = handle.tell()
+            data = b""
+            while position > 0 and data.count(b"\n") <= limit:
+                step = min(TAIL_BLOCK, position)
+                position -= step
+                handle.seek(position)
+                data = handle.read(step) + data
+    except FileNotFoundError:
+        return []
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    if position > 0:
+        lines = lines[1:]  # the first line may be cut in the middle
+    return lines[-limit:]
+
+
+def read_events(
+    org_id: UUID,
+    *,
+    limit: int = 200,
+    levels: set[str] | None = None,
+    category: str | None = None,
+    query: str = "",
+) -> list[dict]:
+    """Newest first. Filters are applied to a window of recent lines (up to 5,000)."""
+    window = 5000 if (levels or category or query) else limit
+    needle = query.casefold()
+    events: list[dict] = []
+    for raw in reversed(tail_lines(log_path(org_id), window)):
+        try:
+            entry = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        if levels and entry.get("level") not in levels:
+            continue
+        if category and entry.get("category") != category:
+            continue
+        if needle and needle not in json.dumps(entry, ensure_ascii=False).casefold():
+            continue
+        events.append(entry)
+        if len(events) >= limit:
+            break
+    return events
+
+
+def stats(org_id: UUID) -> dict:
+    path = log_path(org_id)
+    files = [path, path.with_suffix(".jsonl.1")]
+    sizes = [p.stat().st_size for p in files if p.exists()]
+    return {
+        "exists": path.exists(),
+        "file": path.name,
+        "bytes": sum(sizes),
+        "rotated": len(sizes) > 1,
+        "max_bytes": max_bytes(),
+    }
+
+
+def clear(org_id: UUID) -> int:
+    """Delete the log and its rotated copy. Returns the number of bytes removed."""
+    removed = 0
+    path = log_path(org_id)
+    for target in (path, path.with_suffix(".jsonl.1")):
+        try:
+            removed += target.stat().st_size
+            target.unlink()
+        except FileNotFoundError:
+            continue
+    return removed

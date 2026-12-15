@@ -19,6 +19,13 @@ const copy = {
     empty: "Avval inventarga sintetik qurilmalarni import qiling.", last: "So‘nggi tekshiruv",
     scheduled: "Ishga tushishi uchun kuzatuv jadvali ham yoqilgan bo‘lishi kerak.",
   },
+  ru: {
+    title: "Коллектор · Симуляция", disabled: "Коллектор выключен", optIn: "Включить синтетический коллектор",
+    waiting: "Ожидание проверки", up: "Доступно", down: "Недоступно", timeout: "Истекло время проверки",
+    skip: "Не разрешено", save: "Сохранить настройки коллектора", loading: "Загрузка…",
+    empty: "Сначала импортируйте синтетические устройства в реестр.", last: "Последняя проверка",
+    scheduled: "Также должно быть включено расписание мониторинга.",
+  },
   en: {
     title: "Collector · Simulation", disabled: "Collector disabled", optIn: "Enable the synthetic collector",
     waiting: "Waiting for a check", up: "Reachable", down: "Unreachable", timeout: "Check timed out",

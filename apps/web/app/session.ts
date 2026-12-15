@@ -1,7 +1,9 @@
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
 import { trustedAuthOrigin } from "./origin";
+import { isMode, isTheme, modeCookie, preferenceMaxAge, themeCookie, type Mode, type Theme } from "./preferences";
 
 const cookieName = "sentinel_session";
 
@@ -41,13 +43,34 @@ export async function requestOrigin(): Promise<URL | null> {
   );
 }
 
-export async function currentSession(): Promise<{ username?: string; unavailable?: boolean } | null> {
+export async function hasSessionCookie() {
+  return Boolean((await cookies()).get(cookieName)?.value);
+}
+
+export type SessionAccount = {
+  username?: string; unavailable?: boolean; mode?: string; platform_operator?: boolean; password_change_required?: boolean;
+};
+
+export const currentSession = cache(async (): Promise<SessionAccount | null> => {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const response = await request("me", { headers: authorization(token) });
   if (response?.status === 401) return null;
   if (!response?.ok) return { unavailable: true };
   return response.json();
+});
+
+/** PUT /preferences with a token that is not in the cookie yet (used during sign-in). Best effort. */
+async function savePreferencesWith(token: string, change: { mode?: Mode; theme?: Theme }) {
+  const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
+  await fetch(api + "/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authorization(token) },
+    body: JSON.stringify(change),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
 }
 
 export async function signIn(locale: Locale, form: FormData) {
@@ -72,15 +95,62 @@ export async function signIn(locale: Locale, form: FormData) {
     redirect(`/${locale}/sign-in?error=${error}`);
   }
 
-  const { access_token, expires_in } = await response.json();
-  (await cookies()).set(cookieName, access_token, {
+  const { access_token, expires_in, mode, mode_saved, theme, password_change_required } = await response.json();
+  const store = await cookies();
+  // The account is the source of truth: what it has saved replaces whatever this browser cached. Where the
+  // account has nothing saved yet but this browser does (a choice made before preferences moved to the
+  // server, or a save that failed), the browser's choice is kept and uploaded once.
+  const preference = { sameSite: "lax" as const, secure: origin.protocol === "https:", path: "/", maxAge: preferenceMaxAge };
+  const cachedMode = store.get(modeCookie)?.value;
+  const cachedTheme = store.get(themeCookie)?.value;
+  const upload: { mode?: Mode; theme?: Theme } = {};
+  if (!mode_saved && isMode(cachedMode) && cachedMode !== mode) upload.mode = cachedMode;
+  else if (isMode(mode)) store.set(modeCookie, mode, preference);
+  if (isTheme(theme)) store.set(themeCookie, theme, preference);
+  else if (isTheme(cachedTheme)) upload.theme = cachedTheme;
+  if (!password_change_required && (upload.mode || upload.theme)) {
+    await savePreferencesWith(access_token, upload);
+  }
+  store.set(cookieName, access_token, {
     httpOnly: true,
     sameSite: "lax",
     secure: origin.protocol === "https:",
     path: "/",
     maxAge: expires_in,
   });
-  redirect(`/${locale}`);
+  // A one-time password issued by an operator opens only the password form.
+  redirect(password_change_required ? `/${locale}/account/password` : `/${locale}`);
+}
+
+export type PasswordState = { code?: string; done?: boolean };
+
+export async function changePassword(locale: Locale, _state: PasswordState, form: FormData): Promise<PasswordState> {
+  "use server";
+  if (!(await requestOrigin())) return { code: "error" };
+  const current = form.get("current_password");
+  const next = form.get("new_password");
+  const confirm = form.get("confirm_password");
+  if (typeof current !== "string" || typeof next !== "string" || typeof confirm !== "string") return { code: "invalid" };
+  if (next !== confirm) return { code: "mismatch" };
+  if (next.length < 12 || next.length > 256 || !current || current.length > 256) return { code: "invalid" };
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) redirect(`/${locale}/sign-in`);
+  const response = await request("password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authorization(token) },
+    body: JSON.stringify({ current_password: current, new_password: next }),
+  });
+  if (response?.status === 204) return { done: true };
+  if (response?.status === 401) redirect(`/${locale}/sign-in`);
+  if (response?.status === 429) return { code: "limited" };
+  if (response?.status === 422 || response?.status === 403) {
+    try {
+      const code = (await response.json())?.detail?.code;
+      if (code === "wrong_password" || code === "same_password") return { code };
+    } catch { /* fall through */ }
+    return { code: "invalid" };
+  }
+  return { code: "error" };
 }
 
 export async function signOut(locale: Locale) {
@@ -96,5 +166,8 @@ export async function signOut(locale: Locale) {
     }
   }
   store.delete(cookieName);
+  // The next person to sign in on this browser gets their own account's mode and theme.
+  store.delete(modeCookie);
+  store.delete(themeCookie);
   redirect(`/${locale}`);
 }
