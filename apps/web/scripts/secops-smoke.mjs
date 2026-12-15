@@ -108,7 +108,7 @@ test("incident lifecycle with playbook, MITRE tags, assignee, tenant isolation a
 
   // MITRE coverage and playbook usage reflect the incident; other tenants are unaffected.
   const matrix = (await call("/mitre", admin)).json;
-  assert.equal(matrix.tactics.length, 14);
+  assert.equal(matrix.tactics.length, 15); // ATT&CK v20 adds Defense Impairment (TA0112)
   const phishing = matrix.techniques.find((t) => t.id === "T1566");
   assert.ok(phishing.incidents >= 1 && phishing.active >= 1 && phishing.playbooks.includes("phishing"));
   const other = (await call("/mitre", outsider)).json.techniques.find((t) => t.id === "T1566");
