@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Firewall & control audit (`/control-audit`, Red Team): paste or upload a firewall policy, router ACL, host
+  firewall, cloud security group, WAF or proxy rule set; Nazar parses it (iptables, Cisco ACL, FortiGate, UFW, CSV)
+  and reports misconfigurations — any-any rules, insecure services exposed to the internet, missing default-deny,
+  management from anywhere, dead/shadowed rules — each with the exact rule, its OSI layer, how to fix it and a
+  printable evidence report. Reading a config needs no scope authorization. Migration 032. See docs/CONTROL_AUDIT.md.
 - Fix: continuous assessment failed (500) when the organization had an AI-firewall policy set — `gather()`
   read the policy row by integer index on a dict cursor (`policy[0]`), raising `KeyError: 0`, so adding a phone
   or running the assessment errored for any org with a policy. Read it by name (`policy["mode"]`).
