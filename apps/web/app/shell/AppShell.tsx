@@ -12,6 +12,7 @@ import { navEntries, type NavId } from "./nav";
 import { ShellClient, type ShellNavGroup, type ShellNavItem, type ShellZone } from "./ShellClient";
 import { operatorOnlyItems, settingsItems, visibleIn, zoneIds, zones } from "../zones";
 import { zonesCopy } from "../zones-copy";
+import { loadLive } from "../live-data";
 
 /** Server half of the application shell: resolves identity, preferences and live status, then hands plain data to the client shell. */
 export async function AppShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -19,7 +20,11 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   const store = await cookies();
   const mode = parseMode(store.get(modeCookie)?.value);
   const theme = parseTheme(store.get(themeCookie)?.value);
-  const [account, health, access, alerts] = await Promise.all([currentSession(), platformHealth(), loadAccess(), loadAlerts()]);
+  const [account, health, access, alerts, features] = await Promise.all([
+    currentSession(), platformHealth(), loadAccess(), loadAlerts(), loadLive<{ disabled: string[] }>("/features"),
+  ]);
+  // Modules an administrator has switched off are hidden from the navigation (opt-out; default all on).
+  const disabled = new Set(features?.disabled ?? []);
 
   const labels = navLabels(locale, mode);
   const operator = Boolean(account && "platform_operator" in account && account.platform_operator);
@@ -30,7 +35,7 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
     const href = entry.planned && !(roadmapModules as readonly NavId[]).includes(id) ? undefined : `/${locale}${entry.path}`;
     return { id, icon: entry.icon, label, planned: entry.planned, href };
   };
-  const shown = (id: NavId) => visibleIn(mode, id, Boolean(navEntries[id].planned));
+  const shown = (id: NavId) => visibleIn(mode, id, Boolean(navEntries[id].planned)) && !disabled.has(id);
   const zoneNav: ShellZone[] = zoneIds.map((id) => ({
     id, label: z.zones[id].title, icon: zones[id].icon, href: `/${locale}${zones[id].path}`,
     groups: zones[id].groups.map((group) => ({
