@@ -6,7 +6,7 @@ export type NavId =
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
-  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar";
+  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar" | "malware";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -52,6 +52,7 @@ const entries = {
   lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
   agents: { id: "agents", icon: "bot", path: "/agents" },
   soar: { id: "soar", icon: "terminal", path: "/automation" },
+  malware: { id: "malware", icon: "alert", path: "/malware" },
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;

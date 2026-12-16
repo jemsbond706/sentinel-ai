@@ -258,3 +258,29 @@ html[data-theme="enterprise-light"] .hourly { --seg-medium: #ca8a04; }
 
 /* On a zone hub the map is one picture among several: keep it to a readable size. */
 .live-map.blue-map .map-canvas { max-width: 56rem; margin-inline: auto; }
+
+/* ---------- File analysis ---------- */
+.malware-form { display: grid; gap: .5rem; max-width: 40rem; }
+.malware-form label { display: grid; gap: .25rem; }
+.chip.verdict-malicious { color: var(--c-critical); border-color: var(--c-critical); }
+.chip.verdict-suspicious { color: var(--c-high); border-color: var(--c-high); }
+.chip.verdict-clean { color: var(--c-healthy); }
+.mw-indicators { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.mw-indicators > li { padding: .5rem .7rem; border: 1px solid var(--border); border-left: 3px solid var(--c-muted); border-radius: 6px; }
+.mw-indicators > li.is-high { border-left-color: var(--c-critical); } .mw-indicators > li.is-mid { border-left-color: var(--c-high); }
+.mw-ind-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.mw-weight { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text-2); min-width: 2.2rem; }
+.mw-evidence { margin: .3rem 0 0 2.7rem; padding: 0; list-style: none; font-size: .78rem; display: grid; gap: .15rem; }
+.mw-evidence code, .mw-hash, .mw-iocs code { overflow-wrap: anywhere; word-break: break-all; }
+.mw-facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: .5rem 0 0; font-size: .85rem; }
+.mw-facts dt { color: var(--text-2); }
+.mw-facts dd { margin: 0; min-width: 0; }
+.mw-iocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .8rem; margin: .5rem 0 0; }
+.mw-iocs dt { font-weight: 700; }
+.mw-iocs dd { margin: .2rem 0 0; } .mw-iocs ul { margin: 0; padding-left: 1rem; font-size: .82rem; }
+.mw-code { max-height: 22rem; overflow: auto; padding: .7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-2);
+  font: .75rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mw-entropy { position: relative; display: inline-flex; align-items: center; gap: .4rem; min-width: 7rem; font-variant-numeric: tabular-nums; }
+.mw-entropy i { display: block; width: 4rem; height: .45rem; border-radius: 3px; background: linear-gradient(90deg, var(--c-info) var(--w), var(--border) var(--w)); }
+.mw-entropy.is-high i { background: linear-gradient(90deg, var(--c-critical) var(--w), var(--border) var(--w)); }
+details.panel > summary h2 { display: inline; }

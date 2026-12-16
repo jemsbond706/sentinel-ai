@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- File analysis (`/malware`): static malware analysis without running or storing the file. Covers PE imports and
+  sections, Office macros (decompressed), PDF actions, scripts and shortcuts (encoded PowerShell decoded), archives
+  and IOCs. Gives a weighted verdict with MITRE techniques and plain-language reasons and steps, offers an optional
+  VirusTotal hash lookup, and opens an incident in one click. Migration 030. See docs/MALWARE_ANALYSIS.md.
+
 - Dashboards at a glance: zone hubs lead with verdict, KPIs, a 24-hour hourly chart (hover and table view) and a
   "what happened lately" timeline; Red Team adds attack-surface coverage and riskiest targets. Section tiles and
   detailed widgets are folded; System status is about half as long. `/siem/summary` timeline adds `severe`.

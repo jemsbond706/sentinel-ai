@@ -24,6 +24,8 @@ from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
 from .metrics import router as metrics_router
 from .automation import router as automation_router
+from .malware import router as malware_router
+from .malware import upload_router as malware_upload_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
 from .incidents import reference_router as incident_reference_router
@@ -97,6 +99,8 @@ app.include_router(intel_router)
 app.include_router(kb_router)
 app.include_router(preferences_router)
 app.include_router(automation_router)
+app.include_router(malware_upload_router)
+app.include_router(malware_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -130,6 +134,8 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/collectors",
             "/collector-agent",
             "/pentest",
+            "/automation",
+            "/malware",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

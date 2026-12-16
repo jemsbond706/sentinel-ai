@@ -21,6 +21,6 @@ export function navLabels(locale: Locale, mode: Mode): Record<NavId, string> {
     kb: t.nav.kb, knowledge: t.nav.knowledge, aiModels: t.nav.aiModels, pentest: t.nav.pentest, aiShield: t.nav.aiShield,
     learning: t.nav.learning, lab: t.nav.lab, agents: t.nav.agents, scope: t.nav.scope, webscan: t.nav.webscan, integrations: t.nav.integrations,
     systems: t.nav.systems, platform: t.nav.platform, collectors: t.nav.collectors,
-    threatMap: t.nav.threatMap, aiDefense: t.nav.aiDefense, aiEvents: t.nav.aiEvents, aiAssets: t.nav.aiAssets, soar: t.nav.soar,
+    threatMap: t.nav.threatMap, aiDefense: t.nav.aiDefense, aiEvents: t.nav.aiEvents, aiAssets: t.nav.aiAssets, soar: t.nav.soar, malware: t.nav.malware,
   };
 }

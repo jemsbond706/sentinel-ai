@@ -270,3 +270,23 @@ test("SOAR: an administrator adds, switches off and deletes a rule; viewers only
     assert.ok(await overflow(viewer.page) <= 1);
   } finally { await viewer.context.close(); }
 });
+
+test("File analysis: a ransomware-like script is flagged with reasons, without being run", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/malware");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: `update-${run}.bat`, mimeType: "text/plain",
+      buffer: Buffer.from("@echo off\r\nvssadmin delete shadows /all /quiet\r\nwevtutil cl System\r\necho Your files have been encrypted > README.txt\r\n"),
+    });
+    await page.getByRole("button", { name: "Analyse" }).click();
+    await page.waitForURL(/\/en\/malware\/[0-9a-f-]{36}$/);
+    await page.getByText(`Malicious: update-${run}.bat`).waitFor();
+    await page.getByText("Deletes backups and shadow copies").waitFor();
+    await page.getByText("Clears Windows event logs").waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "malware-report.png");
+    await page.goto(web + "/en/malware");
+    await page.getByRole("link", { name: `update-${run}.bat` }).waitFor();
+  } finally { await context.close(); }
+});
