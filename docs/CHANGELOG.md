@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Blue Team — defence coverage & analytical attack chains (`/defense`): one page that answers "is every SOC
+  system watching us, and how do recent attacks chain together?". Twelve security controls (firewall, DPI/IDS,
+  endpoint, SIEM, WAF, web/DNS filtering, e-mail, vulnerability management, MFA, backup, segmentation, device
+  monitoring) each scored healthy/partial/missing/unknown from real signals with evidence; a live up/down rollup
+  of every device class and the defensive sensors; and recent attack events grouped by attacker into ordered
+  kill-chain sequences with a phase funnel. Read-only, built from existing data — no new storage, no device
+  contacted. See docs/DEFENSE.md.
+
 - Compacter dashboards: the live attack map, system map and red radar are capped to a sensible height, and the
   margins around maps and the glance grid are tighter, so zone pages no longer run far down the screen. The maps
   stay fully interactive (coordinates are computed from the real size).

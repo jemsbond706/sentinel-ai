@@ -2,7 +2,7 @@ import type { IconName } from "./Icon";
 
 export type NavId =
   | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
-  | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
+  | "siem" | "defense" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
@@ -41,6 +41,7 @@ const entries = {
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },
+  defense: { id: "defense", icon: "layers", path: "/defense" },
   threatMap: { id: "threatMap", icon: "globe", path: "/threat-map" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },
   pentest: { id: "pentest", icon: "target", path: "/pentest" },
