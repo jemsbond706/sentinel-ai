@@ -21,7 +21,7 @@ const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const SEV_COLOR: Record<Severity, string> = { critical: "#ff2d55", high: "#ff7a1a", medium: "#ffd23f", low: "#7dd3fc", info: "#c4b5fd" };
 const KINDS = ["firewall", "router", "switch", "server", "vm", "other", "hostname"] as const;
 const SWEEP_MS = 5200;
-const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(400, Math.min(720, width * 0.74));
+const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(360, Math.min(520, width * 0.6));
 
 function hash(text: string) {
   let h = 2166136261;

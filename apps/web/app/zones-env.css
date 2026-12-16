@@ -345,3 +345,7 @@ details.panel > summary h2 { display: inline; }
   font: .75rem/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ca-rules code { white-space: nowrap; }
 .ca-rules tr.is-disabled { opacity: .5; }
+
+/* Compacter dashboards: keep the live maps to a sensible size so zone pages don't run far down the screen. */
+.live-map { margin-block: .9rem; }
+.glance-grid { margin-block: .8rem; }

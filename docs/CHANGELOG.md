@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Compacter dashboards: the live attack map, system map and red radar are capped to a sensible height, and the
+  margins around maps and the glance grid are tighter, so zone pages no longer run far down the screen. The maps
+  stay fully interactive (coordinates are computed from the real size).
+
 - Firewall & control audit (`/control-audit`, Red Team): paste or upload a firewall policy, router ACL, host
   firewall, cloud security group, WAF or proxy rule set; Nazar parses it (iptables, Cisco ACL, FortiGate, UFW, CSV)
   and reports misconfigurations — any-any rules, insecure services exposed to the internet, missing default-deny,
