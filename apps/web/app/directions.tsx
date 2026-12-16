@@ -88,7 +88,7 @@ export async function Direction({ locale, id, children, after, head }: { locale:
       </header>
       {children}
       {zone && (
-        <details className="zone-sections zone-sections-fold" open={mode === "easy"}>
+        <details className="zone-sections zone-sections-fold" open>
           <summary id={`${id}-sections`}>{z.sections}</summary>
           {zones[zone].groups.map((group) => {
             const items = group.items.filter((nav) => nav !== zones[zone].hub && visibleIn(mode, nav, Boolean(navEntries[nav].planned)));

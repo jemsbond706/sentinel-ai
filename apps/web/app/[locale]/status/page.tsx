@@ -53,7 +53,7 @@ export default async function Status({ params }: { params: Promise<{ locale: str
         </Direction>
       ) : (
         <Direction locale={locale} id="status" after={<>
-          <details className="glance-details" open={mode === "expert"}>
+          <details className="glance-details" open>
             <summary>{g.details}</summary>
             {mode === "expert" ? <ExpertDashboard locale={locale} d={data} /> : <ProDashboard locale={locale} d={data} />}
             <ServersPanel locale={locale} />
