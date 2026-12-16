@@ -38,7 +38,7 @@ export default async function ThreatMapPage({ params, searchParams }: {
         </nav>
         {!feed ? <p className="error" role="alert">{t.error}</p> : <>
           {!feed.geoip && !demo && <p className="banner" role="note">{t.noDb}</p>}
-          <ThreatMap locale={locale} initial={feed} t={t} demo={demo} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
+          <ThreatMap key={`${hours}-${demo}`} locale={locale} initial={feed} t={t} demo={demo} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
           <p className="muted small">{t.attribution}</p>
         </>}
       </Direction>

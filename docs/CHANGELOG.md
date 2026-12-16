@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Collector SNMP: a device whose sysObjectID is not an OID no longer blocks a collector's results; the agent
+  drops a batch Nazar refuses for its content; a new address clears old SNMP values; `AES-256` uses the standard
+  key derivation and `AES-256-C` the Cisco one; only result uploads accept 256 KiB bodies.
+- Live maps: counts and the coverage score cover every asset (maps still draw 120); coverage finds logs from
+  every device behind a shared syslog source; migration 028 adds indexes for the polled queries.
+- Attack map: totals count the whole window, countries are not duplicated, aggregates are reused for 30 s,
+  pause/resume no longer replays events and a new period starts a fresh map; the radar layout is computed once
+  per data change instead of every frame.
+
 - Document the GitHub contribution workflow, product roadmap, implementation status, security requirements, deployment and AI integration.
 - Add a local Compose update script that fast-forwards to an explicitly selected GitHub main commit and checks service readiness.
 - Extend runtime artifact ignore rules and add CI secret scanning.

@@ -12,6 +12,11 @@ the map says so.
 All three refresh themselves (10 s, 5 s, 15 s), pause while the tab is hidden, keep the last picture when a
 request fails, work in full screen, respect "reduce motion" and stay inside a 375 px screen.
 
+Maps draw at most 120 devices (the response says `truncated`); every count, the radar totals and the coverage
+score use all of the organization's assets. Polling stays cheap on large data: collector throughput and a
+device's own logs use the indexes of migration 028, the vendor is looked up only for drawn devices and only in
+their latest messages, and the attack map's window aggregates are reused for 30 seconds per organization.
+
 ## Device pictures and vendors
 
 Every device is drawn as a picture of what it is (rack server, router with antennas, switch with ports,
@@ -26,7 +31,8 @@ attacked devices and the coverage gaps.
 `GET /live/coverage`, refreshed every 30 seconds, answers "is every device watched, analysed and tested?":
 
 - **Monitoring** (System status): a check in the last 15 minutes, from a collector agent or the server monitor.
-- **Log analysis** (Blue Team): a syslog source for the device (by asset or sender address) delivered logs in 24 h.
+- **Log analysis** (Blue Team): the device's own address sent syslog in 24 h, or a live syslog source is tied to
+  it. A source is a network many devices log through, so its last sender alone does not decide.
 - **Authorized testing** (Red Team): inside an approved, valid scope and part of a pentest engagement in 90 days.
 - **AI**: protection of AI (AI Firewall mode, AI services and how many are not approved, open AI threats) and
   AI-assisted defence (Nazar AI assistant configured, agent proposals waiting).

@@ -17,7 +17,11 @@ live, on a world map or a globe. It complements the SIEM page; it does not creat
 
 Colours follow severity: critical red, high orange, medium yellow, low teal. The page reads new events every
 5 seconds through `/api/threat-map` (same origin, session required) and the API `GET /siem/geo?hours=&since=`
-(tenant-scoped, at most 2000 source/severity groups and 200 events per call).
+(tenant-scoped, at most 2000 source/severity groups and 200 events per call). Totals count every attack in the
+window, not only the 2000 busiest sources (`sampled` says when places and countries come from those); "not placed"
+is the rest. With a database, a source it cannot place is "unknown" rather than the firewall's own spelling, so a
+country never appears twice. Totals, countries and targets are reused for 30 seconds; each 5-second poll reads
+only new events, and a paused map resumes where it stopped.
 
 ## Demo
 

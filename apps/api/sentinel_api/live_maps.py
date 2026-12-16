@@ -25,7 +25,8 @@ from .storage import connect_postgres
 
 router = APIRouter(prefix="/live", tags=["live maps"], dependencies=[Depends(no_cache)])
 
-MAX_ASSETS = 120
+MAX_ASSETS = 120  # drawn on a map; every count and the coverage score use all assets (up to MAX_COUNTED)
+MAX_COUNTED = 5000
 FRESH = timedelta(
     minutes=15
 )  # a device sample or a log newer than this counts as "flowing now"
@@ -36,21 +37,50 @@ SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 ASSETS_SQL = """
 SELECT a.id, a.name, a.kind, host(a.address) AS ip, a.simulated,
        s.reachable, s.latency_ms, s.observed_at, s.collector_id,
-       f.vendor AS snmp_vendor, f.sys_name, l.vendor AS log_vendor
+       f.vendor AS snmp_vendor, f.sys_name
 FROM assets a
 LEFT JOIN LATERAL (
     SELECT reachable, latency_ms, observed_at, collector_id FROM monitoring_samples m
     WHERE m.org_id = a.org_id AND m.asset_id = a.id ORDER BY observed_at DESC LIMIT 1
 ) s ON true
 LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
-LEFT JOIN (
-    -- The vendor the analyzer recognised in each sender's own logs (one scan of the last day).
-    SELECT DISTINCT ON (m.sender) m.sender, e.vendor FROM security_events e
-    JOIN syslog_messages m ON m.org_id = e.org_id AND m.id = e.syslog_id
-    WHERE e.org_id = %(o)s AND e.vendor IS NOT NULL AND e.occurred_at > now() - interval '24 hours'
-    ORDER BY m.sender, e.id DESC
-) l ON l.sender = a.address
 WHERE a.org_id = %(o)s ORDER BY a.name LIMIT %(limit)s"""
+
+# The vendor the analyzer recognised in a drawn device's own recent logs. Only the given addresses are looked at,
+# and only their latest messages, through syslog_messages_sender (migration 028): a busy firewall's day of logs
+# is never scanned on a poll.
+LOG_VENDORS_SQL = """
+SELECT host(s.sender) AS ip, (
+    SELECT e.vendor FROM (
+        SELECT id FROM syslog_messages m
+        WHERE m.org_id = %(o)s AND m.sender = s.sender AND m.received_at > now() - interval '24 hours'
+        ORDER BY m.received_at DESC LIMIT 500
+    ) m
+    JOIN security_events e ON e.org_id = %(o)s AND e.syslog_id = m.id
+    WHERE e.vendor IS NOT NULL ORDER BY e.id DESC LIMIT 1
+) AS vendor
+FROM unnest(%(ips)s::inet[]) AS s(sender)"""
+
+
+def attach_log_vendors(cursor, org_id, rows: list[dict]) -> None:
+    """Sets log_vendor on the first MAX_ASSETS rows (the ones that are drawn)."""
+    drawn = rows[:MAX_ASSETS]
+    if not drawn:
+        return
+    found = {
+        r["ip"]: r["vendor"]
+        for r in cursor.execute(
+            LOG_VENDORS_SQL, {"o": org_id, "ips": [a["ip"] for a in drawn]}
+        ).fetchall()
+    }
+    for a in drawn:
+        a["log_vendor"] = found.get(a["ip"])
+
+
+def load_assets(cursor, org_id) -> list[dict]:
+    rows = cursor.execute(ASSETS_SQL, {"o": org_id, "limit": MAX_COUNTED}).fetchall()
+    attach_log_vendors(cursor, org_id, rows)
+    return rows
 
 
 def unavailable(error: Exception):
@@ -85,16 +115,22 @@ def device_state(row: dict, now: datetime) -> str:
     return "up" if row["reachable"] else "down"
 
 
-def query(sql_by_name: dict[str, tuple[str, dict]]) -> dict[str, list[dict]]:
+def query(
+    sql_by_name: dict[str, tuple[str, dict]], org_id=None
+) -> dict[str, list[dict]]:
+    """Runs the named queries; with org_id, also loads the organization's assets as "assets"."""
     try:
         with (
             connect_postgres() as connection,
             connection.cursor(row_factory=dict_row) as cursor,
         ):
-            return {
+            rows = {
                 name: cursor.execute(sql, params).fetchall()
                 for name, (sql, params) in sql_by_name.items()
             }
+            if org_id is not None:
+                rows["assets"] = load_assets(cursor, org_id)
+            return rows
     except psycopg.Error as error:
         unavailable(error)
 
@@ -104,7 +140,6 @@ def system(member: Member) -> dict:
     o = {"o": member.org_id}
     rows = query(
         {
-            "assets": (ASSETS_SQL, {**o, "limit": MAX_ASSETS}),
             "collectors": (
                 """SELECT c.id, c.name, c.state, c.interval_seconds, c.last_seen_at,
                           (SELECT count(*) FROM monitoring_samples m WHERE m.org_id = c.org_id
@@ -129,7 +164,8 @@ def system(member: Member) -> dict:
                    FROM security_events WHERE org_id = %(o)s AND occurred_at > now() - interval '5 minutes'""",
                 o,
             ),
-        }
+        },
+        org_id=member.org_id,
     )
     now = datetime.now(UTC)
     collectors = []
@@ -166,6 +202,7 @@ def system(member: Member) -> dict:
         }
         for a in rows["assets"]
     ]
+    states = [d["state"] for d in devices]
     sources = [
         {
             "id": str(s["id"]),
@@ -181,11 +218,11 @@ def system(member: Member) -> dict:
         for s in rows["sources"]
     ]
     edge = rows["edge"][0]
-    states = [d["state"] for d in devices]
     return {
         "observed_at": now,
         "collectors": collectors,
-        "devices": devices,
+        "devices": devices[:MAX_ASSETS],
+        "truncated": len(devices) > MAX_ASSETS,
         "sources": sources,
         "server_per_minute": round(rows["server"][0]["recent"] / 5, 1),
         "edge": {
@@ -249,7 +286,7 @@ def red_rows(
             connection.cursor(row_factory=dict_row) as cursor,
         ):
             scopes = approved_scopes(cursor, org_id)
-            assets = cursor.execute(ASSETS_SQL, {**o, "limit": MAX_ASSETS}).fetchall()
+            assets = load_assets(cursor, org_id)
             tests = {
                 r["asset_id"]: r
                 for r in cursor.execute(
@@ -325,7 +362,8 @@ def red(member: Member) -> dict:
     scoped = [t for t in targets if t["in_scope"]]
     return {
         "observed_at": datetime.now(UTC),
-        "targets": targets,
+        "targets": targets[:MAX_ASSETS],
+        "truncated": len(targets) > MAX_ASSETS,
         "hostnames": hostnames[:40],
         "totals": {
             "assets": len(targets),
@@ -351,11 +389,14 @@ def coverage(member: Member) -> dict:
     o = {"o": member.org_id}
     rows = query(
         {
+            # A source is a network that many devices log through, so a device counts when its own address sent
+            # a message in the last day (one index probe each), or when a live source is tied to it.
             "logs": (
-                """SELECT a.id FROM assets a WHERE a.org_id = %(o)s AND EXISTS (
-                       SELECT 1 FROM syslog_sources s WHERE s.org_id = a.org_id AND s.enabled
-                       AND s.last_seen > now() - interval '24 hours'
-                       AND (s.asset_id = a.id OR s.last_sender = a.address))""",
+                """SELECT a.id FROM assets a WHERE a.org_id = %(o)s AND (
+                       EXISTS (SELECT 1 FROM syslog_messages m WHERE m.org_id = a.org_id
+                               AND m.sender = a.address AND m.received_at > now() - interval '24 hours')
+                       OR EXISTS (SELECT 1 FROM syslog_sources s WHERE s.org_id = a.org_id AND s.enabled
+                                  AND s.asset_id = a.id AND s.last_seen > now() - interval '24 hours'))""",
                 o,
             ),
             "ai": (
@@ -373,9 +414,8 @@ def coverage(member: Member) -> dict:
             ),
         }
     )
-    logs = {r["id"] for r in rows["logs"]}
+    logs = {str(r["id"]) for r in rows["logs"]}
     now = datetime.now(UTC)
-    logs = {str(i) for i in logs}
     layers = []
     for t in targets:
         asset_id = t["id"]

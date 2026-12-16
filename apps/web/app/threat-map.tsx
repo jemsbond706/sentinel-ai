@@ -65,6 +65,9 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const flights = useRef<Flight[]>([]);
+  // Survive pause and resume: a resumed map asks only for events it has not shown yet.
+  const since = useRef(initial.last_id);
+  const demoId = useRef(1);
   const [mode, setMode] = useState<"map" | "globe">("map");
   const [paused, setPaused] = useState(false);
   const [feed, setFeed] = useState<GeoEvent[]>(() => (demo ? [] : initial.events.slice(-8).reverse()));
@@ -91,19 +94,20 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
 
   useEffect(() => {
     if (paused) return;
-    let since = initial.last_id;
-    let demoId = 1;
     const push = (events: GeoEvent[]) => {
       if (!events.length) return;
       const now = performance.now();
       const spacing = Math.min(250, 2800 / events.length);
       flights.current.push(...events.map((event, index) => ({ event, start: now + index * spacing })));
       if (flights.current.length > 400) flights.current = flights.current.slice(-400);
-      setFeed((current) => [...events].reverse().concat(current).slice(0, 8));
+      setFeed((current) => {
+        const shown = new Set(current.map((event) => event.id));
+        return [...events].reverse().filter((event) => !shown.has(event.id)).concat(current).slice(0, 8);
+      });
     };
     const timer = window.setInterval(async () => {
       if (demo) {
-        const events = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => demoEvent(demoId++));
+        const events = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => demoEvent(demoId.current++));
         push(events);
         setTotals((current) => {
           const next = { ...current, total: current.total + events.length };
@@ -124,10 +128,10 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
         return;
       }
       try {
-        const response = await fetch(`/api/threat-map?hours=${initial.hours}&since=${since}`, { cache: "no-store" });
+        const response = await fetch(`/api/threat-map?hours=${initial.hours}&since=${since.current}`, { cache: "no-store" });
         if (!response.ok) return;
         const data: GeoFeed = await response.json();
-        since = Math.max(since, data.last_id);
+        since.current = Math.max(since.current, data.last_id);
         push(data.events);
         setTotals(data.totals);
         setCountries(data.countries);
@@ -135,7 +139,7 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
       } catch { /* keep the last picture when the network drops */ }
     }, demo ? 700 : 5000);
     return () => window.clearInterval(timer);
-  }, [demo, paused, initial.last_id, initial.hours]);
+  }, [demo, paused, initial.hours]);
 
   useEffect(() => {
     const element = canvas.current;

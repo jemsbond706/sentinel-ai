@@ -7,6 +7,8 @@ The organization's own place comes from NAZAR_MAP_HOME ("name,latitude,longitude
 """
 
 import os
+import time
+from threading import Lock
 from typing import Annotated
 
 import psycopg
@@ -24,6 +26,39 @@ SEVERITIES = ("critical", "high", "medium", "low")
 MAX_SOURCES = 2000
 MAX_EVENTS = 200
 DEFAULT_HOME = ("Tashkent", 41.311, 69.279)
+# The window's totals, countries and targets are aggregates over up to 30 days of events. The page polls every
+# few seconds for new events, so the aggregates are kept this long per organization and window.
+AGGREGATE_SECONDS = 30
+_aggregates: dict[tuple, tuple[float, dict]] = {}
+_aggregates_lock = Lock()
+
+TOTALS_SQL = """SELECT count(*) AS total,
+       count(*) FILTER (WHERE severity = 'critical') AS critical,
+       count(*) FILTER (WHERE severity = 'high') AS high,
+       count(*) FILTER (WHERE severity = 'medium') AS medium,
+       count(*) FILTER (WHERE severity NOT IN ('critical', 'high', 'medium')) AS low
+FROM security_events
+WHERE org_id = %(o)s AND family = 'attack' AND src_ip IS NOT NULL
+  AND occurred_at > now() - make_interval(hours => %(h)s)"""
+SOURCES_SQL = """SELECT host(src_ip) AS ip, severity, max(src_country) AS country, count(*) AS events
+FROM security_events
+WHERE org_id = %(o)s AND family = 'attack' AND src_ip IS NOT NULL
+  AND occurred_at > now() - make_interval(hours => %(h)s)
+GROUP BY src_ip, severity ORDER BY count(*) DESC LIMIT %(limit)s"""
+TARGETS_SQL = """SELECT host(e.dst_ip) AS ip, a.name, a.kind, f.vendor, count(*) AS events,
+       count(*) FILTER (WHERE e.severity IN ('critical', 'high')) AS serious,
+       count(*) FILTER (WHERE e.action ~* '(block|drop|deny|reset|reject)') AS blocked
+FROM security_events e
+LEFT JOIN assets a ON a.org_id = e.org_id AND a.address = e.dst_ip
+LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
+WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.dst_ip IS NOT NULL
+  AND e.occurred_at > now() - make_interval(hours => %(h)s)
+GROUP BY e.dst_ip, a.name, a.kind, f.vendor ORDER BY count(*) DESC LIMIT 8"""
+EVENTS_SQL = """SELECT id, occurred_at, severity, name, action, host(src_ip) AS ip, dst_port, src_country
+FROM security_events
+WHERE org_id = %(o)s AND family = 'attack' AND src_ip IS NOT NULL AND id > %(since)s
+  AND occurred_at > now() - make_interval(hours => %(h)s)
+ORDER BY id DESC LIMIT %(limit)s"""
 
 
 def home() -> dict:
@@ -42,6 +77,63 @@ def severity_of(value: str) -> str:
     return value if value in SEVERITIES else "low"
 
 
+def aggregates(cursor, org_id, hours: int) -> dict:
+    key = (str(org_id), hours)
+    now = time.monotonic()
+    with _aggregates_lock:
+        cached = _aggregates.get(key)
+        if cached and cached[0] > now:
+            return cached[1]
+    window = {"o": org_id, "h": hours}
+    counts = cursor.execute(TOTALS_SQL, window).fetchall()[0]
+    sources = cursor.execute(SOURCES_SQL, {**window, "limit": MAX_SOURCES}).fetchall()
+    targets = cursor.execute(TARGETS_SQL, window).fetchall()
+    summary = summarize(counts, sources)
+    summary["targets"] = targets
+    with _aggregates_lock:
+        for stale in [k for k, (until, _) in _aggregates.items() if until <= now]:
+            del _aggregates[stale]
+        _aggregates[key] = (now + AGGREGATE_SECONDS, summary)
+    return summary
+
+
+def summarize(counts: dict, sources: list[dict]) -> dict:
+    """Totals come from a count over the whole window; places and countries from the busiest MAX_SOURCES sources.
+
+    With a GeoIP database a source it cannot place is counted as unknown ("—"), so a country never appears twice
+    (once as a code, once as the firewall's own spelling). Without one, the firewall's country text is all there is.
+    """
+    totals = {
+        "total": counts["total"],
+        **{s: counts[s] for s in SEVERITIES},
+        "unlocated": 0,
+    }
+    located = 0
+    has_database = geoip.database_info() is not None
+    countries: dict[str, dict] = {}
+    for row in sources:
+        place = geoip.lookup(row["ip"])
+        severity, count = severity_of(row["severity"]), row["events"]
+        if place is not None:
+            located += count
+            key = place.country or "—"
+        elif has_database:
+            key = "—"
+        else:
+            key = (row["country"] or "").strip()[:60] or "—"
+        entry = countries.setdefault(
+            key, {"country": key, "events": 0, **dict.fromkeys(SEVERITIES, 0)}
+        )
+        entry["events"] += count
+        entry[severity] += count
+    totals["unlocated"] = max(totals["total"] - located, 0)
+    return {
+        "totals": totals,
+        "countries": sorted(countries.values(), key=lambda c: -c["events"])[:20],
+        "sampled": sum(row["events"] for row in sources) < totals["total"],
+    }
+
+
 @router.get("/geo")
 def geo(
     member: Member,
@@ -54,57 +146,12 @@ def geo(
             connect_postgres() as connection,
             connection.cursor(row_factory=dict_row) as cursor,
         ):
-            sources = cursor.execute(
-                """SELECT host(src_ip) AS ip, severity, max(src_country) AS country, count(*) AS events
-                   FROM security_events
-                   WHERE org_id = %(o)s AND family = 'attack' AND src_ip IS NOT NULL
-                     AND occurred_at > now() - make_interval(hours => %(h)s)
-                   GROUP BY src_ip, severity ORDER BY count(*) DESC LIMIT %(limit)s""",
-                {**window, "limit": MAX_SOURCES},
-            ).fetchall()
+            summary = aggregates(cursor, member.org_id, hours)
             events = cursor.execute(
-                """SELECT id, occurred_at, severity, name, action, host(src_ip) AS ip, dst_port, src_country
-                   FROM security_events
-                   WHERE org_id = %(o)s AND family = 'attack' AND src_ip IS NOT NULL AND id > %(since)s
-                     AND occurred_at > now() - make_interval(hours => %(h)s)
-                   ORDER BY id DESC LIMIT %(limit)s""",
-                {**window, "limit": MAX_EVENTS},
-            ).fetchall()
-            targets = cursor.execute(
-                """SELECT host(e.dst_ip) AS ip, a.name, a.kind, f.vendor, count(*) AS events,
-                          count(*) FILTER (WHERE e.severity IN ('critical', 'high')) AS serious,
-                          count(*) FILTER (WHERE e.action ~* '(block|drop|deny|reset|reject)') AS blocked
-                   FROM security_events e
-                   LEFT JOIN assets a ON a.org_id = e.org_id AND a.address = e.dst_ip
-                   LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
-                   WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.dst_ip IS NOT NULL
-                     AND e.occurred_at > now() - make_interval(hours => %(h)s)
-                   GROUP BY e.dst_ip, a.name, a.kind, f.vendor ORDER BY count(*) DESC LIMIT 8""",
-                window,
+                EVENTS_SQL, {**window, "limit": MAX_EVENTS}
             ).fetchall()
     except psycopg.Error as error:
         raise HTTPException(503, "Service temporarily unavailable") from error
-
-    totals = {"total": 0, "unlocated": 0, **dict.fromkeys(SEVERITIES, 0)}
-    countries: dict[str, dict] = {}
-    for row in sources:
-        place = geoip.lookup(row["ip"])
-        severity, count = severity_of(row["severity"]), row["events"]
-        totals["total"] += count
-        totals[severity] += count
-        if place is None:
-            totals["unlocated"] += count
-        # The firewall's own country text is used only when there is no database answer.
-        key = (
-            (place.country if place else None)
-            or (row["country"] or "").strip()[:60]
-            or "—"
-        )
-        entry = countries.setdefault(
-            key, {"country": key, "events": 0, **dict.fromkeys(SEVERITIES, 0)}
-        )
-        entry["events"] += count
-        entry[severity] += count
 
     placed = []
     for row in reversed(events):  # oldest first, so a client can animate them in order
@@ -130,9 +177,7 @@ def geo(
         "hours": hours,
         "home": home(),
         "geoip": geoip.database_info(),
-        "totals": totals,
-        "countries": sorted(countries.values(), key=lambda c: -c["events"])[:20],
+        **summary,
         "events": placed,
-        "targets": targets,
         "last_id": max((row["id"] for row in events), default=since),
     }

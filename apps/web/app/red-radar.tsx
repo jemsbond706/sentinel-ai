@@ -44,6 +44,7 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
   const { on: full, toggle } = useFullscreen(frame);
   const [hover, setHover] = useState<Blip | null>(null);
   const placed = useRef<Blip[]>([]);
+  const layout = useRef<{ feed: RedFeed; width: number; h: number; blips: Blip[] } | null>(null);
 
   const { canvas, box } = useCanvas(height, (c, width, h, time) => {
     const cx = width / 2, cy = h / 2;
@@ -86,37 +87,45 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
     c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(sweep) * radius, Math.sin(sweep) * radius); c.strokeStyle = "rgba(255,90,110,0.9)"; c.lineWidth = 1.5; c.stroke();
     c.restore();
 
-    // Blips.
-    const blips: Blip[] = [];
-    const place = (id: string, kind: string, ring: number) => {
-      const sector = Math.max(0, KINDS.indexOf(kind as (typeof KINDS)[number]));
-      const width_ = (Math.PI * 2) / KINDS.length;
-      const angle = sector * width_ - Math.PI / 2 + width_ * (0.12 + 0.76 * hash(id));
-      const inner = ring === 4 ? radius * 1.04 : Math.max(radius * 0.14, (radius * ring) / 4 + 8);
-      const outerR = ring === 4 ? outer - 6 : (radius * (ring + 1)) / 4 - 8;
-      const r = inner + (outerR - inner) * hash(id + "r");
-      return { angle, x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
-    };
-    for (const target of feed.targets) {
-      const ring = ringOf(target);
-      const p = place(target.id, ["firewall", "router", "switch", "server", "vm"].includes(target.kind) ? target.kind : "other", ring);
-      blips.push({ id: target.id, label: target.name, kind: target.kind, vendor: target.vendor, ...p, outside: ring === 4, active: target.active, target,
-        color: target.worst ? SEV_COLOR[target.worst] : ring === 4 ? "#8b8b95" : "#ffd5da", hollow: target.last_tested === null });
-    }
-    for (const name of feed.hostnames) {
-      blips.push({ id: "h-" + name, label: name, kind: "hostname", vendor: null, ...place(name, "hostname", 3), outside: false, active: false, color: "#ffd5da", hollow: true });
-    }
-    // Spread blips that would sit on top of each other along their ring, so every target stays readable.
-    for (let pass = 0; pass < 10; pass++) {
-      for (let i = 0; i < blips.length; i++) for (let j = i + 1; j < blips.length; j++) {
-        const a = blips[i], b = blips[j];
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 40) continue;
-        for (const [blip, dir] of [[a, -1], [b, 1]] as const) {
-          const r = Math.hypot(blip.x - cx, blip.y - cy);
-          blip.angle += dir * (16 / Math.max(r, 20));
-          blip.x = cx + Math.cos(blip.angle) * r; blip.y = cy + Math.sin(blip.angle) * r;
+    // Blips. Their layout (with the O(n²) spreading below) changes only with the data or the canvas size, so it is
+    // computed once per feed and size, not on every animation frame.
+    let blips: Blip[];
+    const cached = layout.current;
+    if (cached && cached.feed === feed && cached.width === width && cached.h === h) {
+      blips = cached.blips;
+    } else {
+      blips = [];
+      const place = (id: string, kind: string, ring: number) => {
+        const sector = Math.max(0, KINDS.indexOf(kind as (typeof KINDS)[number]));
+        const width_ = (Math.PI * 2) / KINDS.length;
+        const angle = sector * width_ - Math.PI / 2 + width_ * (0.12 + 0.76 * hash(id));
+        const inner = ring === 4 ? radius * 1.04 : Math.max(radius * 0.14, (radius * ring) / 4 + 8);
+        const outerR = ring === 4 ? outer - 6 : (radius * (ring + 1)) / 4 - 8;
+        const r = inner + (outerR - inner) * hash(id + "r");
+        return { angle, x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
+      };
+      for (const target of feed.targets) {
+        const ring = ringOf(target);
+        const p = place(target.id, ["firewall", "router", "switch", "server", "vm"].includes(target.kind) ? target.kind : "other", ring);
+        blips.push({ id: target.id, label: target.name, kind: target.kind, vendor: target.vendor, ...p, outside: ring === 4, active: target.active, target,
+          color: target.worst ? SEV_COLOR[target.worst] : ring === 4 ? "#8b8b95" : "#ffd5da", hollow: target.last_tested === null });
+      }
+      for (const name of feed.hostnames) {
+        blips.push({ id: "h-" + name, label: name, kind: "hostname", vendor: null, ...place(name, "hostname", 3), outside: false, active: false, color: "#ffd5da", hollow: true });
+      }
+      // Spread blips that would sit on top of each other along their ring, so every target stays readable.
+      for (let pass = 0; pass < 10; pass++) {
+        for (let i = 0; i < blips.length; i++) for (let j = i + 1; j < blips.length; j++) {
+          const a = blips[i], b = blips[j];
+          if (Math.hypot(a.x - b.x, a.y - b.y) > 40) continue;
+          for (const [blip, dir] of [[a, -1], [b, 1]] as const) {
+            const r = Math.hypot(blip.x - cx, blip.y - cy);
+            blip.angle += dir * (16 / Math.max(r, 20));
+            blip.x = cx + Math.cos(blip.angle) * r; blip.y = cy + Math.sin(blip.angle) * r;
+          }
         }
       }
+      layout.current = { feed, width, h, blips };
     }
     placed.current = blips;
     for (const b of blips) {

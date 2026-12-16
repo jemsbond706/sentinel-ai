@@ -122,6 +122,59 @@ class LiveMapTests(unittest.TestCase):
         )
         self.assertEqual(cover["ai"]["firewall_mode"], "block")
 
+    def test_counts_use_every_asset_but_only_some_are_drawn(self):
+        member = Membership(
+            actor_id=uuid4(), username="u", org_id=uuid4(), role="viewer"
+        )
+        assets = [
+            {
+                "id": uuid4(),
+                "name": f"d{i:03}",
+                "kind": "server",
+                "ip": f"10.0.{i // 250}.{i % 250 + 1}",
+                "simulated": False,
+                "reachable": i % 2 == 0,
+                "latency_ms": 1,
+                "observed_at": NOW,
+                "collector_id": None,
+                "snmp_vendor": None,
+                "sys_name": None,
+            }
+            for i in range(live_maps.MAX_ASSETS + 30)
+        ]
+        rows = {
+            "assets": assets,
+            "collectors": [],
+            "server": [{"recent": 0}],
+            "sources": [],
+            "edge": [{"events": 0, "attacks": 0}],
+        }
+        with mock.patch.object(live_maps, "query", return_value=rows):
+            view = live_maps.system(member)
+        self.assertEqual(len(view["devices"]), live_maps.MAX_ASSETS)
+        self.assertTrue(view["truncated"])
+        self.assertEqual(view["totals"]["devices"], live_maps.MAX_ASSETS + 30)
+        self.assertEqual(
+            view["totals"]["up"] + view["totals"]["down"], live_maps.MAX_ASSETS + 30
+        )
+
+    def test_log_vendors_are_looked_up_only_for_drawn_devices(self):
+        rows = [{"ip": f"10.0.0.{i}"} for i in range(1, live_maps.MAX_ASSETS + 6)]
+
+        class Cursor:
+            def execute(self, sql, params):
+                self.params = params
+                return self
+
+            def fetchall(self):
+                return [{"ip": "10.0.0.1", "vendor": "Fortinet"}]
+
+        cursor = Cursor()
+        live_maps.attach_log_vendors(cursor, "org", rows)
+        self.assertEqual(len(cursor.params["ips"]), live_maps.MAX_ASSETS)
+        self.assertEqual(rows[0]["log_vendor"], "Fortinet")
+        self.assertNotIn("log_vendor", rows[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

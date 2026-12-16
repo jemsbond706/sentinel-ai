@@ -83,8 +83,11 @@ class GeoIpTests(unittest.TestCase):
         org = uuid4()
         member = Membership(actor_id=uuid4(), username="u", org_id=org, role="viewer")
         now = datetime.now(UTC)
+        threat_map._aggregates.clear()
         cursor = FakeCursor(
             [
+                # Totals over the whole window: more than the listed sources (a capped, sampled list).
+                [{"total": 10, "critical": 5, "high": 3, "medium": 1, "low": 1}],
                 [
                     {
                         "ip": "185.220.1.9",
@@ -104,6 +107,15 @@ class GeoIpTests(unittest.TestCase):
                         "country": "Narnia",
                         "events": 1,
                     },
+                ],
+                [
+                    {
+                        "ip": "10.0.0.5",
+                        "name": "core-fw",
+                        "events": 8,
+                        "serious": 7,
+                        "blocked": 6,
+                    }
                 ],
                 [
                     {
@@ -127,15 +139,6 @@ class GeoIpTests(unittest.TestCase):
                         "src_country": None,
                     },
                 ],
-                [
-                    {
-                        "ip": "10.0.0.5",
-                        "name": "core-fw",
-                        "events": 8,
-                        "serious": 7,
-                        "blocked": 6,
-                    }
-                ],
             ]
         )
         with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
@@ -144,22 +147,49 @@ class GeoIpTests(unittest.TestCase):
         self.assertEqual(
             feed["totals"],
             {
-                "total": 8,
-                "unlocated": 3,
+                "total": 10,
+                "unlocated": 5,
                 "critical": 5,
-                "high": 2,
+                "high": 3,
                 "medium": 1,
-                "low": 0,
+                "low": 1,
             },
         )
-        self.assertEqual(
-            [c["country"] for c in feed["countries"]], ["DE", "—", "Narnia"]
-        )
+        self.assertTrue(feed["sampled"])
+        # With a database, a source it cannot place is unknown: "Narnia" never sits next to a country code.
+        self.assertEqual([c["country"] for c in feed["countries"]], ["DE", "—"])
         self.assertEqual(
             [e["id"] for e in feed["events"]], [7]
         )  # the private source is never placed
         self.assertEqual((feed["events"][0]["country"], feed["last_id"]), ("DE", 7))
         self.assertEqual(feed["targets"][0]["name"], "core-fw")
+
+        # The next poll inside AGGREGATE_SECONDS asks only for new events.
+        cursor.answers = [[]]
+        with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
+            again = threat_map.geo(member, hours=24, since=7)
+        self.assertEqual(len(cursor.calls), 5)
+        self.assertEqual((again["totals"]["total"], again["last_id"]), (10, 7))
+
+    def test_without_a_database_the_firewall_country_is_used(self):
+        with mock.patch.dict(os.environ, {"GEOIP_DB_PATH": "/nonexistent.mmdb"}):
+            geoip._reader = None
+            geoip.lookup.cache_clear()
+            summary = threat_map.summarize(
+                {"total": 3, "critical": 0, "high": 0, "medium": 3, "low": 0},
+                [
+                    {
+                        "ip": "185.220.1.9",
+                        "severity": "medium",
+                        "country": "Germany",
+                        "events": 3,
+                    }
+                ],
+            )
+        self.assertEqual(summary["countries"][0]["country"], "Germany")
+        self.assertEqual(
+            (summary["totals"]["unlocated"], summary["sampled"]), (3, False)
+        )
 
 
 if __name__ == "__main__":
