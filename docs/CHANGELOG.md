@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- AI situation brief on the home dashboard: the whole security posture in a few plain sentences
+  with the single next step, so a non-expert understands the state at a glance. A deterministic
+  brief (posture, headline, 2-4 highlights, next action) is built instantly from real figures in
+  Uzbek/English/Russian and is always shown; "Rewrite with AI" asks the connected local model to
+  restate those same facts in natural language (facts-only, sanitised, posture stays data-derived,
+  cached per language). Quality tracks the selected chat model — gemma3:4b reads more naturally
+  than qwen3:4b for Uzbek. Migration 034. See docs/DASHBOARD_BRIEF.md.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,
