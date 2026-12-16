@@ -1320,7 +1320,7 @@ table.ai-assets td { vertical-align: top; }
 .map-legend li { display: inline-flex; align-items: center; gap: .4rem; }
 .map-legend span { width: 1.2rem; height: .22rem; border-radius: 1rem; }
 .map-legend span.dashed { background: repeating-linear-gradient(90deg, #ff4d5e 0 5px, transparent 5px 9px); }
-.map-legend span.hollow { width: .6rem; height: .6rem; border: 1.6px solid #ffd5da; border-radius: 50%; }
+.map-legend span.hollow { width: .75rem; height: .75rem; border: 1.6px dashed #ffd5da; border-radius: .2rem; }
 .map-legend span.bracket { width: .75rem; height: .75rem; border: 1.6px solid #ff2d55; border-radius: 2px; }
 .map-legend.vertical { flex-direction: column; border: 0; padding: .8rem 0 0; }
 .map-legend.vertical span:not(.hollow):not(.bracket) { width: .6rem; height: .6rem; border-radius: 50%; }
@@ -1397,3 +1397,16 @@ table.ai-assets td { vertical-align: top; }
 .gap-chip.zone-system { color: #2fe3c4; border-color: #2fe3c466; }
 .gap-chip.zone-blue { color: #60a5fa; border-color: #60a5fa66; }
 .gap-chip.zone-red { color: #ff6b7d; border-color: #ff6b7d66; }
+.map-legend li.icon { color: #c9d6e8; }
+.map-legend li.icon svg { color: #e6eef9; }
+.map-legend span.dot-ok, .map-legend span.dot-bad { width: .55rem; height: .55rem; border-radius: 50%; background: #34d399; }
+.map-legend span.dot-bad { background: #ff4d5e; }
+.map-legend + .map-legend { border-top: 0; padding-top: 0; }
+.radar-icon { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; flex-shrink: 0; border: 1.5px solid; border-radius: .45rem; background: #22060d; color: #ffe3e7; }
+.radar-side .map-legend li.icon svg { color: #ffe3e7; }
+.target-name { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.target-name > span:last-child { display: grid; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.target-name em { font-style: normal; font-size: .64rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.target-icon { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; flex-shrink: 0; border-radius: .4rem; background: #0b1a2e; border: 1px solid #2a4570; color: #e6eef9; }
+.country-list.targets li { grid-template-columns: minmax(0, 10rem) 1fr 2.6rem; }
+.gap-name { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }

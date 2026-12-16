@@ -12,6 +12,15 @@ the map says so.
 All three refresh themselves (10 s, 5 s, 15 s), pause while the tab is hidden, keep the last picture when a
 request fails, work in full screen, respect "reduce motion" and stay inside a 375 px screen.
 
+## Device pictures and vendors
+
+Every device is drawn as a picture of what it is (rack server, router with antennas, switch with ports,
+firewall wall, virtual machine, storage, collector antenna, log file), with its state as frame colour and dot.
+Under the name stands the vendor in a colour close to its brand: from SNMP (`sysObjectID`, `sysDescr`) when the
+agent reads it, otherwise from the vendor the analyzer recognised in the device's own logs in the last day. No
+vendor logo is copied; vendors are named in text. The same pictures appear in the legends, the radar, the most
+attacked devices and the coverage gaps.
+
 ## Coverage (home page)
 
 `GET /live/coverage`, refreshed every 30 seconds, answers "is every device watched, analysed and tested?":

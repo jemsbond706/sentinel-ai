@@ -44,6 +44,31 @@ class LiveMapTests(unittest.TestCase):
         self.assertFalse(live_maps.in_scope(scopes, "10.0.20.5"))
         self.assertFalse(live_maps.in_scope([], "10.0.1.11"))
 
+    def test_vendor_from_snmp_or_logs(self):
+        vendor = live_maps.vendor_of
+        self.assertEqual(
+            vendor({"snmp_vendor": "mikrotik", "log_vendor": "FortiGate"}), "mikrotik"
+        )
+        self.assertEqual(
+            vendor({"snmp_vendor": None, "log_vendor": "FortiGate"}), "fortinet"
+        )
+        self.assertEqual(
+            vendor({"snmp_vendor": None, "log_vendor": "Palo Alto"}), "paloalto"
+        )
+        self.assertEqual(
+            vendor({"snmp_vendor": None, "log_vendor": "Check Point"}), "checkpoint"
+        )
+        self.assertEqual(
+            vendor({"snmp_vendor": None, "log_vendor": "Cisco ASA"}), "cisco"
+        )
+        self.assertEqual(
+            vendor({"snmp_vendor": None, "log_vendor": "Sophos"}), "sophos"
+        )
+        self.assertIsNone(vendor({"snmp_vendor": None, "log_vendor": None}))
+        self.assertIsNone(
+            vendor({"snmp_vendor": "<script>", "log_vendor": "unknown box"})
+        )
+
     def test_device_state(self):
         state = live_maps.device_state
         self.assertEqual(

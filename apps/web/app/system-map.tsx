@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { DeviceIcon, drawCaption, drawDevice, toKind, vendorName, type DeviceKind } from "./device-icons";
 import type { LiveCopy } from "./live-copy";
 import { prefersReducedMotion, useCanvas, useFullscreen, useMounted, usePoll } from "./live-hooks";
 
@@ -8,7 +9,7 @@ type DeviceState = "up" | "down" | "stale" | "unknown";
 export type SystemFeed = {
   observed_at: string;
   collectors: { id: string; name: string; state: string; alive: boolean; last_seen: string | null; per_minute: number }[];
-  devices: { id: string; name: string; kind: string; ip: string; simulated: boolean; state: DeviceState; latency_ms: number | null; observed_at: string | null; via: string | null }[];
+  devices: { id: string; name: string; kind: string; ip: string; simulated: boolean; vendor: string | null; sys_name: string | null; state: DeviceState; latency_ms: number | null; observed_at: string | null; via: string | null }[];
   sources: { id: string; name: string; asset_id: string | null; enabled: boolean; last_seen: string | null; per_minute: number; alive: boolean }[];
   server_per_minute: number;
   edge: { per_minute: number; attacks_per_minute: number };
@@ -16,7 +17,7 @@ export type SystemFeed = {
 };
 
 type NodeKind = "core" | "internet" | "collector" | "device" | "source";
-type MapNode = { id: string; kind: NodeKind; label: string; x: number; y: number; state: DeviceState | "alive" | "dead"; shape: string; detail: string[] };
+type MapNode = { id: string; kind: NodeKind; label: string; x: number; y: number; state: DeviceState | "alive" | "dead"; shape: string; vendor?: string | null; detail: string[] };
 type Channel = { from: string; to: string; type: "probe" | "logs" | "heartbeat" | "edge"; alive: boolean; warn?: boolean; idle?: boolean; perMinute: number; danger?: number };
 type Particle = { channel: number; born: number; danger: boolean };
 
@@ -26,7 +27,6 @@ const TRAVEL_MS = 1500;
 const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(380, Math.min(680, width * 0.56));
 // Plain digits: Node and browsers disagree on some locales' decimal format, which would break hydration.
 const rate = (n: number) => String(Math.round(n * 10) / 10);
-const short = (text: string, max = 16) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
 
 function layout(feed: SystemFeed, t: LiveCopy["system"], width: number, h: number, when: (iso: string | null) => string) {
   const cx = width / 2, cy = h * 0.54;
@@ -52,8 +52,8 @@ function layout(feed: SystemFeed, t: LiveCopy["system"], width: number, h: numbe
     angles.set(item.via, [...(angles.get(item.via) ?? []), angle]);
     if (item.device) {
       const d = item.device;
-      nodes.push({ id: d.id, kind: "device", label: d.name, x, y, state: d.state, shape: d.kind,
-        detail: [d.ip, t.state[d.state], d.latency_ms !== null && d.state === "up" ? `${t.latency} ${d.latency_ms} ms` : "", `${t.lastSeen} ${when(d.observed_at)}`] });
+      nodes.push({ id: d.id, kind: "device", label: d.name, x, y, state: d.state, shape: d.kind, vendor: d.vendor,
+        detail: [d.ip, vendorName(d.vendor) ?? "", d.sys_name && d.sys_name !== d.name ? d.sys_name : "", t.state[d.state], d.latency_ms !== null && d.state === "up" ? `${t.latency} ${d.latency_ms} ms` : "", `${t.lastSeen} ${when(d.observed_at)}`] });
     } else if (item.source) {
       const s = item.source;
       nodes.push({ id: "src-" + s.id, kind: "source", label: s.name, x, y, state: s.alive ? "alive" : "dead", shape: "source",
@@ -85,16 +85,6 @@ function layout(feed: SystemFeed, t: LiveCopy["system"], width: number, h: numbe
   if (edgeTargets.length) for (const d of edgeTargets) channels.push({ from: "internet", to: d.id, type: "edge", alive: feed.edge.per_minute > 0, warn: !feed.edge.per_minute, perMinute: edgeShare, danger });
   else channels.push({ from: "internet", to: "core", type: "edge", alive: feed.edge.per_minute > 0, warn: !feed.edge.per_minute, perMinute: feed.edge.per_minute, danger });
   return { nodes, channels };
-}
-
-function shapePath(c: CanvasRenderingContext2D, shape: string, x: number, y: number, r: number) {
-  c.beginPath();
-  if (shape === "firewall") { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c[i ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); }
-  else if (shape === "router") { c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); }
-  else if (shape === "switch") c.rect(x - r, y - r * 0.7, r * 2, r * 1.4);
-  else if (shape === "server") c.roundRect(x - r * 0.75, y - r, r * 1.5, r * 2, 3);
-  else if (shape === "collector") { c.moveTo(x, y - r * 1.1); c.lineTo(x + r, y + r * 0.7); c.lineTo(x - r, y + r * 0.7); c.closePath(); }
-  else c.arc(x, y, r, 0, Math.PI * 2);
 }
 
 export function SystemMap({ locale, initial, t, common }: { locale: string; initial: SystemFeed; t: LiveCopy["system"]; common: LiveCopy["common"] }) {
@@ -176,37 +166,38 @@ export function SystemMap({ locale, initial, t, common }: { locale: string; init
       return true;
     });
 
-    // Nodes.
+    // Nodes: a picture of each device, its state as ring and dot, its name and vendor underneath.
+    const small = width < 560;
     const labels = nodes.length <= 48;
     for (const n of nodes) {
       const color = STATE_COLOR[n.state] ?? "#94a3b8";
       if (n.kind === "core") {
         const pulse = reduced ? 0.5 : (time % 2400) / 2400;
-        c.beginPath(); c.arc(n.x, n.y, 18 + pulse * 22, 0, Math.PI * 2); c.strokeStyle = `rgba(61,219,194,${0.6 * (1 - pulse)})`; c.lineWidth = 2; c.stroke();
-        c.beginPath(); c.arc(n.x, n.y, 17, 0, Math.PI * 2); c.fillStyle = "#0b2a33"; c.fill(); c.strokeStyle = "#3ddbc2"; c.lineWidth = 2.5; c.stroke();
-        c.beginPath(); c.ellipse(n.x, n.y, 9, 5.5, 0, 0, Math.PI * 2); c.strokeStyle = "#3ddbc2"; c.lineWidth = 1.8; c.stroke();
-        c.beginPath(); c.arc(n.x, n.y, 2.6, 0, Math.PI * 2); c.fillStyle = "#3ddbc2"; c.fill();
-        c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f7f1"; c.fillText(n.label, n.x, n.y + 34);
+        const size = small ? 38 : 46;
+        c.beginPath(); c.arc(n.x, n.y, size * 0.6 + pulse * 24, 0, Math.PI * 2); c.strokeStyle = `rgba(61,219,194,${0.6 * (1 - pulse)})`; c.lineWidth = 2; c.stroke();
+        c.shadowColor = "#3ddbc2"; c.shadowBlur = 18;
+        drawDevice(c, "nazar", n.x, n.y, size, "#3ddbc2", { fill: "#0b2a33", icon: "#3ddbc2" });
+        c.shadowBlur = 0;
+        c.font = "800 13px system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = "#d9f7f1"; c.fillText(n.label, n.x, n.y + size / 2 + 16);
         continue;
       }
       if (n.kind === "internet") {
-        c.beginPath(); c.arc(n.x, n.y, 13, 0, Math.PI * 2); c.fillStyle = "#1c2a40"; c.fill(); c.strokeStyle = n.state === "alive" ? COLORS.edge : COLORS.unknown; c.lineWidth = 2; c.stroke();
-        c.beginPath(); c.ellipse(n.x, n.y, 5.5, 13, 0, 0, Math.PI * 2); c.moveTo(n.x - 13, n.y); c.lineTo(n.x + 13, n.y); c.stroke();
-        c.font = "600 12px system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = "#e5edf7"; c.fillText(n.label, n.x + 46, n.y + 4);
+        const live = n.state === "alive";
+        drawDevice(c, "internet", n.x, n.y, small ? 30 : 36, live ? COLORS.edge : COLORS.unknown, { icon: live ? "#fde68a" : "#94a3b8" });
+        c.font = "700 12px system-ui, sans-serif"; c.textAlign = "left"; c.fillStyle = "#e5edf7"; c.fillText(n.label, n.x + (small ? 20 : 24), n.y + 4);
         continue;
       }
-      const r = n.kind === "collector" ? 9 : 7.5;
+      const kind: DeviceKind = n.kind === "collector" ? "collector" : n.kind === "source" ? "source" : toKind(n.shape);
+      const size = (n.kind === "collector" ? 36 : 32) * (small ? 0.75 : 1);
       if ((n.state === "down" || n.state === "dead") && !reduced) {
         const pulse = (time % 1400) / 1400;
-        c.beginPath(); c.arc(n.x, n.y, r + 3 + pulse * 12, 0, Math.PI * 2); c.strokeStyle = `rgba(255,77,94,${1 - pulse})`; c.lineWidth = 1.5; c.stroke();
+        c.beginPath(); c.arc(n.x, n.y, size * 0.6 + pulse * 14, 0, Math.PI * 2); c.strokeStyle = `rgba(255,77,94,${1 - pulse})`; c.lineWidth = 1.5; c.stroke();
       }
-      shapePath(c, n.shape, n.x, n.y, r);
-      c.fillStyle = "#0a1626"; c.fill(); c.strokeStyle = color; c.lineWidth = 2; c.stroke();
-      if (n.kind === "source") { c.beginPath(); c.arc(n.x, n.y, 2.5, 0, Math.PI * 2); c.fillStyle = color; c.fill(); }
-      if (labels || hover?.id === n.id) {
-        c.font = `${n.kind === "collector" ? 600 : 500} 11px system-ui, sans-serif`; c.textAlign = "center";
-        c.fillStyle = n.kind === "collector" ? "#d8ccff" : "#b9c8dc"; c.fillText(short(n.label, width < 560 ? 11 : 16), n.x, n.y + r + 14);
-      }
+      drawDevice(c, kind, n.x, n.y, size, n.kind === "collector" ? (n.state === "alive" ? "#a78bfa" : COLORS.down) : color, {
+        dot: n.kind === "device" ? color : undefined, dashed: n.state === "unknown",
+        icon: n.state === "unknown" ? "#8090a6" : n.kind === "collector" ? "#ddd3ff" : "#e6eef9",
+      });
+      if (labels || hover?.id === n.id) drawCaption(c, n.x, n.y + size / 2 + 13, n.label, n.vendor ?? null, small ? 11 : 16);
     }
   });
 
@@ -241,8 +232,15 @@ export function SystemMap({ locale, initial, t, common }: { locale: string; init
         {empty && <p className="map-empty-over">{t.empty}</p>}
       </div>
       <ul className="map-legend" aria-label={t.title}>
+        {(["server", "router", "switch", "firewall", "vm", "other", "collector", "source"] as const).map((kind) => (
+          <li key={kind} className="icon"><DeviceIcon kind={kind} size={16} />{t.kinds[kind]}</li>
+        ))}
+      </ul>
+      <ul className="map-legend" aria-label={t.legend.probe}>
         {(["probe", "logs", "heartbeat", "edge"] as const).map((type) => <li key={type}><span style={{ background: COLORS[type] }} />{t.legend[type]}</li>)}
         <li><span className="dashed" />{t.legend.down}</li>
+        <li><span className="dot-ok" />{t.state.up}</li>
+        <li><span className="dot-bad" />{t.state.down}</li>
       </ul>
       <dl className="map-counters">
         <div><dt>{t.kpi.devices}</dt><dd>{k.devices}</dd></div>

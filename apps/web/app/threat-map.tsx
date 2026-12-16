@@ -3,6 +3,7 @@
 import { geoGraticule10, geoInterpolate, geoNaturalEarth1, geoOrthographic, geoPath, type GeoProjection } from "d3-geo";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFullscreen } from "./live-hooks";
+import { DeviceIcon, toKind, vendorName, VENDOR_COLORS } from "./device-icons";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import world from "world-atlas/countries-110m.json";
@@ -19,7 +20,7 @@ export type GeoFeed = {
   totals: Record<Severity | "total" | "unlocated", number>;
   countries: ({ country: string; events: number } & Record<Severity, number>)[];
   events: GeoEvent[]; last_id: number;
-  targets?: { ip: string; name: string | null; events: number; serious: number; blocked: number }[];
+  targets?: { ip: string; name: string | null; kind: string | null; vendor: string | null; events: number; serious: number; blocked: number }[];
 };
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -294,7 +295,10 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
           {!targets.length ? <p className="map-empty">{t.empty}</p> : <ol className="country-list targets">
             {targets.slice(0, 8).map((row) => (
               <li key={row.ip}>
-                <span title={row.ip}>{row.name ?? row.ip}</span>
+                <span title={row.ip} className="target-name">
+                  <span className="target-icon"><DeviceIcon kind={toKind(row.kind ?? "other")} size={15} /></span>
+                  <span>{row.name ?? row.ip}{row.vendor && <em style={{ color: VENDOR_COLORS[row.vendor] }}>{vendorName(row.vendor)}</em>}</span>
+                </span>
                 <span className="country-bar" aria-hidden="true">
                   <span className="sev-critical" style={{ width: `${(row.serious / row.events) * 100}%` }} />
                   <span className="sev-low" style={{ width: `${(1 - row.serious / row.events) * 100}%` }} />

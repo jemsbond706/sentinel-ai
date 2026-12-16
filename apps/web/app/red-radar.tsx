@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { DeviceIcon, drawDevice, toKind, vendorName, VENDOR_COLORS } from "./device-icons";
 import type { LiveCopy } from "./live-copy";
 import { prefersReducedMotion, useCanvas, useFullscreen, usePoll } from "./live-hooks";
 
 type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type RedTarget = {
-  id: string; name: string; kind: string; ip: string; in_scope: boolean; last_tested: string | null;
+  id: string; name: string; kind: string; ip: string; vendor: string | null; in_scope: boolean; last_tested: string | null;
   days_since_test: number | null; active: boolean; findings: Record<Severity, number>; worst: Severity | null; device: string;
 };
 export type RedFeed = {
@@ -20,7 +21,7 @@ const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const SEV_COLOR: Record<Severity, string> = { critical: "#ff2d55", high: "#ff7a1a", medium: "#ffd23f", low: "#7dd3fc", info: "#c4b5fd" };
 const KINDS = ["firewall", "router", "switch", "server", "vm", "other", "hostname"] as const;
 const SWEEP_MS = 5200;
-const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(380, Math.min(660, width * 0.6));
+const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(400, Math.min(720, width * 0.74));
 
 function hash(text: string) {
   let h = 2166136261;
@@ -35,7 +36,7 @@ function ringOf(t: RedTarget) {
   return d === null ? 3 : d <= 7 ? 0 : d <= 30 ? 1 : d <= 90 ? 2 : 3;
 }
 
-type Blip = { id: string; label: string; x: number; y: number; angle: number; color: string; hollow: boolean; outside: boolean; active: boolean; target?: RedTarget };
+type Blip = { id: string; label: string; kind: string; vendor: string | null; x: number; y: number; angle: number; color: string; hollow: boolean; outside: boolean; active: boolean; target?: RedTarget };
 
 export function RedRadar({ locale, initial, t, common }: { locale: string; initial: RedFeed; t: LiveCopy["red"]; common: LiveCopy["common"] }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -46,7 +47,7 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
 
   const { canvas, box } = useCanvas(height, (c, width, h, time) => {
     const cx = width / 2, cy = h / 2;
-    const outer = Math.min(width * 0.46, h * 0.43);
+    const outer = Math.min(width * 0.42, h * 0.41);
     const radius = outer * 0.84; // the scope edge; outside it lies what is not authorized
     const reduced = prefersReducedMotion();
     const sweep = reduced ? -Math.PI / 2 : ((time % SWEEP_MS) / SWEEP_MS) * Math.PI * 2 - Math.PI / 2;
@@ -71,7 +72,10 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
       c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * outer, Math.sin(a) * outer); c.strokeStyle = "rgba(255,70,90,0.12)"; c.stroke();
       const mid = a + Math.PI / KINDS.length;
       c.font = "700 10px system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = "rgba(255,190,195,0.75)";
-      c.fillText(t.kinds[kind].toUpperCase(), Math.cos(mid) * (outer + 2) * 0.93, Math.sin(mid) * (outer + 2) * 0.93 + 4);
+      // Sector names sit outside the radar, where no target can cover them.
+      const lx = Math.cos(mid) * (outer + 16), ly = Math.sin(mid) * (outer + 16);
+      c.textAlign = Math.abs(Math.cos(mid)) < 0.25 ? "center" : Math.cos(mid) > 0 ? "left" : "right";
+      c.fillText(t.kinds[kind].toUpperCase(), lx, ly + 4);
     });
     // Sweep beam with a fading tail.
     for (let i = 0; i < 28; i++) {
@@ -96,17 +100,17 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
     for (const target of feed.targets) {
       const ring = ringOf(target);
       const p = place(target.id, ["firewall", "router", "switch", "server", "vm"].includes(target.kind) ? target.kind : "other", ring);
-      blips.push({ id: target.id, label: target.name, ...p, outside: ring === 4, active: target.active, target,
+      blips.push({ id: target.id, label: target.name, kind: target.kind, vendor: target.vendor, ...p, outside: ring === 4, active: target.active, target,
         color: target.worst ? SEV_COLOR[target.worst] : ring === 4 ? "#8b8b95" : "#ffd5da", hollow: target.last_tested === null });
     }
     for (const name of feed.hostnames) {
-      blips.push({ id: "h-" + name, label: name, ...place(name, "hostname", 3), outside: false, active: false, color: "#ffd5da", hollow: true });
+      blips.push({ id: "h-" + name, label: name, kind: "hostname", vendor: null, ...place(name, "hostname", 3), outside: false, active: false, color: "#ffd5da", hollow: true });
     }
     // Spread blips that would sit on top of each other along their ring, so every target stays readable.
     for (let pass = 0; pass < 10; pass++) {
       for (let i = 0; i < blips.length; i++) for (let j = i + 1; j < blips.length; j++) {
         const a = blips[i], b = blips[j];
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 34) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 40) continue;
         for (const [blip, dir] of [[a, -1], [b, 1]] as const) {
           const r = Math.hypot(blip.x - cx, blip.y - cy);
           blip.angle += dir * (16 / Math.max(r, 20));
@@ -120,12 +124,14 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
       const behind = ((sweep - b.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       const glow = b.outside ? 0.35 : reduced ? 0.9 : Math.max(0.28, 1 - behind / (Math.PI * 1.6));
       c.globalAlpha = glow;
-      const r = b.target?.worst === "critical" ? 5.5 : 4.2;
-      c.beginPath(); c.arc(b.x, b.y, r, 0, Math.PI * 2);
-      if (b.hollow) { c.strokeStyle = b.color; c.lineWidth = 1.6; c.stroke(); }
-      else { c.fillStyle = b.color; c.shadowColor = b.color; c.shadowBlur = 10 * glow; c.fill(); c.shadowBlur = 0; }
+      // Each target is a small picture of the device; its frame takes the colour of the worst finding.
+      const size = (width < 560 ? 17 : 21) + (b.target?.worst === "critical" ? 3 : 0);
+      if (!b.hollow && !b.outside) { c.shadowColor = b.color; c.shadowBlur = 14 * glow; }
+      drawDevice(c, b.kind === "hostname" ? "hostname" : toKind(b.kind), b.x, b.y, size, b.color, {
+        fill: b.outside ? "#141418" : "#22060d", icon: b.outside ? "#8b8b95" : "#ffe3e7", dashed: b.hollow, alpha: glow });
+      c.shadowBlur = 0; c.globalAlpha = glow;
       if (b.active) {
-        const s = 9 + (reduced ? 0 : Math.sin(time / 260) * 2);
+        const s = 16 + (reduced ? 0 : Math.sin(time / 260) * 2);
         c.strokeStyle = "#ff2d55"; c.lineWidth = 1.6; c.globalAlpha = 1;
         for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
           c.beginPath(); c.moveTo(b.x + dx * s, b.y + dy * (s - 4)); c.lineTo(b.x + dx * s, b.y + dy * s); c.lineTo(b.x + dx * (s - 4), b.y + dy * s); c.stroke();
@@ -136,7 +142,11 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
         const left = b.x < cx;
         c.font = "500 10.5px ui-monospace, monospace"; c.textAlign = left ? "right" : "left"; c.fillStyle = b.outside ? "rgba(170,170,180,0.8)" : "rgba(255,220,224,0.92)";
         c.globalAlpha = Math.max(glow, 0.6); const max = width < 560 ? 11 : 18;
-        c.fillText(b.label.length > max ? b.label.slice(0, max - 1) + "…" : b.label, b.x + (left ? -8 : 8), b.y + 3.5);
+        c.fillText(b.label.length > max ? b.label.slice(0, max - 1) + "…" : b.label, b.x + (left ? -15 : 15), b.y + (b.vendor ? -1 : 3.5));
+        if (b.vendor) {
+          c.font = "800 9px system-ui, sans-serif"; c.fillStyle = b.outside ? "#8b8b95" : VENDOR_COLORS[b.vendor] ?? "#ffb3bd";
+          c.fillText((vendorName(b.vendor) ?? "").toUpperCase(), b.x + (left ? -15 : 15), b.y + 10);
+        }
       }
       c.globalAlpha = 1;
     }
@@ -144,7 +154,7 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
     c.beginPath(); c.arc(cx, cy, 11, 0, Math.PI * 2); c.fillStyle = "#3b0a14"; c.fill(); c.strokeStyle = "#ff2d55"; c.lineWidth = 2; c.stroke();
     c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fillStyle = "#ff2d55"; c.fill();
     c.font = "800 11px system-ui, sans-serif"; c.textAlign = "center"; c.fillStyle = "#ffd5da"; c.fillText(t.operator.toUpperCase(), cx, cy - 18);
-    c.font = "700 10px system-ui, sans-serif"; c.fillStyle = "rgba(190,190,200,0.75)"; c.fillText(t.outside.toUpperCase(), cx, Math.min(h - 6, cy + outer + 15));
+    c.font = "700 10px system-ui, sans-serif"; c.fillStyle = "rgba(190,190,200,0.75)"; c.fillText(t.outside.toUpperCase(), cx, cy + outer - 6);
   });
 
   const onMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -179,7 +189,7 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
             <div className="map-tip" style={{ left: hover.x, top: hover.y }} role="status">
               <strong>{hover.label}</strong>
               {hover.target ? <>
-                <span>{hover.target.ip} · {hover.target.in_scope ? t.kpi.inScope : t.outside}</span>
+                <span>{hover.target.ip}{hover.target.vendor ? ` · ${vendorName(hover.target.vendor)}` : ""} · {hover.target.in_scope ? t.kpi.inScope : t.outside}</span>
                 <span>{when(hover.target)}{hover.target.active ? ` · ${t.activeTest}` : ""}</span>
                 {SEVERITIES.filter((s) => hover.target!.findings[s]).map((s) => <span key={s}>{t.severity[s]}: {hover.target!.findings[s]}</span>)}
               </> : <span>{t.kinds.hostname}</span>}
@@ -192,16 +202,17 @@ export function RedRadar({ locale, initial, t, common }: { locale: string; initi
           {priority.length ? <ol className="radar-targets">
             {priority.map((x) => (
               <li key={x.id}>
-                <span className="feed-dot" style={{ background: x.worst ? SEV_COLOR[x.worst] : "#ffd5da" }} aria-hidden="true" />
+                <span className="radar-icon" style={{ borderColor: x.worst ? SEV_COLOR[x.worst] : "#ffd5da" }}><DeviceIcon kind={toKind(x.kind)} size={16} /></span>
                 <div>
                   <Link href={`/${locale}/pentest`}>{x.name}</Link>
-                  <span>{x.ip} · {when(x)}{x.worst ? ` · ${t.severity[x.worst]}` : ""}</span>
+                  <span>{x.ip}{x.vendor ? ` · ${vendorName(x.vendor)}` : ""} · {when(x)}{x.worst ? ` · ${t.severity[x.worst]}` : ""}</span>
                 </div>
               </li>
             ))}
           </ol> : <p className="map-empty">{k.in_scope ? t.none : t.noScope}</p>}
           <ul className="map-legend vertical">
             {SEVERITIES.slice(0, 4).map((s) => <li key={s}><span style={{ background: SEV_COLOR[s] }} />{t.severity[s]}</li>)}
+            <li className="icon"><DeviceIcon kind="server" size={15} />{t.legendDevice}</li>
             <li><span className="hollow" />{t.neverTested}</li>
             <li><span className="bracket" />{t.activeTest}</li>
           </ul>

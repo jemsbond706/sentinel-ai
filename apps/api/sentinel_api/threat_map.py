@@ -71,14 +71,15 @@ def geo(
                 {**window, "limit": MAX_EVENTS},
             ).fetchall()
             targets = cursor.execute(
-                """SELECT host(e.dst_ip) AS ip, a.name, count(*) AS events,
+                """SELECT host(e.dst_ip) AS ip, a.name, a.kind, f.vendor, count(*) AS events,
                           count(*) FILTER (WHERE e.severity IN ('critical', 'high')) AS serious,
                           count(*) FILTER (WHERE e.action ~* '(block|drop|deny|reset|reject)') AS blocked
                    FROM security_events e
                    LEFT JOIN assets a ON a.org_id = e.org_id AND a.address = e.dst_ip
+                   LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
                    WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.dst_ip IS NOT NULL
                      AND e.occurred_at > now() - make_interval(hours => %(h)s)
-                   GROUP BY e.dst_ip, a.name ORDER BY count(*) DESC LIMIT 8""",
+                   GROUP BY e.dst_ip, a.name, a.kind, f.vendor ORDER BY count(*) DESC LIMIT 8""",
                 window,
             ).fetchall()
     except psycopg.Error as error:

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DeviceIcon, toKind } from "./device-icons";
 import type { LiveCopy } from "./live-copy";
 import { usePoll } from "./live-hooks";
 
@@ -67,7 +68,7 @@ export function CoveragePanel({ locale, initial, t }: { locale: string; initial:
             {!data.gaps.length ? <p className="map-empty">{t.noGaps}</p> : <ul>
               {data.gaps.slice(0, 8).map((gap) => (
                 <li key={gap.id}>
-                  <span><strong>{gap.name}</strong> <code>{gap.ip}</code></span>
+                  <span className="gap-name"><span className="target-icon"><DeviceIcon kind={toKind(gap.kind)} size={15} /></span><strong>{gap.name}</strong> <code>{gap.ip}</code></span>
                   <span className="gap-fixes">
                     {LAYERS.filter((l) => gap.missing.includes(l.id)).map((l) => (
                       <Link key={l.id} className={`gap-chip zone-${l.zone}`} href={`/${locale}${l.fix(gap.in_scope)}`}>

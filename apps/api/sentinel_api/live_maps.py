@@ -18,7 +18,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 
-from . import scope_policy
+from . import scope_policy, vendors
 from .auth import no_cache
 from .inventory import Member
 from .storage import connect_postgres
@@ -35,17 +35,46 @@ SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 
 ASSETS_SQL = """
 SELECT a.id, a.name, a.kind, host(a.address) AS ip, a.simulated,
-       s.reachable, s.latency_ms, s.observed_at, s.collector_id
+       s.reachable, s.latency_ms, s.observed_at, s.collector_id,
+       f.vendor AS snmp_vendor, f.sys_name, l.vendor AS log_vendor
 FROM assets a
 LEFT JOIN LATERAL (
     SELECT reachable, latency_ms, observed_at, collector_id FROM monitoring_samples m
     WHERE m.org_id = a.org_id AND m.asset_id = a.id ORDER BY observed_at DESC LIMIT 1
 ) s ON true
+LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
+LEFT JOIN (
+    -- The vendor the analyzer recognised in each sender's own logs (one scan of the last day).
+    SELECT DISTINCT ON (m.sender) m.sender, e.vendor FROM security_events e
+    JOIN syslog_messages m ON m.org_id = e.org_id AND m.id = e.syslog_id
+    WHERE e.org_id = %(o)s AND e.vendor IS NOT NULL AND e.occurred_at > now() - interval '24 hours'
+    ORDER BY m.sender, e.id DESC
+) l ON l.sender = a.address
 WHERE a.org_id = %(o)s ORDER BY a.name LIMIT %(limit)s"""
 
 
 def unavailable(error: Exception):
     raise HTTPException(503, "Service temporarily unavailable") from error
+
+
+def vendor_of(row: dict) -> str | None:
+    """A key of vendors.LABELS: SNMP first (it identifies the device), else the vendor seen in its logs."""
+    if row.get("snmp_vendor") in vendors.LABELS:
+        return row["snmp_vendor"]
+    text = (row.get("log_vendor") or "").lower().replace(" ", "")
+    if not text:
+        return None
+    for needle, key in (
+        ("forti", "fortinet"),
+        ("palo", "paloalto"),
+        ("checkpoint", "checkpoint"),
+        ("asa", "cisco"),
+        ("ftd", "cisco"),
+        ("firepower", "cisco"),
+    ):
+        if needle in text:
+            return key
+    return next((key for key in vendors.LABELS if key in text), None)
 
 
 def device_state(row: dict, now: datetime) -> str:
@@ -128,6 +157,8 @@ def system(member: Member) -> dict:
             "kind": a["kind"],
             "ip": a["ip"],
             "simulated": a["simulated"],
+            "vendor": vendor_of(a),
+            "sys_name": a["sys_name"],
             "state": device_state(a, now),
             "latency_ms": a["latency_ms"],
             "observed_at": a["observed_at"],
@@ -268,6 +299,7 @@ def red_rows(
                 "name": a["name"],
                 "kind": a["kind"],
                 "ip": a["ip"],
+                "vendor": vendor_of(a),
                 "in_scope": in_scope(scopes, a["ip"]),
                 "last_tested": last,
                 "days_since_test": (now - last).days if last else None,
