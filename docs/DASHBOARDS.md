@@ -57,8 +57,9 @@ Every zone hub leads with the same reading order, so one look answers "is it bad
    unanswered devices and new findings, each linking to its page.
 5. Red Team adds **attack surface coverage** (tested in 90 days / in scope but untested / out of scope) and the
    **riskiest targets** (open findings weighted by severity).
-6. The maps and consoles follow; the section tiles (which repeat the sidebar) are folded under "All sections",
-   open in Simple mode. On System status the detailed widgets are folded under "Detailed figures" (open in Expert).
+6. The maps and consoles follow; the section tiles sit under "All sections" and the detailed System status widgets
+   under "Detailed figures". Both start open (they are a zone's navigation and the reason to pick Professional or
+   Expert) and can be folded away by the reader.
 
 Code: `app/glance.tsx`, `app/viz/Timeline.tsx`, `app/viz/EventTimeline.tsx`, `app/viz/buckets.ts`; test
 `scripts/glance.test.mjs`.
