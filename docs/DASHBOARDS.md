@@ -42,3 +42,23 @@ Every factor is returned with its count and penalty, and the widget lists the on
 
 Device health comes from what devices report in syslog. Numeric CPU/RAM/traffic series need SNMPv3 polling
 (ROADMAP Release 1 item 3) or the Prometheus metrics profile (`METRICS.md`).
+
+## At a glance (zone hubs)
+
+Every zone hub leads with the same reading order, so one look answers "is it bad, since when, what now":
+
+1. **Verdict and next steps** (zone hero).
+2. **KPI strip**, shown in every mode.
+3. **Picture over time**: hourly stacked columns for the last 24 hours (Blue: critical/high attacks, other attacks,
+   device problems; System: device problems). Hover or focus a column for exact figures; "Show as a table" gives the
+   same numbers as a table. Colours are the reserved status colours, checked for colour-blind separation
+   (red / yellow / blue; the light theme uses a lighter yellow for the chart).
+4. **What happened lately**: a vertical timeline (newest first) of incidents, attacker addresses, device problems,
+   unanswered devices and new findings, each linking to its page.
+5. Red Team adds **attack surface coverage** (tested in 90 days / in scope but untested / out of scope) and the
+   **riskiest targets** (open findings weighted by severity).
+6. The maps and consoles follow; the section tiles (which repeat the sidebar) are folded under "All sections",
+   open in Simple mode. On System status the detailed widgets are folded under "Detailed figures" (open in Expert).
+
+Code: `app/glance.tsx`, `app/viz/Timeline.tsx`, `app/viz/EventTimeline.tsx`, `app/viz/buckets.ts`; test
+`scripts/glance.test.mjs`.

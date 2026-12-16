@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Dashboards at a glance: zone hubs lead with verdict, KPIs, a 24-hour hourly chart (hover and table view) and a
+  "what happened lately" timeline; Red Team adds attack-surface coverage and riskiest targets. Section tiles and
+  detailed widgets are folded; System status is about half as long. `/siem/summary` timeline adds `severe`.
+
 - SOAR automation centre (`/automation`): response rules (attack, device down, new incident, AI threat → incident,
   reputation check, playbook, notification, firewall block proposal for approval), five one-click templates, a run log
   with every step, a queue of everything waiting for a person and the state of every connected system and device.

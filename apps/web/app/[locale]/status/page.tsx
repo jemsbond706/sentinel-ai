@@ -14,6 +14,11 @@ import { ServersPanel } from "../../servers-panel";
 import { liveCopy } from "../../live-copy";
 import { loadLive } from "../../live-data";
 import { SystemMap, type SystemFeed } from "../../system-map";
+import { loadSiem } from "../../directions";
+import { loadAlerts, isOk } from "../../api";
+import { ActivityChart, RecentEvents } from "../../glance";
+import { glanceCopy } from "../../glance-copy";
+import { fill } from "../../zone-hero";
 
 /** System status zone. Simple mode leads with the health picture; Professional and Expert lead with the sections. */
 export default async function Status({ params }: { params: Promise<{ locale: string }> }) {
@@ -21,10 +26,21 @@ export default async function Status({ params }: { params: Promise<{ locale: str
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [data, live] = await Promise.all([
+  const [data, live, siem, alerts] = await Promise.all([
     loadDashboard({ history: mode === "professional", topology: mode === "expert", mode }),
-    loadLive<SystemFeed>("/live/system"),
+    loadLive<SystemFeed>("/live/system"), loadSiem(), loadAlerts(),
   ]);
+  const g = glanceCopy[locale];
+  // At a glance: problems per hour and the latest open problems and unanswered devices.
+  const glance = siem.state === "ok" && (
+    <div className="glance-grid">
+      <ActivityChart locale={locale} timeline={siem.data.timeline} kind="system" />
+      <RecentEvents locale={locale} problems={siem.data.open_problems.slice(0, 6)}
+        extra={(isOk(alerts) ? alerts.data : []).filter((a) => !a.resolved_at).slice(0, 6).map((a) => ({
+          at: a.opened_at, tone: "critical" as const, tag: g.tags.problem, text: fill(g.alertText, { device: a.device_name }), href: `/${locale}/alerts`,
+        }))} />
+    </div>
+  );
   const map = live && <SystemMap locale={locale} initial={live} t={liveCopy[locale].system} common={liveCopy[locale].common} />;
   return (
     <AppShell locale={locale as Locale}>
@@ -32,14 +48,18 @@ export default async function Status({ params }: { params: Promise<{ locale: str
         // Simple mode: the friendly health picture comes first, then where to go, then what is missing.
         <Direction locale={locale} id="status" after={<><ConnectPanel locale={locale} /><ServersPanel locale={locale} /></>}>
           {map}
+          {glance}
           <EasyDashboard locale={locale} d={data} />
         </Direction>
       ) : (
         <Direction locale={locale} id="status" after={<>
-          {mode === "expert" ? <ExpertDashboard locale={locale} d={data} /> : <ProDashboard locale={locale} d={data} />}
-          <ServersPanel locale={locale} />
+          <details className="glance-details" open={mode === "expert"}>
+            <summary>{g.details}</summary>
+            {mode === "expert" ? <ExpertDashboard locale={locale} d={data} /> : <ProDashboard locale={locale} d={data} />}
+            <ServersPanel locale={locale} />
+          </details>
           <ConnectPanel locale={locale} />
-        </>}>{map}</Direction>
+        </>}>{glance}{map}</Direction>
       )}
     </AppShell>
   );

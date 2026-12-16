@@ -18,6 +18,7 @@ import { ThreatMap, type GeoFeed } from "../../threat-map";
 import { threatMapCopy } from "../../threat-map-copy";
 import { threatLevel } from "../../ops-console";
 import { OpsConsole, ZoneBoot } from "../../ops-console-view";
+import { ActivityChart, RecentEvents } from "../../glance";
 
 const band = { good: "healthy", fair: "attention", poor: "critical" } as const;
 
@@ -30,7 +31,7 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
   const k = homeCopy[locale].blueKpi;
   const s = homeCopy[locale].securityKpi;
   const h = zonesCopy[locale].hero.blue;
-  const [incidents, siem, syslog, security, geo] = await Promise.all([loadActiveIncidents(1), loadSiem(), loadSyslog(), load<SecuritySummary>("/dashboard/security"), loadLive<GeoFeed>("/siem/geo?hours=24")]);
+  const [incidents, siem, syslog, security, geo] = await Promise.all([loadActiveIncidents(6), loadSiem(), loadSyslog(), load<SecuritySummary>("/dashboard/security"), loadLive<GeoFeed>("/siem/geo?hours=24")]);
   const tm = threatMapCopy[locale];
   const common = liveCopy[locale].common;
   const stats = incidents.state === "ok" ? incidents.data.stats : null;
@@ -63,6 +64,21 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
     <AppShell locale={locale}>
       <Direction locale={locale} id="blue" after={<KnowledgeAsk locale={locale} category="cyber_defense" title={k.ask} />}>
         {hero}
+        <dl className="sec-kpis">
+          <div className="sec-kpi tone-high"><dt>{k.queue}</dt><dd><Value locale={locale} got={incidents} pick={stat("active")} /></dd></div>
+          <div className="sec-kpi tone-critical"><dt>{s.critical}</dt><dd><Value locale={locale} got={incidents} pick={stat("critical")} /></dd></div>
+          <div className="sec-kpi tone-medium"><dt>{k.untriaged}</dt><dd><Value locale={locale} got={incidents} pick={stat("open")} /></dd></div>
+          <div className="sec-kpi tone-critical"><dt>{s.siemAttacks}</dt><dd><Value locale={locale} got={siem} pick={attacks} /></dd></div>
+          <div className="sec-kpi tone-high"><dt>{s.siemAttackers}</dt><dd><Value locale={locale} got={siem} pick={() => siem.state === "ok" && siem.data.attackers.length} /></dd></div>
+          <div className="sec-kpi tone-ok"><dt>{k.resolved}</dt><dd><Value locale={locale} got={incidents} pick={stat("resolved_30d")} /></dd></div>
+        </dl>
+        {siem.state === "ok" && (
+          <div className="glance-grid">
+            <ActivityChart locale={locale} timeline={siem.data.timeline} />
+            <RecentEvents locale={locale} incidents={incidents.state === "ok" ? incidents.data.incidents : []}
+              attackers={siem.data.attackers.slice(0, 5)} problems={siem.data.open_problems.slice(0, 5)} />
+          </div>
+        )}
         <ZoneBoot zone="blue" locale={locale} values={{ level: level ?? 5, incidents: stats?.active ?? 0 }} />
         {geo && (
           <section className="live-map blue-map" aria-labelledby="blue-map-title">
@@ -75,14 +91,6 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
           </section>
         )}
         <OpsConsole zone="blue" locale={locale} level={level} fullscreenLabels={{ on: common.fullscreen, off: common.exitFullscreen }} />
-        {mode !== "easy" && <dl className="sec-kpis">
-          <div className="sec-kpi tone-high"><dt>{k.queue}</dt><dd><Value locale={locale} got={incidents} pick={stat("active")} /></dd></div>
-          <div className="sec-kpi tone-critical"><dt>{s.critical}</dt><dd><Value locale={locale} got={incidents} pick={stat("critical")} /></dd></div>
-          <div className="sec-kpi tone-medium"><dt>{k.untriaged}</dt><dd><Value locale={locale} got={incidents} pick={stat("open")} /></dd></div>
-          <div className="sec-kpi tone-critical"><dt>{s.siemAttacks}</dt><dd><Value locale={locale} got={siem} pick={attacks} /></dd></div>
-          <div className="sec-kpi tone-high"><dt>{s.siemAttackers}</dt><dd><Value locale={locale} got={siem} pick={() => siem.state === "ok" && siem.data.attackers.length} /></dd></div>
-          <div className="sec-kpi tone-ok"><dt>{k.resolved}</dt><dd><Value locale={locale} got={incidents} pick={stat("resolved_30d")} /></dd></div>
-        </dl>}
         {mode !== "easy" && received === 0 && <p className="banner stale" role="status"><strong>{s.telemetry}:</strong> {s.siemMissing}</p>}
       </Direction>
     </AppShell>

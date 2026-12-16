@@ -1,0 +1,58 @@
+import type { Locale } from "./messages";
+
+const en = {
+  activity: "Attacks and problems · last 24 hours",
+  activityHint: "Each column is one hour. Taller means more; red is the dangerous part.",
+  severe: "Critical / high attacks", otherAttacks: "Other attacks", problems: "Device problems", logs: "Log messages",
+  quiet: "Quiet: nothing in the last 24 hours.",
+  table: "Show as a table", hour: "Hour (UTC)", total: "Total",
+  recent: "What happened lately",
+  recentEmpty: "Nothing new.",
+  tags: { incident: "incident", attacker: "attacker", problem: "device", finding: "finding", scan: "check", ai: "AI" },
+  attackFrom: "{ip}{cc}: {n} attacks ({names})",
+  allSections: "All sections of this zone",
+  surface: "Attack surface coverage", surfaceHint: "Every asset should be in scope and tested at least every 90 days.",
+  tested: "Tested in 90 days", untested: "In scope, not tested", outOfScope: "Out of scope", assetsWord: "assets",
+  risky: "Riskiest targets", riskyEmpty: "No open findings on any target.", findingsWord: "open findings", neverTested: "never tested", daysAgo: "tested {n} days ago",
+  vulnText: "{ref} {title}{asset}",
+  problemsTitle: "Device problems · last 24 hours", problemsHint: "Links, VPN, power, CPU, disk and other faults the devices reported in their logs, per hour.",
+  alertText: "{device} is not answering", details: "Detailed figures",
+};
+type Copy = typeof en;
+const uz: Copy = {
+  activity: "Hujumlar va muammolar · so‘nggi 24 soat",
+  activityHint: "Har bir ustun — bir soat. Qanchalik baland bo‘lsa, shuncha ko‘p; qizil — xavfli qismi.",
+  severe: "Kritik / yuqori hujumlar", otherAttacks: "Boshqa hujumlar", problems: "Qurilma muammolari", logs: "Log xabarlari",
+  quiet: "Tinch: so‘nggi 24 soatda hech narsa yo‘q.",
+  table: "Jadval ko‘rinishida", hour: "Soat (UTC)", total: "Jami",
+  recent: "So‘nggi voqealar",
+  recentEmpty: "Yangi narsa yo‘q.",
+  tags: { incident: "insident", attacker: "hujumchi", problem: "qurilma", finding: "topilma", scan: "tekshiruv", ai: "AI" },
+  attackFrom: "{ip}{cc}: {n} ta hujum ({names})",
+  allSections: "Bu zonaning barcha bo‘limlari",
+  surface: "Hujum yuzasi qamrovi", surfaceHint: "Har bir aktiv ruxsat doirasida bo‘lishi va kamida 90 kunda bir tekshirilishi kerak.",
+  tested: "90 kunda tekshirilgan", untested: "Doirada, tekshirilmagan", outOfScope: "Doiradan tashqarida", assetsWord: "aktiv",
+  risky: "Eng xavfli nishonlar", riskyEmpty: "Hech bir nishonda ochiq topilma yo‘q.", findingsWord: "ochiq topilma", neverTested: "hech tekshirilmagan", daysAgo: "{n} kun oldin tekshirilgan",
+  vulnText: "{ref} {title}{asset}",
+  problemsTitle: "Qurilma muammolari · so‘nggi 24 soat", problemsHint: "Qurilmalar loglarida xabar bergan kanal, VPN, quvvat, CPU, disk va boshqa nosozliklar, soatlar bo‘yicha.",
+  alertText: "{device} javob bermayapti", details: "Batafsil ko‘rsatkichlar",
+};
+const ru: Copy = {
+  activity: "Атаки и проблемы · последние 24 часа",
+  activityHint: "Каждый столбец — один час. Чем выше, тем больше; красное — опасная часть.",
+  severe: "Критические / высокие атаки", otherAttacks: "Прочие атаки", problems: "Проблемы устройств", logs: "Сообщения журналов",
+  quiet: "Тихо: за последние 24 часа ничего.",
+  table: "Показать таблицей", hour: "Час (UTC)", total: "Всего",
+  recent: "Что произошло недавно",
+  recentEmpty: "Ничего нового.",
+  tags: { incident: "инцидент", attacker: "атакующий", problem: "устройство", finding: "находка", scan: "проверка", ai: "AI" },
+  attackFrom: "{ip}{cc}: атак — {n} ({names})",
+  allSections: "Все разделы этой зоны",
+  surface: "Охват поверхности атаки", surfaceHint: "Каждый актив должен быть в области и проверяться не реже раза в 90 дней.",
+  tested: "Проверено за 90 дней", untested: "В области, не проверено", outOfScope: "Вне области", assetsWord: "активов",
+  risky: "Самые рискованные цели", riskyEmpty: "Ни у одной цели нет открытых находок.", findingsWord: "открытых находок", neverTested: "не проверялся", daysAgo: "проверен {n} дн. назад",
+  vulnText: "{ref} {title}{asset}",
+  problemsTitle: "Проблемы устройств · последние 24 часа", problemsHint: "Каналы, VPN, питание, CPU, диск и другие сбои, о которых устройства сообщили в журналах, по часам.",
+  alertText: "{device} не отвечает", details: "Подробные показатели",
+};
+export const glanceCopy: Record<Locale, Copy> = { en, uz, ru };
