@@ -63,6 +63,7 @@ def summary(member: Member, hours: int = Query(24, ge=1, le=720)) -> dict:
             timeline = cursor.execute(
                 """SELECT date_trunc('hour', occurred_at) AS hour,
                           count(*) FILTER (WHERE family = 'attack') AS attacks,
+                          count(*) FILTER (WHERE family = 'attack' AND severity IN ('critical', 'high')) AS severe,
                           count(*) FILTER (WHERE family = 'system' AND state = 'problem') AS problems
                    FROM security_events
                    WHERE org_id = %(o)s AND occurred_at > now() - make_interval(hours => %(h)s)

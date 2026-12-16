@@ -13,6 +13,9 @@ import { navEntries } from "./shell/nav";
 import { Icon } from "./shell/Icon";
 import { zoneIds, zones, type ZoneId } from "./zones";
 import { zonesCopy } from "./zones-copy";
+import { CoveragePanel, type CoverageFeed } from "./coverage-panel";
+import { liveCopy } from "./live-copy";
+import { loadLive } from "./live-data";
 
 type Stat = { label: string; value: number | null; warn?: boolean };
 
@@ -21,10 +24,11 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources] = await Promise.all([
+  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources, coverage] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
     loadAiOverview(), loadAiStatus(), loadAgent(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
+    loadLive<CoverageFeed>("/live/coverage"),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
   const nextSource = sources?.find((r) => r.state === "missing");
@@ -103,6 +107,7 @@ export async function NazarHome({ locale }: { locale: Locale }) {
           );
         })}
       </ul>
+      {coverage && <CoveragePanel locale={locale} initial={coverage} t={liveCopy[locale].coverage} />}
       <AttentionFeed locale={locale} alerts={isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at) : []}
         incidents={ok(incidents)?.incidents ?? []} />
     </div>

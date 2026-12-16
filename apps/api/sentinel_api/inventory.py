@@ -231,8 +231,13 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
                 resolve_alert(
                     connection, member.org_id, asset_id, "retired", member.actor_id
                 )
+                # Readings of the old address must not describe the new one.
                 connection.execute(
                     "DELETE FROM monitoring_samples WHERE org_id = %s AND asset_id = %s",
+                    (member.org_id, asset_id),
+                )
+                connection.execute(
+                    "DELETE FROM asset_snmp_facts WHERE org_id = %s AND asset_id = %s",
                     (member.org_id, asset_id),
                 )
     except UniqueViolation as error:

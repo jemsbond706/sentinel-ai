@@ -12,17 +12,18 @@ Security model (docs/COLLECTOR_AGENT.md):
 """
 
 import hashlib
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import scope_policy
+from . import scope_policy, vendors
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
@@ -47,10 +48,24 @@ router = APIRouter(
     route_class=BoundedBodyRoute,
     dependencies=[Depends(no_cache)],
 )
+AGENT_BODY_BYTES = 256 * 1024
+
+
+class AgentBodyRoute(BoundedBodyRoute):
+    """A results batch (up to MAX_RESULTS samples, some with SNMP values) is larger than a form.
+
+    Only /results gets the large limit: /enroll is unauthenticated and carries a token and a host name."""
+
+    def __init__(self, path: str, *args, **kwargs):
+        super().__init__(path, *args, **kwargs)
+        if self.path.endswith("/results"):
+            self.limit = AGENT_BODY_BYTES
+
+
 agent_router = APIRouter(
     prefix="/collector-agent",
     tags=["collector agent"],
-    route_class=BoundedBodyRoute,
+    route_class=AgentBodyRoute,
     dependencies=[Depends(no_cache)],
 )
 
@@ -137,9 +152,13 @@ def collector_rows(cursor, org_id, collector_id=None) -> list[dict]:
     ).fetchall()
     targets = cursor.execute(
         """SELECT t.collector_id, a.id AS asset_id, a.name, host(a.address) AS address,
-                  s.reachable, s.latency_ms, s.observed_at
+                  s.reachable, s.latency_ms, s.observed_at,
+                  f.ok AS snmp_ok, f.version AS snmp_version, f.error AS snmp_error, f.sys_name, f.vendor,
+                  f.uptime_seconds, f.observed_at AS snmp_observed_at
            FROM collector_agent_targets t
            JOIN assets a ON a.org_id = t.org_id AND a.id = t.asset_id
+           LEFT JOIN asset_snmp_facts f
+             ON f.org_id = a.org_id AND f.asset_id = a.id AND f.collector_id = t.collector_id
            LEFT JOIN LATERAL (
                SELECT reachable, latency_ms, observed_at FROM monitoring_samples
                WHERE org_id = a.org_id AND asset_id = a.id AND collector_id = t.collector_id
@@ -150,6 +169,9 @@ def collector_rows(cursor, org_id, collector_id=None) -> list[dict]:
     ).fetchall()
     by_collector: dict = {}
     for target in targets:
+        target["vendor_label"] = (
+            vendors.LABELS.get(target["vendor"]) if target["vendor"] else None
+        )
         by_collector.setdefault(target.pop("collector_id"), []).append(target)
     now = datetime.now(UTC)
     for row in rows:
@@ -529,6 +551,84 @@ def tasks(agent: CurrentAgent):
     }
 
 
+OBJECT_ID = re.compile(r"\.?[0-9][0-9.]{0,127}")
+
+
+class SnmpResult(BaseModel):
+    """System values one agent read over SNMP. Never credentials: the agent keeps those."""
+
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    version: Literal["v2c", "v3"]
+    error: Literal["timeout", "auth", "error", "unavailable"] | None = None
+    sys_name: str | None = Field(default=None, max_length=255)
+    sys_descr: str | None = Field(default=None, max_length=500)
+    sys_object_id: str | None = None
+    uptime_seconds: int | None = Field(default=None, ge=0, le=10**10)
+
+    @field_validator("sys_object_id", mode="before")
+    @classmethod
+    def object_id_or_none(cls, value):
+        """A device that answers sysObjectID with something that is not an OID loses only that value.
+
+        Rejecting it would fail the whole batch, and the agent would resend the same batch every cycle."""
+        if isinstance(value, str) and OBJECT_ID.fullmatch(value):
+            return value
+        return None
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if self.ok == (self.error is not None):
+            raise ValueError("ok and error disagree")
+        return self
+
+
+def clean_text(value: str | None) -> str | None:
+    """Printable text only: a device's sysDescr is shown to people."""
+    if value is None:
+        return None
+    text = "".join(c if c.isprintable() else " " for c in value)
+    return " ".join(text.split()) or None
+
+
+def save_snmp(
+    connection, org_id, asset_id, collector_id, observed_at, snmp: SnmpResult
+) -> None:
+    descr, name = clean_text(snmp.sys_descr), clean_text(snmp.sys_name)
+    object_id = snmp.sys_object_id.lstrip(".") if snmp.sys_object_id else None
+    vendor = vendors.identify(object_id, descr) if snmp.ok else None
+    connection.execute(
+        """INSERT INTO asset_snmp_facts AS f (org_id, asset_id, collector_id, observed_at, ok, version, error,
+               sys_name, sys_descr, sys_object_id, uptime_seconds, vendor, last_ok_at)
+           VALUES (%(org)s, %(asset)s, %(collector)s, %(at)s, %(ok)s, %(version)s, %(error)s,
+               %(name)s, %(descr)s, %(oid)s, %(uptime)s, %(vendor)s, CASE WHEN %(ok)s THEN %(at)s END)
+           ON CONFLICT (org_id, asset_id) DO UPDATE SET
+               collector_id = excluded.collector_id, observed_at = excluded.observed_at, ok = excluded.ok,
+               version = excluded.version, error = excluded.error,
+               sys_name = CASE WHEN excluded.ok THEN excluded.sys_name ELSE f.sys_name END,
+               sys_descr = CASE WHEN excluded.ok THEN excluded.sys_descr ELSE f.sys_descr END,
+               sys_object_id = CASE WHEN excluded.ok THEN excluded.sys_object_id ELSE f.sys_object_id END,
+               uptime_seconds = CASE WHEN excluded.ok THEN excluded.uptime_seconds ELSE f.uptime_seconds END,
+               vendor = CASE WHEN excluded.ok THEN excluded.vendor ELSE f.vendor END,
+               last_ok_at = CASE WHEN excluded.ok THEN excluded.observed_at ELSE f.last_ok_at END
+           WHERE f.observed_at < excluded.observed_at""",
+        {
+            "org": org_id,
+            "asset": asset_id,
+            "collector": collector_id,
+            "at": observed_at,
+            "ok": snmp.ok,
+            "version": snmp.version,
+            "error": snmp.error,
+            "name": name,
+            "descr": descr,
+            "oid": object_id,
+            "uptime": snmp.uptime_seconds,
+            "vendor": vendor,
+        },
+    )
+
+
 class Result(BaseModel):
     model_config = ConfigDict(extra="forbid")
     asset_id: UUID
@@ -536,6 +636,7 @@ class Result(BaseModel):
     latency_ms: int | None = Field(default=None, ge=0, le=60000)
     observed_at: datetime
     error: str | None = Field(default=None, pattern="^(unreachable|timeout)$")
+    snmp: SnmpResult | None = None
 
     @field_validator("observed_at")
     @classmethod
@@ -585,6 +686,15 @@ def results(payload: ResultsInput, agent: CurrentAgent):
                     duplicates += 1
                     continue
                 accepted += 1
+                if result.snmp is not None:
+                    save_snmp(
+                        connection,
+                        agent.org_id,
+                        asset_id,
+                        agent.id,
+                        result.observed_at,
+                        result.snmp,
+                    )
                 event = observe(
                     connection,
                     agent.org_id,

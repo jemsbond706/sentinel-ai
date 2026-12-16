@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import mitre, threat_intel
+from . import assessment, automation, mitre, threat_intel
 from .activity import write_event
 from .auth import no_cache
 from .inventory import Admin, Member
@@ -333,8 +333,17 @@ def run_once() -> None:
             )
             note_recoveries(connection, org_id)
             expire_proposals(connection, org_id)
+        with connect_postgres() as connection:
+            fired = automation.run_rules(connection, org_id)
         if opened:
             log(f"opened {opened} incident(s)")
+        if fired:
+            log(f"automation: {fired} rule run(s)")
+    # Continuous assessment covers every organization, also those without syslog.
+    with connect_postgres() as connection:
+        assessed = assessment.run_due(connection)
+    if assessed:
+        log(f"assessment: {assessed} organization(s) re-assessed")
 
 
 # ---------- firewall commands for an approved block (shown to people, never executed by Nazar) ----------

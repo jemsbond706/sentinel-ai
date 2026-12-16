@@ -1,0 +1,208 @@
+import type { Locale } from "./messages";
+
+export const triggers = ["attack", "device_down", "incident", "ai_threat"] as const;
+export const actions = ["incident", "enrich", "playbook", "notify", "propose_block"] as const;
+export const severities = ["low", "medium", "high", "critical"] as const;
+export const results = ["created", "enabled", "disabled", "deleted", "name_taken", "too_many_rules", "invalid", "error"] as const;
+export type Trigger = (typeof triggers)[number];
+export type Action = (typeof actions)[number];
+export type Result = (typeof results)[number];
+export const isResult = (value: unknown): value is Result => typeof value === "string" && (results as readonly string[]).includes(value);
+
+const en = {
+  title: "SOAR — automation centre",
+  intro: "Everything that runs on its own, in one place: your response rules, what they did, what waits for a person, and every connected system and device.",
+  kpi: { rules: "Active rules", runs: "Runs in 24 h", waiting: "Waiting for approval", failed: "Failed in 7 days" },
+  queue: "Waiting for a person",
+  queueHint: "Automation never does these on its own. Open each one and decide.",
+  queueItems: {
+    block_proposals: "Block proposals for attacker addresses", scope_drafts: "Scope authorizations to approve",
+    incidents_untriaged: "New incidents to take on", alerts_unacknowledged: "Device alerts not acknowledged",
+    ai_threats: "Open AI threats", findings_to_confirm: "Pentest findings to confirm",
+  },
+  queueEmpty: "Nothing is waiting. 👍",
+  channels: "Connected systems and devices",
+  channelsHint: "Where Nazar gets its data and how it reaches you. Grey means not connected yet: press it to connect.",
+  ch: {
+    devices: "Devices in the inventory", collectors: "Collector agents online", logs: "Log sources sending",
+    telegram: "Telegram chats", ai: "AI assistant", aiFirewall: "AI Firewall", agent: "AI agent, 7 days", webscans: "Web checks, 30 days",
+  },
+  chValue: { on: "connected", off: "not set up", agent: "{incidents} incidents · {proposals} proposals", modes: { monitor: "monitoring", enforce: "blocking", off: "off" } as Record<string, string> },
+  rules: "Rules",
+  rulesHint: "When something happens, Nazar does the chosen steps at once, day and night. Blocking an address always waits for an administrator.",
+  noRules: "No rules yet. Add a ready-made one below in one click.",
+  when: "When", then: "Then", fired: "fired {n} times", lastFired: "last {when}", never: "not fired yet",
+  enable: "Turn on", disable: "Turn off", remove: "Delete", removeConfirm: "Delete this rule",
+  on: "on", off: "off",
+  templates: "Ready-made rules",
+  templateNames: {
+    critical_attack: "Critical attack → incident, check reputation, notify, propose a block",
+    brute_force: "Password guessing (20+ attempts) → incident and account playbook, propose a block",
+    device_down: "Device stops answering → incident and notification",
+    critical_incident: "Critical incident → notify the team",
+    ai_threat: "AI threat (prompt injection, data leak) → incident and notification",
+  } as Record<string, string>,
+  add: "Add",
+  added: "added",
+  custom: "Your own rule",
+  name: "Name", trigger: "When", severity: "Severity at least", minEvents: "At least this many events", stepsLabel: "Then do",
+  playbook: "Playbook", create: "Create rule", preview: "Would have fired in the last 24 h",
+  triggers: {
+    attack: "Attack in the firewall logs (per attacker address)", device_down: "A device stops answering",
+    incident: "A new incident", ai_threat: "An AI threat (AI Firewall)",
+  } satisfies Record<Trigger, string>,
+  actions: {
+    incident: "Open an incident with the evidence", enrich: "Check the address reputation (blocklists)",
+    playbook: "Start a response playbook", notify: "Notify (Telegram, activity log)",
+    propose_block: "Prepare a firewall block — an administrator approves",
+  } satisfies Record<Action, string>,
+  severities: { low: "low", medium: "medium", high: "high", critical: "critical" },
+  runs: "What automation did", time: "Time", rule: "Rule", subject: "On what", status: "Result",
+  runsEmpty: "No runs yet. Rules are checked every few seconds.",
+  runStatus: { done: "done", waiting_approval: "waiting for approval", partial: "partly done", failed: "failed" } as Record<string, string>,
+  stepResult: { done: "✓", skipped: "–", waiting: "⏳", failed: "✗" } as Record<string, string>,
+  stepDetail: { "already proposed": "already proposed", "no record": "no record in blocklists", "internal or unknown": "internal address",
+    "no incident": "no incident", "internal address: investigate": "internal address: investigate it", "known benign service": "known benign service",
+    "already open": "already open" } as Record<string, string>,
+  viewer: "Only an administrator can change rules.",
+  safety: "Safe by design: rules act inside Nazar. Nazar never logs in to your devices; firewall commands are prepared for a person to apply.",
+  results: {
+    created: "Rule created.", enabled: "Rule turned on.", disabled: "Rule turned off.", deleted: "Rule deleted.",
+    name_taken: "A rule with this name already exists.", too_many_rules: "Too many rules (50 at most).",
+    invalid: "These steps do not fit this trigger.", error: "Could not save. Try again.",
+  } satisfies Record<Result, string>,
+  error: "Automation data is unavailable right now.",
+};
+type Copy = typeof en;
+
+const uz: Copy = {
+  title: "SOAR — avtomatlashtirish markazi",
+  intro: "O‘zi ishlaydigan hamma narsa bir joyda: javob qoidalaringiz, ular nima qilgani, inson qarorini kutayotganlar va barcha ulangan tizim hamda qurilmalar.",
+  kpi: { rules: "Faol qoidalar", runs: "24 soatda ishladi", waiting: "Tasdiq kutmoqda", failed: "7 kunda xato" },
+  queue: "Inson qarorini kutmoqda",
+  queueHint: "Avtomatika bularni o‘zi qilmaydi. Har birini ochib, qaror qiling.",
+  queueItems: {
+    block_proposals: "Hujumchi manzilini bloklash takliflari", scope_drafts: "Tasdiqlanishi kerak bo‘lgan ruxsat doiralari",
+    incidents_untriaged: "Qabul qilinmagan yangi insidentlar", alerts_unacknowledged: "Tasdiqlanmagan qurilma ogohlantirishlari",
+    ai_threats: "Ochiq AI tahdidlari", findings_to_confirm: "Tasdiqlanishi kerak bo‘lgan pentest topilmalari",
+  },
+  queueEmpty: "Hech narsa kutmayapti. 👍",
+  channels: "Ulangan tizimlar va qurilmalar",
+  channelsHint: "Nazar ma’lumotni qayerdan oladi va sizga qanday yetkazadi. Kulrang — hali ulanmagan: ulash uchun bosing.",
+  ch: {
+    devices: "Inventardagi qurilmalar", collectors: "Ishlayotgan kollektor agentlar", logs: "Log yuborayotgan manbalar",
+    telegram: "Telegram chatlar", ai: "AI yordamchi", aiFirewall: "AI Firewall", agent: "AI agent, 7 kun", webscans: "Veb tekshiruvlar, 30 kun",
+  },
+  chValue: { on: "ulangan", off: "sozlanmagan", agent: "{incidents} insident · {proposals} taklif", modes: { monitor: "kuzatish", enforce: "bloklash", off: "o‘chiq" } },
+  rules: "Qoidalar",
+  rulesHint: "Biror narsa sodir bo‘lganda Nazar tanlangan qadamlarni darhol, kechayu kunduz bajaradi. Manzilni bloklash har doim administrator tasdig‘ini kutadi.",
+  noRules: "Hali qoida yo‘q. Quyidan tayyor qoidani bir bosishda qo‘shing.",
+  when: "Qachon", then: "Nima qiladi", fired: "{n} marta ishladi", lastFired: "oxirgisi {when}", never: "hali ishlamagan",
+  enable: "Yoqish", disable: "O‘chirish", remove: "O‘chirib tashlash", removeConfirm: "Qoidani o‘chirib tashlash",
+  on: "yoqilgan", off: "o‘chiq",
+  templates: "Tayyor qoidalar",
+  templateNames: {
+    critical_attack: "Kritik hujum → insident, obro‘sini tekshirish, xabar berish, bloklashni taklif qilish",
+    brute_force: "Parol terish (20+ urinish) → insident va hisob playbook’i, bloklashni taklif qilish",
+    device_down: "Qurilma javob bermay qoldi → insident va xabar",
+    critical_incident: "Kritik insident → jamoaga xabar",
+    ai_threat: "AI tahdidi (prompt injection, ma’lumot sizishi) → insident va xabar",
+  },
+  add: "Qo‘shish",
+  added: "qo‘shilgan",
+  custom: "O‘z qoidangiz",
+  name: "Nomi", trigger: "Qachon", severity: "Darajasi kamida", minEvents: "Kamida shuncha hodisa", stepsLabel: "Nima qilsin",
+  playbook: "Playbook", create: "Qoida yaratish", preview: "Oxirgi 24 soatda ishlagan bo‘lardi",
+  triggers: {
+    attack: "Firewall loglarida hujum (har bir hujumchi manzil bo‘yicha)", device_down: "Qurilma javob bermay qoldi",
+    incident: "Yangi insident", ai_threat: "AI tahdidi (AI Firewall)",
+  },
+  actions: {
+    incident: "Dalillar bilan insident ochish", enrich: "Manzil obro‘sini tekshirish (qora ro‘yxatlar)",
+    playbook: "Javob playbook’ini boshlash", notify: "Xabar berish (Telegram, faoliyat jurnali)",
+    propose_block: "Firewall’da bloklashni tayyorlash — administrator tasdiqlaydi",
+  },
+  severities: { low: "past", medium: "o‘rta", high: "yuqori", critical: "kritik" },
+  runs: "Avtomatika nima qildi", time: "Vaqt", rule: "Qoida", subject: "Nimaga", status: "Natija",
+  runsEmpty: "Hali ishga tushmagan. Qoidalar har bir necha soniyada tekshiriladi.",
+  runStatus: { done: "bajarildi", waiting_approval: "tasdiq kutmoqda", partial: "qisman", failed: "xato" },
+  stepResult: { done: "✓", skipped: "–", waiting: "⏳", failed: "✗" },
+  stepDetail: { "already proposed": "allaqachon taklif qilingan", "no record": "qora ro‘yxatlarda yo‘q", "internal or unknown": "ichki manzil",
+    "no incident": "insident yo‘q", "internal address: investigate": "ichki manzil: tekshiring", "known benign service": "ma’lum xavfsiz xizmat",
+    "already open": "allaqachon ochiq" },
+  viewer: "Qoidalarni faqat administrator o‘zgartira oladi.",
+  safety: "Xavfsiz: qoidalar Nazar ichida ishlaydi. Nazar qurilmalaringizga kirmaydi; firewall buyruqlari inson qo‘llashi uchun tayyorlanadi.",
+  results: {
+    created: "Qoida yaratildi.", enabled: "Qoida yoqildi.", disabled: "Qoida o‘chirildi.", deleted: "Qoida o‘chirib tashlandi.",
+    name_taken: "Bu nomdagi qoida allaqachon bor.", too_many_rules: "Qoidalar juda ko‘p (ko‘pi bilan 50).",
+    invalid: "Bu qadamlar shu hodisaga mos emas.", error: "Saqlab bo‘lmadi. Qayta urinib ko‘ring.",
+  },
+  error: "Avtomatika ma’lumotlari hozir mavjud emas.",
+};
+
+const ru: Copy = {
+  title: "SOAR — центр автоматизации",
+  intro: "Всё, что работает само, в одном месте: ваши правила реагирования, что они сделали, что ждёт решения человека, и все подключённые системы и устройства.",
+  kpi: { rules: "Активные правила", runs: "Запусков за 24 ч", waiting: "Ждут утверждения", failed: "Ошибок за 7 дней" },
+  queue: "Ждёт решения человека",
+  queueHint: "Автоматика не делает этого сама. Откройте каждый пункт и примите решение.",
+  queueItems: {
+    block_proposals: "Предложения заблокировать адрес атакующего", scope_drafts: "Разрешения на утверждение",
+    incidents_untriaged: "Новые инциденты без исполнителя", alerts_unacknowledged: "Неподтверждённые оповещения устройств",
+    ai_threats: "Открытые AI-угрозы", findings_to_confirm: "Находки пентеста на подтверждение",
+  },
+  queueEmpty: "Ничего не ждёт. 👍",
+  channels: "Подключённые системы и устройства",
+  channelsHint: "Откуда Nazar получает данные и как сообщает вам. Серый — ещё не подключено: нажмите, чтобы подключить.",
+  ch: {
+    devices: "Устройства в инвентаре", collectors: "Агенты-коллекторы онлайн", logs: "Источники журналов",
+    telegram: "Чаты Telegram", ai: "AI-ассистент", aiFirewall: "AI Firewall", agent: "AI-агент, 7 дней", webscans: "Веб-проверки, 30 дней",
+  },
+  chValue: { on: "подключено", off: "не настроено", agent: "{incidents} инцидентов · {proposals} предложений", modes: { monitor: "наблюдение", enforce: "блокировка", off: "выключен" } },
+  rules: "Правила",
+  rulesHint: "Когда что-то происходит, Nazar сразу выполняет выбранные шаги, днём и ночью. Блокировка адреса всегда ждёт администратора.",
+  noRules: "Правил пока нет. Добавьте готовое ниже одним нажатием.",
+  when: "Когда", then: "Что делать", fired: "сработало {n} раз", lastFired: "последний раз {when}", never: "ещё не срабатывало",
+  enable: "Включить", disable: "Выключить", remove: "Удалить", removeConfirm: "Удалить правило",
+  on: "включено", off: "выключено",
+  templates: "Готовые правила",
+  templateNames: {
+    critical_attack: "Критическая атака → инцидент, проверка репутации, оповещение, предложение блокировки",
+    brute_force: "Подбор пароля (20+ попыток) → инцидент и сценарий для учётных записей, предложение блокировки",
+    device_down: "Устройство не отвечает → инцидент и оповещение",
+    critical_incident: "Критический инцидент → оповестить команду",
+    ai_threat: "AI-угроза (prompt injection, утечка данных) → инцидент и оповещение",
+  },
+  add: "Добавить",
+  added: "добавлено",
+  custom: "Своё правило",
+  name: "Название", trigger: "Когда", severity: "Уровень не ниже", minEvents: "Не меньше событий", stepsLabel: "Что делать",
+  playbook: "Сценарий", create: "Создать правило", preview: "Сработало бы за последние 24 ч",
+  triggers: {
+    attack: "Атака в журналах межсетевого экрана (по адресу атакующего)", device_down: "Устройство перестало отвечать",
+    incident: "Новый инцидент", ai_threat: "AI-угроза (AI Firewall)",
+  },
+  actions: {
+    incident: "Открыть инцидент с доказательствами", enrich: "Проверить репутацию адреса (чёрные списки)",
+    playbook: "Запустить сценарий реагирования", notify: "Оповестить (Telegram, журнал действий)",
+    propose_block: "Подготовить блокировку — утверждает администратор",
+  },
+  severities: { low: "низкий", medium: "средний", high: "высокий", critical: "критический" },
+  runs: "Что сделала автоматика", time: "Время", rule: "Правило", subject: "На что", status: "Итог",
+  runsEmpty: "Запусков пока нет. Правила проверяются каждые несколько секунд.",
+  runStatus: { done: "выполнено", waiting_approval: "ждёт утверждения", partial: "частично", failed: "ошибка" },
+  stepResult: { done: "✓", skipped: "–", waiting: "⏳", failed: "✗" },
+  stepDetail: { "already proposed": "уже предложено", "no record": "нет в чёрных списках", "internal or unknown": "внутренний адрес",
+    "no incident": "нет инцидента", "internal address: investigate": "внутренний адрес: проверьте", "known benign service": "известный безопасный сервис",
+    "already open": "уже открыт" },
+  viewer: "Менять правила может только администратор.",
+  safety: "Безопасно: правила работают внутри Nazar. Nazar не входит на ваши устройства; команды для межсетевого экрана готовятся для человека.",
+  results: {
+    created: "Правило создано.", enabled: "Правило включено.", disabled: "Правило выключено.", deleted: "Правило удалено.",
+    name_taken: "Правило с таким названием уже есть.", too_many_rules: "Слишком много правил (не больше 50).",
+    invalid: "Эти шаги не подходят к этому событию.", error: "Не удалось сохранить. Попробуйте ещё раз.",
+  },
+  error: "Данные автоматизации сейчас недоступны.",
+};
+
+export const soarCopy: Record<Locale, Copy> = { en, uz, ru };

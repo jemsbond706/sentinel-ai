@@ -28,7 +28,10 @@ export const loadActiveIncidents = (limit = 5) => get<{ stats: IncidentStats; in
 export const loadVulns = () => get<{ stats: VulnStats }>("/vulnerabilities?limit=1");
 export const loadScope = () => get<{ authorizations: ScopeAuthorization[] }>("/scope/authorizations");
 export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?limit=1");
-export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: unknown[]; open_problems: unknown[] }>("/siem/summary?hours=24");
+export type SiemAttacker = { ip: string; events: number; last_seen: string; country: string | null; attacks: (string | null)[]; intel: { verdict: string } | null };
+export type SiemHour = { hour: string; attacks: number; severe: number; problems: number };
+export type SiemProblem = { id: number; occurred_at: string; severity: string; name: string; subject: string | null; device: string | null; source: string | null };
+export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: SiemAttacker[]; open_problems: SiemProblem[]; timeline: SiemHour[] }>("/siem/summary?hours=24");
 export const loadSystems = () => get<{ systems: unknown[] }>("/systems");
 export const loadAiOverview = () => get<AiOverview>("/ai-defense/overview");
 
@@ -85,8 +88,8 @@ export async function Direction({ locale, id, children, after, head }: { locale:
       </header>
       {children}
       {zone && (
-        <section className="zone-sections" aria-labelledby={`${id}-sections`}>
-          <h2 id={`${id}-sections`} className="sr-only">{z.sections}</h2>
+        <details className="zone-sections zone-sections-fold" open>
+          <summary id={`${id}-sections`}>{z.sections}</summary>
           {zones[zone].groups.map((group) => {
             const items = group.items.filter((nav) => nav !== zones[zone].hub && visibleIn(mode, nav, Boolean(navEntries[nav].planned)));
             if (!items.length) return null;
@@ -120,10 +123,10 @@ export async function Direction({ locale, id, children, after, head }: { locale:
               </div>
             );
           })}
-        </section>
+        </details>
       )}
       {after}
-      {mode === "expert" && section.planned.length > 0 && <details className="panel planned-panel">
+      {mode === "expert" && !head && section.planned.length > 0 && <details className="panel planned-panel">
         <summary>{h.planned} <span className="chip kind-chip kind-planned">{h.kinds.planned}</span></summary>
         <ul>{section.planned.map((line) => <li key={line}>{line}</li>)}</ul>
       </details>}

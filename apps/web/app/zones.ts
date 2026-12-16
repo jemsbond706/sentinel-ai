@@ -24,8 +24,8 @@ export const zones: Record<ZoneId, Zone> = {
   blue: {
     hub: "blue", path: "/blue", icon: "shield",
     groups: [
-      { id: "detect", items: ["blue", "siem", "hunting", "integrations"] },
-      { id: "respond", items: ["incidents", "playbooks"] },
+      { id: "detect", items: ["blue", "defense", "siem", "threatMap", "malware", "hunting", "integrations"] },
+      { id: "respond", items: ["soar", "incidents", "playbooks"] },
       { id: "learn", items: ["mitre", "kb", "learning"] },
     ],
   },
@@ -33,7 +33,7 @@ export const zones: Record<ZoneId, Zone> = {
     hub: "red", path: "/red", icon: "target",
     groups: [
       { id: "plan", items: ["red", "scope"] },
-      { id: "test", items: ["webscan", "pentest", "lab"] },
+      { id: "test", items: ["assessment", "controlAudit", "redteamAi", "webscan", "pentest", "lab"] },
       { id: "findings", items: ["vulns"] },
     ],
   },
@@ -66,10 +66,13 @@ export const visibleIn = (mode: Mode, id: NavId, planned: boolean) =>
 const segmentZone: Record<string, ZoneId> = {
   status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
-  blue: "blue", security: "blue", siem: "blue", hunting: "blue", integrations: "blue", incidents: "blue",
-  playbooks: "blue", mitre: "blue", kb: "blue", learning: "blue",
+  blue: "blue", security: "blue", siem: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
+  playbooks: "blue", automation: "blue", malware: "blue", mitre: "blue", kb: "blue", learning: "blue", defense: "blue",
   "ai-defense": "ai",
-  red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
+  red: "red", assessment: "red", "control-audit": "red", "redteam-ai": "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };
-export const zoneOfPath = (pathname: string): ZoneId | null => segmentZone[pathname.split("/")[2] ?? ""] ?? null;
+export const zoneOfPath = (pathname: string): ZoneId | null => {
+  const segment = pathname.split("/")[2] ?? "";
+  return Object.hasOwn(segmentZone, segment) ? segmentZone[segment] : null;
+};

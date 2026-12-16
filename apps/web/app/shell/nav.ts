@@ -2,11 +2,11 @@ import type { IconName } from "./Icon";
 
 export type NavId =
   | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
-  | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
+  | "siem" | "defense" | "redteamAi" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
-  | "aiDefense" | "aiEvents" | "aiAssets";
+  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar" | "malware" | "assessment" | "controlAudit";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -41,6 +41,8 @@ const entries = {
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },
+  defense: { id: "defense", icon: "layers", path: "/defense" },
+  threatMap: { id: "threatMap", icon: "globe", path: "/threat-map" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },
   pentest: { id: "pentest", icon: "target", path: "/pentest" },
   aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield" },
@@ -50,6 +52,11 @@ const entries = {
   learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
   lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
   agents: { id: "agents", icon: "bot", path: "/agents" },
+  soar: { id: "soar", icon: "terminal", path: "/automation" },
+  malware: { id: "malware", icon: "alert", path: "/malware" },
+  assessment: { id: "assessment", icon: "activity", path: "/assessment" },
+  controlAudit: { id: "controlAudit", icon: "shield", path: "/control-audit" },
+  redteamAi: { id: "redteamAi", icon: "bot", path: "/redteam-ai" },
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;

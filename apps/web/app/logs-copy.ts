@@ -1,7 +1,7 @@
 import type { Locale } from "./messages";
 
 export const logLevels = ["debug", "info", "warning", "error", "security"] as const;
-export const logCategories = ["auth", "inventory", "discovery", "monitoring", "collector", "ai", "knowledge", "scope", "incidents", "vulns", "syslog", "lab", "pentest", "system"] as const;
+export const logCategories = ["auth", "inventory", "discovery", "monitoring", "collector", "ai", "knowledge", "scope", "incidents", "vulns", "syslog", "lab", "pentest", "automation", "security", "system"] as const;
 export type LogLevel = (typeof logLevels)[number];
 
 export const logsCopy = {
@@ -27,7 +27,7 @@ export const logsCopy = {
     results: { cleared: "Log o‘chirildi.", error: "Amal bajarilmadi." },
     levels: { debug: "Debug", info: "Ma’lumot", warning: "Ogohlantirish", error: "Xato", security: "Xavfsizlik" },
     categories: { auth: "Kirish", inventory: "Inventar", discovery: "Discovery", monitoring: "Monitoring", collector: "Collector",
-      ai: "AI", knowledge: "Bilimlar", scope: "Ruxsat doirasi", incidents: "Incidentlar", vulns: "Zaifliklar", syslog: "Syslog", lab: "Laboratoriya", pentest: "Pentest", system: "Tizim" },
+      ai: "AI", knowledge: "Bilimlar", scope: "Ruxsat doirasi", incidents: "Incidentlar", vulns: "Zaifliklar", syslog: "Syslog", lab: "Laboratoriya", pentest: "Pentest", automation: "Avtomatlashtirish", security: "Xavfsizlik", system: "Tizim" },
   },
   ru: {
     title: "Журнал действий",
@@ -51,7 +51,7 @@ export const logsCopy = {
     results: { cleared: "Журнал удалён.", error: "Действие не выполнено." },
     levels: { debug: "Отладка", info: "Инфо", warning: "Предупреждение", error: "Ошибка", security: "Безопасность" },
     categories: { auth: "Вход", inventory: "Реестр", discovery: "Обнаружение", monitoring: "Мониторинг", collector: "Коллектор",
-      ai: "AI", knowledge: "Знания", scope: "Область", incidents: "Инциденты", vulns: "Уязвимости", syslog: "Syslog", lab: "Лаборатория", pentest: "Пентест", system: "Система" },
+      ai: "AI", knowledge: "Знания", scope: "Область", incidents: "Инциденты", vulns: "Уязвимости", syslog: "Syslog", lab: "Лаборатория", pentest: "Пентест", automation: "Автоматизация", security: "Безопасность", system: "Система" },
   },
   en: {
     title: "Activity log",
@@ -75,7 +75,7 @@ export const logsCopy = {
     results: { cleared: "Log deleted.", error: "The action failed." },
     levels: { debug: "Debug", info: "Info", warning: "Warning", error: "Error", security: "Security" },
     categories: { auth: "Sign-in", inventory: "Inventory", discovery: "Discovery", monitoring: "Monitoring", collector: "Collector",
-      ai: "AI", knowledge: "Knowledge", scope: "Scope", incidents: "Incidents", vulns: "Vulnerabilities", syslog: "Syslog", lab: "Lab", pentest: "Pentest", system: "System" },
+      ai: "AI", knowledge: "Knowledge", scope: "Scope", incidents: "Incidents", vulns: "Vulnerabilities", syslog: "Syslog", lab: "Lab", pentest: "Pentest", automation: "Automation", security: "Security", system: "System" },
   },
 } satisfies Record<Locale, unknown>;
 

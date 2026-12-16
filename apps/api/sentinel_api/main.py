@@ -23,6 +23,14 @@ from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
 from .metrics import router as metrics_router
+from .assessment import router as assessment_router
+from .automation import router as automation_router
+from .control_audit import router as control_audit_router
+from .control_audit import upload_router as control_audit_upload_router
+from .defense import router as defense_router
+from .redteam_ai import router as redteam_ai_router
+from .malware import router as malware_router
+from .malware import upload_router as malware_upload_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
 from .incidents import reference_router as incident_reference_router
@@ -34,6 +42,8 @@ from .syslog_api import router as syslog_router
 from .telegram import router as telegram_router
 from .webscan import router as webscan_router
 from .siem import router as siem_router
+from .threat_map import router as threat_map_router
+from .live_maps import router as live_maps_router
 from .agent import router as agent_router
 from .intel_api import router as intel_router
 from .kb_api import router as kb_router
@@ -87,10 +97,20 @@ app.include_router(telegram_router)
 app.include_router(metrics_router)
 app.include_router(webscan_router)
 app.include_router(siem_router)
+app.include_router(threat_map_router)
+app.include_router(live_maps_router)
 app.include_router(agent_router)
 app.include_router(intel_router)
 app.include_router(kb_router)
 app.include_router(preferences_router)
+app.include_router(automation_router)
+app.include_router(assessment_router)
+app.include_router(control_audit_upload_router)
+app.include_router(control_audit_router)
+app.include_router(malware_upload_router)
+app.include_router(malware_router)
+app.include_router(defense_router)
+app.include_router(redteam_ai_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -124,6 +144,10 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/collectors",
             "/collector-agent",
             "/pentest",
+            "/automation",
+            "/malware",
+            "/assessment",
+            "/control-audit",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

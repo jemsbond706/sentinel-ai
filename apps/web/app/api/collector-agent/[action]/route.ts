@@ -3,7 +3,8 @@
 // Authorization header (a collector secret, never a session) and a small body limit. The API authenticates
 // every call; this route adds nothing but transport.
 const FORWARD: Record<string, "GET" | "POST"> = { enroll: "POST", tasks: "GET", results: "POST" };
-const MAX_BODY = 64 * 1024;
+// The API accepts the same: a results batch with SNMP values can be large; enrollment is a token and a host name.
+const MAX_BODY: Record<string, number> = { enroll: 8 * 1024, results: 256 * 1024 };
 
 async function forward(request: Request, action: string) {
   const method = FORWARD[action];
@@ -12,7 +13,7 @@ async function forward(request: Request, action: string) {
   let body: string | undefined;
   if (method === "POST") {
     body = await request.text();
-    if (body.length > MAX_BODY) return new Response('{"detail":"Request payload too large"}', { status: 413, headers });
+    if (body.length > (MAX_BODY[action] ?? 0)) return new Response('{"detail":"Request payload too large"}', { status: 413, headers });
   }
   const authorization = request.headers.get("authorization") ?? "";
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";

@@ -115,13 +115,39 @@ test("every planned module opens an honest roadmap page; nothing overflows on a 
     await page.goto(`${web}/uz/not-a-module`);
     await page.getByText("This page could not be found").waitFor();
     // Modules that used to be roadmap pages and now run on real data.
-    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield", "pentest"]) {
+    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield", "pentest", "threat-map", "threat-map?demo=1"]) {
       await page.goto(`${web}/uz/${path}`);
       await page.locator("main h1").first().waitFor();
       assert.ok(await overflow(page) <= 1, `${path} overflows`);
-      await shot(page, `${path}-uz-375.png`);
+      await shot(page, `${path.replace(/\W/g, "-")}-uz-375.png`);
     }
   } finally { await context.close(); }
+});
+
+test("each zone has its own live map, coverage on the home page; nothing overflows on a phone", { skip: !password }, async () => {
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 812 }]) {
+    const { context, page } = await signIn("smoke-viewer", viewport);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    try {
+      for (const [path, selector] of [["/uz/status", ".system-map canvas"], ["/uz/blue", ".blue-map canvas"], ["/uz/red", ".red-radar canvas"], ["/uz", ".coverage"]]) {
+        await page.goto(web + path);
+        const element = page.locator(selector).first();
+        await element.waitFor();
+        if (selector.endsWith("canvas")) {
+          const box = await element.boundingBox();
+          assert.ok(box.width >= viewport.width * 0.6 && box.height >= 300, `${path} map is large enough (${box.width}x${box.height})`);
+        }
+        assert.ok(await overflow(page) <= 1, `${path} at ${viewport.width}px`);
+        await shot(page, `live-${path.replace(/\W/g, "-")}-${viewport.width}.png`);
+      }
+      await page.goto(web + "/uz/status");
+      await page.getByRole("button", { name: "To‘liq ekran" }).first().waitFor();
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
 });
 
 test("syslog page: admin registers, disables and removes a source; viewer only reads", { skip: !password }, async () => {
@@ -162,4 +188,183 @@ test("syslog page: admin registers, disables and removes a source; viewer only r
     assert.equal(await viewer.page.getByRole("button", { name: "Register source" }).count(), 0);
     assert.equal(await viewer.page.getByRole("button", { name: "Disable" }).count(), 0);
   } finally { await viewer.context.close(); }
+});
+
+test("Red and Blue zones: their own environment and an operator console that answers from Nazar's data", { skip: !password }, async () => {
+  // One sign-in for both screen sizes: logins are rate limited per account.
+  const { context, page } = await signIn("smoke-viewer");
+  try {
+    for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      for (const zone of ["red", "blue"]) {
+        await page.goto(`${web}/en/${zone}`);
+        assert.equal(await page.locator(".app").getAttribute("data-zone"), zone);
+        await page.locator(".zone-boot").click({ timeout: 2000 }).catch(() => {}); // the entry animation, once per session
+        const input = page.locator(`#ops-${zone}-input`);
+        // One click: the overview, ending with a plain next step.
+        await page.locator(`.ops-${zone} .ops-chip`).first().click();
+        await page.locator(`.ops-${zone} .ops-out.t-accent`).last().waitFor();
+        // Typed: a command of the other team is refused, an unknown one too, and nothing leaves the console.
+        await input.fill(zone === "red" ? "hunt password" : "check 10.0.0.1");
+        await input.press("Enter");
+        await page.getByText("belongs to the other team's console").waitFor();
+        await input.fill("nmap -sS 10.0.0.0/24");
+        await input.press("Enter");
+        await page.getByText("command not found: nmap").waitFor();
+        if (zone === "red") {
+          await input.fill("check 10.0.10.30");
+          await input.press("Enter");
+          await page.locator(".ops-red .t-ok, .ops-red .t-bad").filter({ hasText: "10.0.10.30" }).last().waitFor();
+        } else {
+          await input.fill("ttp T1110");
+          await input.press("Enter");
+          await page.locator(".ops-blue .t-accent").filter({ hasText: "T1110" }).waitFor();
+        }
+        await input.fill("goto " + (zone === "red" ? "scope" : "incidents"));
+        await input.press("Enter");
+        await page.waitForURL(`${web}/en/${zone === "red" ? "scope" : "incidents"}`);
+        assert.ok(await overflow(page) <= 1);
+      }
+      if (viewport.width > 1000) await shot(page, "zone-console.png");
+    }
+  } finally { await context.close(); }
+});
+
+test("SOAR: an administrator adds, switches off and deletes a rule; viewers only read", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/automation");
+    await page.getByRole("heading", { name: "Waiting for a person" }).waitFor();
+    await page.getByRole("heading", { name: "Connected systems and devices" }).waitFor();
+    // Custom rule: the form lists only valid triggers and steps, the API refuses a block on a device alert.
+    const name = `smoke-rule-${run}`;
+    await page.locator(".soar-custom summary").click();
+    await page.getByLabel("Name").fill(name);
+    await page.locator('.soar-form select[name="trigger"]').selectOption("device_down");
+    await page.getByLabel("Prepare a firewall block — an administrator approves").check();
+    await page.getByRole("button", { name: "Create rule" }).click();
+    await page.getByText("These steps do not fit this trigger.").waitFor();
+    await page.locator(".soar-custom summary").click();
+    await page.getByLabel("Name").fill(name);
+    await page.locator('.soar-form select[name="trigger"]').selectOption("device_down");
+    await page.getByLabel("Open an incident with the evidence").check();
+    await page.getByLabel("Notify (Telegram, activity log)").check();
+    await page.getByRole("button", { name: "Create rule" }).click();
+    await page.getByText("Rule created.").waitFor();
+    const rule = page.locator(".soar-rule", { hasText: name });
+    await rule.getByRole("button", { name: "Turn off" }).click();
+    await page.getByText("Rule turned off.").waitFor();
+    await shot(page, "soar.png");
+    await page.locator(".soar-rule", { hasText: name }).locator("summary", { hasText: "Delete" }).click();
+    await page.locator(".soar-rule", { hasText: name }).getByRole("button", { name: "Delete this rule" }).click();
+    await page.getByText("Rule deleted.").waitFor();
+    assert.equal(await page.locator(".soar-rule", { hasText: name }).count(), 0);
+    assert.ok(await overflow(page) <= 1);
+  } finally { await context.close(); }
+
+  const viewer = await signIn("smoke-viewer", { width: 375, height: 800 });
+  try {
+    await viewer.page.goto(web + "/en/automation");
+    await viewer.page.getByText("Only an administrator can change rules.").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "Create rule" }).count(), 0);
+    assert.ok(await overflow(viewer.page) <= 1);
+  } finally { await viewer.context.close(); }
+});
+
+test("File analysis: a ransomware-like script is flagged with reasons, without being run", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/malware");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: `update-${run}.bat`, mimeType: "text/plain",
+      buffer: Buffer.from("@echo off\r\nvssadmin delete shadows /all /quiet\r\nwevtutil cl System\r\necho Your files have been encrypted > README.txt\r\n"),
+    });
+    await page.getByRole("button", { name: "Analyse" }).click();
+    await page.waitForURL(/\/en\/malware\/[0-9a-f-]{36}$/);
+    await page.getByText(`Malicious: update-${run}.bat`).waitFor();
+    await page.getByText("Deletes backups and shadow copies").waitFor();
+    await page.getByText("Clears Windows event logs").waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "malware-report.png");
+    await page.goto(web + "/en/malware");
+    await page.getByRole("link", { name: `update-${run}.bat` }).waitFor();
+  } finally { await context.close(); }
+});
+
+test("Continuous assessment: a phone is assessed at once, with how to fix, and fixing it closes the finding", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  const name = `Smoke phone ${run}`;
+  try {
+    await page.goto(web + "/en/assessment");
+    await page.getByRole("heading", { level: 1, name: "Continuous assessment" }).waitFor();
+    await page.getByText("Add a phone or tablet").click();
+    await page.getByLabel("Name").fill(name);
+    await page.getByLabel("OS version").fill("11");
+    await page.getByLabel("Screen lock (PIN/password)").selectOption("no");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.waitForURL(/\/en\/assessment\/mobile\/[0-9a-f-]{36}\?result=added$/);
+    await page.getByText("Phone OS no longer gets security updates").waitFor();
+    await page.getByText("No screen lock").waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "assessment-phone.png");
+    // The owner fixes it: the next assessment confirms and closes the finding.
+    await page.getByLabel("OS version").fill("16");
+    await page.getByLabel("Screen lock (PIN/password)").selectOption("yes");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForURL(/\?result=saved$/);
+    await page.getByRole("heading", { name: /Fixed \(confirmed by a re-check\)/ }).waitFor();
+    await page.getByRole("button", { name: "Remove from assessment" }).click();
+    await page.waitForURL(/\/en\/assessment\?result=deleted$/);
+  } finally { await context.close(); }
+});
+
+test("Control audit: a loose firewall config is flagged with evidence and how to fix", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/control-audit");
+    await page.getByRole("heading", { level: 1, name: "Firewall & control audit" }).waitFor();
+    await page.locator("textarea[name='config']").fill(
+      "-A INPUT -p tcp --dport 22 -j ACCEPT\n-A INPUT -p tcp --dport 23 -j ACCEPT\n-A INPUT -p tcp --dport 3306 -j ACCEPT\n");
+    await page.locator("input[name='name']").fill(`fw-${run}`);
+    await page.getByRole("button", { name: "Audit", exact: true }).click();
+    await page.waitForURL(/\/en\/control-audit\/[0-9a-f-]{36}$/);
+    await page.getByText("A dangerous service is open to the whole internet").first().waitFor();
+    await page.getByText("Telnet (23) open to the internet").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "control-audit.png");
+    await page.goto(web + "/en/control-audit");
+    await page.getByRole("link", { name: `fw-${run}` }).waitFor();
+  } finally { await context.close(); }
+});
+
+test("Blue team defence: coverage grid and the safety note render", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/defense");
+    await page.getByRole("heading", { level: 1, name: "Defence coverage & attack chains" }).waitFor();
+    await page.getByRole("heading", { name: "Security-control coverage" }).waitFor();
+    await page.getByText("Firewall", { exact: true }).first().waitFor();
+    await page.getByText("SIEM & log collection").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "defense.png");
+  } finally { await context.close(); }
+});
+
+test("AI red-team planner: an admin generates a scope-gated mobile plan with benign EICAR artifact", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/redteam-ai");
+    await page.getByRole("heading", { level: 1, name: "AI red-team planner" }).waitFor();
+    await page.locator("input[name='target_name']").fill(`phones-${run}`);
+    await page.locator("select[name='target_kind']").selectOption("mobile");
+    await page.getByRole("button", { name: "Generate a plan" }).click();
+    await page.waitForURL(/\/en\/redteam-ai\/[0-9a-f-]{36}$/);
+    await page.getByRole("heading", { name: "Anti-malware control test" }).waitFor();
+    await page.getByText("EICAR-STANDARD-ANTIVIRUS-TEST-FILE", { exact: false }).first().waitFor();
+    await page.getByText("No approved scope").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "redteam-ai.png");
+    await page.goto(web + "/en/redteam-ai");
+    await page.getByRole("link", { name: `phones-${run}` }).waitFor();
+  } finally { await context.close(); }
 });

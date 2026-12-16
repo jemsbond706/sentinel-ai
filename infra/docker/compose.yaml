@@ -59,8 +59,12 @@ services:
       # Real metrics (optional): empty means "not connected". Only members of the listed organizations see them.
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
+      # Attack map: offline GeoIP file (scripts/download-geoip.sh) and the organization's place on the map.
+      GEOIP_DB_PATH: /data/geoip/geoip.mmdb
+      NAZAR_MAP_HOME: ${NAZAR_MAP_HOME:-Tashkent,41.311,69.279}
     volumes:
       - activity-logs:/var/log/sentinel
+      - ../../data/geoip:/data/geoip:ro
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:

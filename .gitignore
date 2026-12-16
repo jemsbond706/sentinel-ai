@@ -250,3 +250,7 @@ next-env.d.ts
 /pentest-results/
 /model-weights/
 /customer-data/
+
+# Offline GeoIP database for the attack map (scripts/download-geoip.sh); licensed data, not committed.
+data/geoip/*.mmdb
+data/geoip/*.mmdb.gz

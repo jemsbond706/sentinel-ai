@@ -5,3 +5,4 @@ httpx==0.28.1
 pypdf==7.2.0
 uvicorn==0.41.0
 pyyaml==6.0.4
+maxminddb==3.3.0

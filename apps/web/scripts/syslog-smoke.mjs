@@ -155,6 +155,19 @@ test("syslog: allowlisted ingestion over UDP and TCP, parsing, search, rate limi
     assert.equal((await call(`/syslog/sources/${sourceId}`, outsider, { method: "DELETE" })).status, 404);
     assert.equal((await call(`/syslog/sources/${sourceId}`, viewer, { method: "DELETE" })).status, 403);
 
+    // Attack map: a FortiGate IPS line from a public address is counted by the analyzer. CI has no GeoIP database,
+    // so the event is counted under the country the firewall wrote and is not drawn as a point.
+    await udp([`<185>devname="fgt-${run}" logid="0419016384" type="utm" subtype="ips" level="alert" severity="critical" srcip=185.220.1.9 srccountry="Germany" dstip=10.0.0.5 dstport=22 attack="SSH.Brute.Force" msg="geo-${run}"`]);
+    const geo = await until(async () => {
+      const feed = (await call("/siem/geo?hours=24", admin)).json;
+      return feed.countries.some((c) => c.country === "Germany" && c.critical >= 1) ? feed : null;
+    }, "attack on the map");
+    assert.equal(geo.geoip, null);
+    assert.equal(geo.home.name, "Tashkent");
+    assert.ok(geo.totals.critical >= 1 && geo.totals.unlocated >= 1);
+    assert.ok(!(await call("/siem/geo?hours=24", outsider)).json.countries.some((c) => c.country === "Germany"));
+    assert.equal((await call("/siem/geo?hours=0", admin)).status, 422);
+
     // Rate limit: a burst well above the bucket is cut, and the cut is counted rather than hidden.
     // Paced in chunks of 100: a single burst of UDP can overflow the kernel socket buffer before the receiver
     // reads it, and then too few datagrams arrive to exceed the bucket. ~1 s for 1 200 messages stays far

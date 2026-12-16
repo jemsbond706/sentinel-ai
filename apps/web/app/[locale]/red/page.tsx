@@ -9,6 +9,14 @@ import { currentSession } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { SeverityDonut, ZoneHero, fill, type Step } from "../../zone-hero";
 import { zonesCopy } from "../../zones-copy";
+import { liveCopy } from "../../live-copy";
+import { loadLive } from "../../live-data";
+import { RedRadar, type RedFeed } from "../../red-radar";
+import { OpsConsole, ZoneBoot } from "../../ops-console-view";
+import { RecentEvents, RiskyTargets, SurfaceCoverage } from "../../glance";
+import { glanceCopy } from "../../glance-copy";
+import type { Vulnerability } from "../../secops-copy";
+import { inventoryRequest } from "../../session";
 
 /** Red Team zone: verdict and pictures first, then the figures (not in Simple mode), the rule, the sections and the knowledge base. */
 export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
@@ -18,7 +26,10 @@ export default async function Red({ params }: { params: Promise<{ locale: string
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const k = homeCopy[locale].redKpi;
   const h = zonesCopy[locale].hero.red;
-  const [scope, vulns] = await Promise.all([loadScope(), loadVulns()]);
+  const [scope, vulns, radar, recent] = await Promise.all([loadScope(), loadVulns(), loadLive<RedFeed>("/live/red?full=true"),
+    inventoryRequest("/vulnerabilities?active=true&limit=8").then(async (r) => (r?.ok ? ((await r.json()).vulnerabilities as Vulnerability[]) : [])).catch(() => [])]);
+  const g = glanceCopy[locale];
+  const sevTone = { critical: "critical", high: "high", medium: "medium", low: "info", info: "muted" } as const;
   const count = (status: string) => scope.state === "ok" ? scope.data.authorizations.filter((a) => a.status === status).length : null;
   const v = vulns.state === "ok" ? vulns.data.stats : null;
   const active = count("active");
@@ -40,11 +51,26 @@ export default async function Red({ params }: { params: Promise<{ locale: string
     <AppShell locale={locale}>
       <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         {hero}
-        {mode !== "easy" && <dl className="sec-kpis">
+        <dl className="sec-kpis">
           <div className="sec-kpi tone-ok"><dt>{k.active}</dt><dd><Value locale={locale} got={scope} pick={() => count("active")} /></dd></div>
           <div className="sec-kpi tone-medium"><dt>{k.drafts}</dt><dd><Value locale={locale} got={scope} pick={() => count("draft")} /></dd></div>
           <div className="sec-kpi tone-high"><dt>{k.vulns}</dt><dd><Value locale={locale} got={vulns} pick={() => v?.active} /></dd></div>
-        </dl>}
+        </dl>
+        {radar && (
+          <div className="glance-grid">
+            <div className="glance-stack">
+              <SurfaceCoverage locale={locale} totals={radar.totals} />
+              <RiskyTargets locale={locale} targets={radar.targets} />
+            </div>
+            <RecentEvents locale={locale} extra={recent.map((x) => ({
+              at: x.first_seen, tone: sevTone[x.severity] ?? "muted", tag: g.tags.finding,
+              text: fill(g.vulnText, { ref: x.ref, title: x.title, asset: x.asset_name ? ` · ${x.asset_name}` : "" }), href: `/${locale}/vulnerabilities?active=1`,
+            }))} />
+          </div>
+        )}
+        <ZoneBoot zone="red" locale={locale} values={{ scopes: radar?.totals.scopes ?? active ?? 0, targets: radar?.totals.in_scope ?? 0 }} />
+        {radar && <RedRadar locale={locale} initial={{ ...radar, targets: radar.targets.slice(0, 120) }} t={liveCopy[locale].red} common={liveCopy[locale].common} />}
+        <OpsConsole zone="red" locale={locale} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
         <p className="banner" role="note">{k.rule}</p>
       </Direction>
     </AppShell>

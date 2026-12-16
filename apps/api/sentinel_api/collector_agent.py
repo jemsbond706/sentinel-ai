@@ -11,6 +11,11 @@ Later runs use the stored secret. If Nazar revokes the collector, the agent stop
 Safety on this side too: it pings only what Nazar assigned, only unicast private, shared or documentation
 addresses, at most PARALLEL at a time, one echo each with a timeout; results wait in a bounded queue while
 Nazar is unreachable and are resent (Nazar drops duplicates).
+
+Optional SNMP (v2c or v3): with NAZAR_SNMP_FILE pointing to a local JSON file of profiles and the `pysnmp`
+package installed, the agent also reads sysName, sysDescr, sysObjectID and sysUpTime from each assigned device
+whose address a profile matches. Communities and SNMPv3 keys stay in that file on this machine: they are never
+sent to Nazar, only the four read values are.
 """
 
 import ipaddress
@@ -29,10 +34,11 @@ from datetime import UTC, datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 PARALLEL = 8
 QUEUE_LIMIT = 2000
 BATCH = 200
+BATCH_BYTES = 200 * 1024  # Nazar accepts up to 256 KiB per request
 logger = logging.getLogger("nazar.collector")
 
 ALLOWED = [
@@ -49,7 +55,196 @@ ALLOWED = [
         "2001:db8::/32",
     )
 ]
+SNMP_OIDS = {
+    "sys_descr": "1.3.6.1.2.1.1.1.0",
+    "sys_object_id": "1.3.6.1.2.1.1.2.0",
+    "uptime": "1.3.6.1.2.1.1.3.0",
+    "sys_name": "1.3.6.1.2.1.1.5.0",
+}
+SNMP_AUTH = ("SHA", "SHA-256", "SHA-512")
+# AES-256 derives its key as RFC 3826 drafts and net-snmp do (Blumenthal). AES-256-C is Cisco's key extension
+# (Reeder). They differ only with SHA-1 authentication, whose hash is shorter than an AES-256 key.
+SNMP_PRIV = ("AES-128", "AES-256", "AES-256-C")
+OBJECT_ID = re.compile(r"\.?[0-9][0-9.]{0,127}")
+# Nazar refuses these batches for what they contain, so sending them again would block the queue for ever.
+UNSENDABLE = {400, 413, 422}
 TIME = re.compile(r"time[=<]\s*([0-9]+(?:[.,][0-9]+)?)\s*ms", re.IGNORECASE)
+
+
+class SnmpProfile:
+    """One set of SNMP credentials and the networks it applies to. Never printed with its secrets."""
+
+    def __init__(self, raw: dict):
+        if not isinstance(raw, dict):
+            raise ValueError("each profile must be an object")
+        self.name = str(raw.get("name", "")).strip()[:40] or "profile"
+        self.version = raw.get("version")
+        if self.version not in ("v2c", "v3"):
+            raise ValueError(f"{self.name}: version must be v2c or v3")
+        self.port = int(raw.get("port", 161))
+        if not 1 <= self.port <= 65535:
+            raise ValueError(f"{self.name}: port must be 1-65535")
+        self.networks = [
+            ipaddress.ip_network(str(n), strict=False) for n in raw.get("match", [])
+        ]
+        if not self.networks:
+            raise ValueError(
+                f"{self.name}: match needs at least one network, e.g. 10.0.0.0/24"
+            )
+        self.community = raw.get("community")
+        self.username = raw.get("username")
+        self.auth_protocol = raw.get("auth_protocol", "SHA-256")
+        self.auth_key = raw.get("auth_key")
+        self.priv_protocol = raw.get("priv_protocol", "AES-128")
+        self.priv_key = raw.get("priv_key")
+        if self.version == "v2c":
+            if not isinstance(self.community, str) or not self.community:
+                raise ValueError(f"{self.name}: v2c needs a community")
+        else:
+            if (
+                not self.username
+                or self.auth_protocol not in SNMP_AUTH
+                or self.priv_protocol not in SNMP_PRIV
+            ):
+                raise ValueError(
+                    f"{self.name}: v3 needs username, auth_protocol {SNMP_AUTH} and priv_protocol {SNMP_PRIV}"
+                )
+            # authPriv only: a key shorter than 8 characters is rejected by the standard.
+            for label, key in (
+                ("auth_key", self.auth_key),
+                ("priv_key", self.priv_key),
+            ):
+                if not isinstance(key, str) or len(key) < 8:
+                    raise ValueError(
+                        f"{self.name}: {label} must have at least 8 characters"
+                    )
+
+    def covers(self, address: str) -> bool:
+        ip = ipaddress.ip_address(address)
+        return any(ip in network for network in self.networks)
+
+    def __repr__(self) -> str:
+        return f"SnmpProfile(name={self.name!r}, version={self.version!r}, port={self.port})"
+
+
+def load_snmp_profiles(path: str) -> list[SnmpProfile]:
+    """Profiles from the local file; an empty list when no file is configured."""
+    if not path:
+        return []
+    if os.name == "posix" and os.stat(path).st_mode & 0o077:
+        logger.warning(
+            "%s can be read by other accounts; run: chmod 600 %s", path, path
+        )
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    raw = data.get("profiles") if isinstance(data, dict) else None
+    if not isinstance(raw, list):
+        raise ValueError('the SNMP file needs {"profiles": [...]}')
+    return [SnmpProfile(item) for item in raw[:50]]
+
+
+def snmp_available() -> bool:
+    try:
+        import pysnmp.hlapi.v3arch.asyncio  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _snmp_auth(profile: SnmpProfile):
+    from pysnmp.hlapi.v3arch import asyncio as snmp
+
+    if profile.version == "v2c":
+        return snmp.CommunityData(profile.community, mpModel=1)
+    auth = {
+        "SHA": snmp.usmHMACSHAAuthProtocol,
+        "SHA-256": snmp.usmHMAC192SHA256AuthProtocol,
+        "SHA-512": snmp.usmHMAC384SHA512AuthProtocol,
+    }[profile.auth_protocol]
+    privacy = {
+        "AES-128": snmp.usmAesCfb128Protocol,
+        "AES-256": snmp.usmAesBlumenthalCfb256Protocol,
+        "AES-256-C": snmp.usmAesCfb256Protocol,
+    }[profile.priv_protocol]
+    return snmp.UsmUserData(
+        profile.username,
+        authKey=profile.auth_key,
+        privKey=profile.priv_key,
+        authProtocol=auth,
+        privProtocol=privacy,
+    )
+
+
+def _snmp_error(indication) -> str:
+    text = str(indication).lower()
+    if "timeout" in text or "no snmp response" in text:
+        return "timeout"
+    if any(
+        word in text
+        for word in ("digest", "usm", "unknown user", "decrypt", "authoriz", "wrong")
+    ):
+        return "auth"
+    return "error"
+
+
+async def _snmp_get(address: str, profile: SnmpProfile, timeout: float) -> dict:
+    from pysnmp.hlapi.v3arch import asyncio as snmp
+
+    engine = snmp.SnmpEngine()
+    try:
+        target = await snmp.UdpTransportTarget.create(
+            (address, profile.port), timeout=timeout, retries=1
+        )
+        indication, status, _index, binds = await snmp.get_cmd(
+            engine,
+            _snmp_auth(profile),
+            target,
+            snmp.ContextData(),
+            *(snmp.ObjectType(snmp.ObjectIdentity(oid)) for oid in SNMP_OIDS.values()),
+        )
+    except Exception:  # pysnmp raises many internal types; report a safe code only
+        return {"ok": False, "version": profile.version, "error": "error"}
+    finally:
+        engine.close_dispatcher()
+    if indication:
+        return {
+            "ok": False,
+            "version": profile.version,
+            "error": _snmp_error(indication),
+        }
+    if status:
+        return {"ok": False, "version": profile.version, "error": "error"}
+    by_oid = {oid: key for key, oid in SNMP_OIDS.items()}
+    values: dict = {}
+    for name, value in binds:
+        key = by_oid.get(str(name).lstrip("."))
+        if key is None or value.__class__.__name__ in {
+            "NoSuchObject",
+            "NoSuchInstance",
+            "EndOfMibView",
+        }:
+            continue
+        values[key] = str(value) if key == "sys_object_id" else value.prettyPrint()
+    uptime = values.get("uptime", "")
+    return {
+        "ok": True,
+        "version": profile.version,
+        "sys_name": (values.get("sys_name") or "")[:255] or None,
+        "sys_descr": (values.get("sys_descr") or "")[:500] or None,
+        "sys_object_id": object_id
+        if OBJECT_ID.fullmatch(object_id := values.get("sys_object_id") or "")
+        else None,
+        "uptime_seconds": int(uptime) // 100 if uptime.isdigit() else None,
+    }
+
+
+def snmp_read(address: str, profile: SnmpProfile, timeout_ms: int) -> dict:
+    """The four system values from one device, or {ok: False, error} with a safe error code."""
+    if not snmp_available():
+        return {"ok": False, "version": profile.version, "error": "unavailable"}
+    import asyncio
+
+    return asyncio.run(_snmp_get(address, profile, max(timeout_ms, 500) / 1000))
 
 
 class Revoked(Exception):
@@ -176,8 +371,16 @@ def save_secret(path: str, enrolled: dict) -> None:
 
 
 class Agent:
-    def __init__(self, client: Client, pinger=ping, clock=lambda: datetime.now(UTC)):
+    def __init__(
+        self,
+        client: Client,
+        pinger=ping,
+        clock=lambda: datetime.now(UTC),
+        profiles: list[SnmpProfile] | None = None,
+        snmp=snmp_read,
+    ):
         self.client, self.pinger, self.clock = client, pinger, clock
+        self.profiles, self.snmp = profiles or [], snmp
         self.queue: list[dict] = []
         self.lock = threading.Lock()
 
@@ -197,8 +400,15 @@ class Agent:
         def one(item):
             asset_id, address = item
             observed = self.clock()
-            result = self.pinger(address, timeout)
-            return {"asset_id": asset_id, "observed_at": observed.isoformat(), **result}
+            result = {
+                "asset_id": asset_id,
+                "observed_at": observed.isoformat(),
+                **self.pinger(address, timeout),
+            }
+            profile = next((p for p in self.profiles if p.covers(address)), None)
+            if profile is not None:
+                result["snmp"] = self.snmp(address, profile, timeout)
+            return result
 
         with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
             return list(pool.map(one, work))
@@ -216,12 +426,27 @@ class Agent:
     def flush(self) -> None:
         while True:
             with self.lock:
-                batch = self.queue[:BATCH]
+                batch, size = [], 0
+                for item in self.queue[:BATCH]:
+                    size += len(json.dumps(item)) + 2
+                    if batch and size > BATCH_BYTES:
+                        break
+                    batch.append(item)
             if not batch:
                 return
-            answer = self.client.call(
-                "POST", "/collector-agent/results", {"results": batch}
-            )
+            try:
+                answer = self.client.call(
+                    "POST", "/collector-agent/results", {"results": batch}
+                )
+            except HTTPError as error:
+                if error.code not in UNSENDABLE:
+                    raise
+                logger.warning(
+                    "Nazar refused a batch of %d results (HTTP %d); dropped it",
+                    len(batch),
+                    error.code,
+                )
+                answer = None
             with self.lock:
                 del self.queue[: len(batch)]
             if answer and answer.get("rejected"):
@@ -263,7 +488,20 @@ def run(stop: threading.Event) -> int:
         save_secret(state, enrolled)
         client.secret = enrolled["secret"]
         logger.info("Enrolled as collector %s", enrolled.get("name"))
-    agent = Agent(client)
+    try:
+        profiles = load_snmp_profiles(os.environ.get("NAZAR_SNMP_FILE", ""))
+    except (OSError, ValueError) as error:
+        logger.error("SNMP profiles not loaded: %s", error)
+        return 5
+    if profiles:
+        logger.info(
+            "SNMP profiles: %s%s",
+            ", ".join(p.name for p in profiles),
+            ""
+            if snmp_available()
+            else " (install pysnmp to use them: pip install pysnmp==7.1.36)",
+        )
+    agent = Agent(client, profiles=profiles)
     failures = 0
     while not stop.is_set():
         try:
