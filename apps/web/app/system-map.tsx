@@ -24,7 +24,7 @@ type Particle = { channel: number; born: number; danger: boolean };
 const COLORS = { probe: "#38bdf8", logs: "#2fe3c4", heartbeat: "#a78bfa", edge: "#fbbf24", down: "#ff4d5e", stale: "#f59e0b", unknown: "#64748b" };
 const STATE_COLOR: Record<string, string> = { up: "#34d399", alive: "#a78bfa", down: "#ff4d5e", dead: "#ff4d5e", stale: "#f59e0b", unknown: "#64748b" };
 const TRAVEL_MS = 1500;
-const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(380, Math.min(680, width * 0.56));
+const height = (width: number, full: boolean) => full ? window.innerHeight - 140 : Math.max(320, Math.min(480, width * 0.46));
 // Plain digits: Node and browsers disagree on some locales' decimal format, which would break hydration.
 const rate = (n: number) => String(Math.round(n * 10) / 10);
 
