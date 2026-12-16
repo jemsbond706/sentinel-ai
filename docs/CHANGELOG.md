@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- SOC console (`/soc`, Blue Team): a live security-operations workspace that brings SIEM and SOAR onto one
+  screen, instead of scattered cards. A threat-level banner and KPI strip sit above three columns: a live
+  event stream (the SIEM tail, severity-coloured), correlation (top attack sources, top attack types, an
+  over-time bar), and automated response (active SOAR rules with their trigger→actions and fire counts,
+  recent responses, and the waiting queues). It auto-refreshes every 10s with a pause toggle and a time
+  window (1h/6h/24h/3d); refresh re-runs the server fetch, so figures stay live. Reuses existing APIs
+  (`/siem/summary`, `/siem/events`, `/automation`, `/dashboard/security`) — no new endpoint. See
+  docs/SOC_CONSOLE.md.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,
