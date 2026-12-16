@@ -41,6 +41,7 @@ CATEGORIES = (
     "syslog",
     "lab",
     "pentest",
+    "automation",
     "system",
 )
 SENSITIVE = re.compile(

@@ -57,7 +57,7 @@ export const QUICK: Record<ConsoleZone, string[]> = {
 /** goto targets: a console never builds a URL from free text. */
 export const SECTIONS: Record<ConsoleZone, Record<string, string>> = {
   red: { scope: "/scope", pentest: "/pentest", webscan: "/webscan", vulns: "/vulnerabilities", radar: "/red", lab: "/lab", kb: "/kb" },
-  blue: { siem: "/siem", incidents: "/incidents", hunting: "/hunting", map: "/threat-map", playbooks: "/playbooks", mitre: "/mitre", intel: "/integrations", kb: "/kb" },
+  blue: { siem: "/siem", incidents: "/incidents", hunting: "/hunting", map: "/threat-map", playbooks: "/playbooks", soar: "/automation", mitre: "/mitre", intel: "/integrations", kb: "/kb" },
 };
 
 export const commandsFor = (zone: ConsoleZone) =>

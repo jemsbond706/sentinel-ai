@@ -165,3 +165,38 @@ html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] :is(.panel, .zo
   .app[data-zone] *, .app[data-zone]::after, .ops-console *, .threatcon, .zone-boot { animation: none !important; }
   .app[data-zone="blue"] .topbar::after { display: none; }
 }
+
+/* ---------- SOAR automation centre ---------- */
+.soar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-block: 1rem; }
+.soar-queue, .soar-channels, .soar-rules, .soar-templates { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.soar-queue a { display: flex; gap: .6rem; align-items: center; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
+.soar-queue a:hover, .soar-channel:hover { border-color: var(--accent); }
+.soar-queue .count { min-width: 2rem; text-align: center; color: var(--c-high, #f59e0b); font-size: 1.1rem; }
+.soar-channels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.soar-channel { display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: inherit; }
+.soar-channel strong { grid-column: 2; font-variant-numeric: tabular-nums; }
+.soar-channel.is-on .soar-dot { color: var(--c-healthy); }
+.soar-channel.is-off { opacity: .7; }
+.soar-channel.is-off .soar-dot { color: var(--text-3, #888); }
+.soar-rule { padding: .6rem .8rem; border: 1px solid var(--border); border-left: 3px solid var(--c-healthy); border-radius: 6px; }
+.soar-rule.is-off { border-left-color: var(--border-strong); opacity: .75; }
+.soar-rule p { margin: .25rem 0; }
+.soar-rule-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.soar-rule-actions { display: flex; gap: .5rem; align-items: flex-start; margin-top: .3rem; }
+.soar-rule-actions summary { list-style: none; cursor: pointer; }
+.soar-template { display: flex; gap: .7rem; align-items: center; justify-content: space-between; padding: .45rem .7rem; border: 1px dashed var(--border-strong); border-radius: 6px; }
+.soar-custom { margin-top: 1rem; }
+.soar-custom summary h3 { display: inline; }
+.soar-form { display: grid; gap: .6rem; max-width: 40rem; margin-top: .6rem; }
+.soar-form label { display: grid; gap: .2rem; }
+.soar-form fieldset { display: grid; gap: .3rem; border: 1px solid var(--border); border-radius: 6px; padding: .5rem .7rem; }
+.soar-form .soar-check { display: flex; gap: .4rem; align-items: center; }
+.soar-step { display: inline-block; margin: 0 .6rem .15rem 0; white-space: normal; }
+.soar-step.step-done { color: var(--c-healthy); }
+.soar-step.step-waiting { color: var(--c-high, #f59e0b); }
+.soar-step.step-failed { color: var(--c-critical); }
+.soar-step.step-skipped { color: var(--text-3, #888); }
+.chip.run-waiting_approval { color: var(--c-high, #f59e0b); }
+.chip.run-failed, .chip.run-partial { color: var(--c-critical); }
+.chip.run-done { color: var(--c-healthy); }
+.soar-safety { margin-top: 1rem; }

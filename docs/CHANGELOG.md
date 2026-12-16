@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- SOAR automation centre (`/automation`): response rules (attack, device down, new incident, AI threat → incident,
+  reputation check, playbook, notification, firewall block proposal for approval), five one-click templates, a run log
+  with every step, a queue of everything waiting for a person and the state of every connected system and device.
+  Migration 029. See docs/SOAR.md.
+
 - Zone environments: Red Team becomes an operator's terminal (red/green, monospace, scanlines) and Blue Team a
   security operations centre (HUD, radar sweep, THREATCON gauge). Each hub has a read-only console with one-click
   actions, small forms and typed commands (scope check, recon, targets, findings; hunt, intel, attackers,

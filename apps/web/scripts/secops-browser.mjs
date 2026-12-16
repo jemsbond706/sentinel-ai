@@ -227,3 +227,44 @@ test("Red and Blue zones: their own environment and an operator console that ans
     } finally { await context.close(); }
   }
 });
+
+test("SOAR: an administrator adds, switches off and deletes a rule; viewers only read", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/automation");
+    await page.getByRole("heading", { name: "Waiting for a person" }).waitFor();
+    await page.getByRole("heading", { name: "Connected systems and devices" }).waitFor();
+    // Custom rule: the form lists only valid triggers and steps, the API refuses a block on a device alert.
+    const name = `smoke-rule-${run}`;
+    await page.locator(".soar-custom summary").click();
+    await page.getByLabel("Name").fill(name);
+    await page.locator('.soar-form select[name="trigger"]').selectOption("device_down");
+    await page.getByLabel("Prepare a firewall block — an administrator approves").check();
+    await page.getByRole("button", { name: "Create rule" }).click();
+    await page.getByText("These steps do not fit this trigger.").waitFor();
+    await page.locator(".soar-custom summary").click();
+    await page.getByLabel("Name").fill(name);
+    await page.locator('.soar-form select[name="trigger"]').selectOption("device_down");
+    await page.getByLabel("Open an incident with the evidence").check();
+    await page.getByLabel("Notify (Telegram, activity log)").check();
+    await page.getByRole("button", { name: "Create rule" }).click();
+    await page.getByText("Rule created.").waitFor();
+    const rule = page.locator(".soar-rule", { hasText: name });
+    await rule.getByRole("button", { name: "Turn off" }).click();
+    await page.getByText("Rule turned off.").waitFor();
+    await shot(page, "soar.png");
+    await page.locator(".soar-rule", { hasText: name }).locator("summary", { hasText: "Delete" }).click();
+    await page.locator(".soar-rule", { hasText: name }).getByRole("button", { name: "Delete this rule" }).click();
+    await page.getByText("Rule deleted.").waitFor();
+    assert.equal(await page.locator(".soar-rule", { hasText: name }).count(), 0);
+    assert.ok(await overflow(page) <= 1);
+  } finally { await context.close(); }
+
+  const viewer = await signIn("smoke-viewer", { width: 375, height: 800 });
+  try {
+    await viewer.page.goto(web + "/en/automation");
+    await viewer.page.getByText("Only an administrator can change rules.").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "Create rule" }).count(), 0);
+    assert.ok(await overflow(viewer.page) <= 1);
+  } finally { await viewer.context.close(); }
+});

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import mitre, threat_intel
+from . import automation, mitre, threat_intel
 from .activity import write_event
 from .auth import no_cache
 from .inventory import Admin, Member
@@ -333,8 +333,12 @@ def run_once() -> None:
             )
             note_recoveries(connection, org_id)
             expire_proposals(connection, org_id)
+        with connect_postgres() as connection:
+            fired = automation.run_rules(connection, org_id)
         if opened:
             log(f"opened {opened} incident(s)")
+        if fired:
+            log(f"automation: {fired} rule run(s)")
 
 
 # ---------- firewall commands for an approved block (shown to people, never executed by Nazar) ----------
