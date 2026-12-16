@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
+  mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
+  test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,
+  IoT, AI systems and firewalls. Safety boundary: Nazar never runs a step and never generates working exploit or
+  malware code; the structured plan is a curated, deterministic playbook, and a local model (no billable call)
+  only adds a sanitised prose priority note. Plans out of approved scope are flagged "do not execute". Stored
+  (migration 033) so the work can be printed as evidence. See docs/REDTEAM_AI.md.
+
 - Blue Team — defence coverage & analytical attack chains (`/defense`): one page that answers "is every SOC
   system watching us, and how do recent attacks chain together?". Twelve security controls (firewall, DPI/IDS,
   endpoint, SIEM, WAF, web/DNS filtering, e-mail, vulnerability management, MFA, backup, segmentation, device
