@@ -186,7 +186,8 @@ export function ShellClient(props: ShellProps) {
   };
 
   return (
-    <div className={`app ${collapsed ? "is-collapsed" : ""} ${drawer ? "drawer-open" : ""} ${copilot ? "copilot-open" : ""}`}>
+    <div className={`app ${collapsed ? "is-collapsed" : ""} ${drawer ? "drawer-open" : ""} ${copilot ? "copilot-open" : ""}`}
+      data-zone={zoneOfPath(pathname) ?? undefined}>
       <a className="skip" href="#main">{t.shell.skip}</a>
       <aside className="sidebar" aria-label={t.shell.sidebar}
         onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setDrawer(false); }}>

@@ -16,6 +16,8 @@ import { liveCopy } from "../../live-copy";
 import { loadLive } from "../../live-data";
 import { ThreatMap, type GeoFeed } from "../../threat-map";
 import { threatMapCopy } from "../../threat-map-copy";
+import { threatLevel } from "../../ops-console";
+import { OpsConsole, ZoneBoot } from "../../ops-console-view";
 
 const band = { good: "healthy", fair: "attention", poor: "critical" } as const;
 
@@ -37,6 +39,11 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
   const received = syslog.state === "ok" ? syslog.data.last_24h.reduce((a, b) => a + b, 0) : null;
   const posture = security.state === "ok" ? security.data.posture : null;
   const top = incidents.state === "ok" ? incidents.data.incidents[0] : undefined;
+  const attackCounts = siem.state === "ok" ? siem.data.counts.attack : {};
+  const level = stats ? threatLevel({
+    critical: stats.critical, high: stats.high, open: stats.open,
+    attacks: Object.values(attackCounts).reduce((a, b) => a + b, 0), criticalAttacks: attackCounts.critical ?? 0,
+  }) : undefined;
 
   const steps: Step[] = [];
   if (stats?.critical && top) steps.push({ text: fill(h.stepCritical, { title: top.title }), href: `/incidents/${top.id}` });
@@ -56,6 +63,7 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
     <AppShell locale={locale}>
       <Direction locale={locale} id="blue" after={<KnowledgeAsk locale={locale} category="cyber_defense" title={k.ask} />}>
         {hero}
+        <ZoneBoot zone="blue" locale={locale} values={{ level: level ?? 5, incidents: stats?.active ?? 0 }} />
         {geo && (
           <section className="live-map blue-map" aria-labelledby="blue-map-title">
             <header className="live-map-head">
@@ -66,6 +74,7 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
             <ThreatMap locale={locale} initial={geo} t={tm} demo={false} fullscreenLabels={{ on: common.fullscreen, off: common.exitFullscreen }} />
           </section>
         )}
+        <OpsConsole zone="blue" locale={locale} level={level} fullscreenLabels={{ on: common.fullscreen, off: common.exitFullscreen }} />
         {mode !== "easy" && <dl className="sec-kpis">
           <div className="sec-kpi tone-high"><dt>{k.queue}</dt><dd><Value locale={locale} got={incidents} pick={stat("active")} /></dd></div>
           <div className="sec-kpi tone-critical"><dt>{s.critical}</dt><dd><Value locale={locale} got={incidents} pick={stat("critical")} /></dd></div>

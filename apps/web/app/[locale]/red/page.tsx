@@ -12,6 +12,7 @@ import { zonesCopy } from "../../zones-copy";
 import { liveCopy } from "../../live-copy";
 import { loadLive } from "../../live-data";
 import { RedRadar, type RedFeed } from "../../red-radar";
+import { OpsConsole, ZoneBoot } from "../../ops-console-view";
 
 /** Red Team zone: verdict and pictures first, then the figures (not in Simple mode), the rule, the sections and the knowledge base. */
 export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
@@ -43,7 +44,9 @@ export default async function Red({ params }: { params: Promise<{ locale: string
     <AppShell locale={locale}>
       <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         {hero}
+        <ZoneBoot zone="red" locale={locale} values={{ scopes: radar?.totals.scopes ?? active ?? 0, targets: radar?.totals.in_scope ?? 0 }} />
         {radar && <RedRadar locale={locale} initial={radar} t={liveCopy[locale].red} common={liveCopy[locale].common} />}
+        <OpsConsole zone="red" locale={locale} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
         {mode !== "easy" && <dl className="sec-kpis">
           <div className="sec-kpi tone-ok"><dt>{k.active}</dt><dd><Value locale={locale} got={scope} pick={() => count("active")} /></dd></div>
           <div className="sec-kpi tone-medium"><dt>{k.drafts}</dt><dd><Value locale={locale} got={scope} pick={() => count("draft")} /></dd></div>

@@ -350,7 +350,9 @@ def red_rows(
 
 
 @router.get("/red")
-def red(member: Member) -> dict:
+def red(member: Member, full: bool = False) -> dict:
+    """The radar. full=true lists every asset (up to MAX_COUNTED) instead of the drawn MAX_ASSETS: the operator
+    console looks assets up by name and ranks the whole surface."""
     targets, scopes, stats, _ = red_rows(member.org_id)
     hostnames = sorted(
         {t.value for a in scopes for t in a.include if t.kind == "hostname"}
@@ -362,8 +364,8 @@ def red(member: Member) -> dict:
     scoped = [t for t in targets if t["in_scope"]]
     return {
         "observed_at": datetime.now(UTC),
-        "targets": targets[:MAX_ASSETS],
-        "truncated": len(targets) > MAX_ASSETS,
+        "targets": targets if full else targets[:MAX_ASSETS],
+        "truncated": not full and len(targets) > MAX_ASSETS,
         "hostnames": hostnames[:40],
         "totals": {
             "assets": len(targets),

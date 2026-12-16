@@ -175,6 +175,28 @@ class LiveMapTests(unittest.TestCase):
         self.assertEqual(rows[0]["log_vendor"], "Fortinet")
         self.assertNotIn("log_vendor", rows[-1])
 
+    def test_red_lists_every_target_only_when_asked(self):
+        member = Membership(
+            actor_id=uuid4(), username="u", org_id=uuid4(), role="viewer"
+        )
+        many = [
+            target(f"t{i:03}", ip=f"10.0.{i // 250}.{i % 250 + 1}")
+            for i in range(live_maps.MAX_ASSETS + 5)
+        ]
+        stats = {"active_engagements": 0, "web_scans_30d": 0, "web_scans_running": 0}
+        with mock.patch.object(
+            live_maps, "red_rows", return_value=(many, [], stats, [])
+        ):
+            drawn = live_maps.red(member)
+            every = live_maps.red(member, full=True)
+        self.assertEqual(
+            (len(drawn["targets"]), drawn["truncated"]), (live_maps.MAX_ASSETS, True)
+        )
+        self.assertEqual(
+            (len(every["targets"]), every["truncated"]), (len(many), False)
+        )
+        self.assertEqual(drawn["totals"]["assets"], every["totals"]["assets"])
+
 
 if __name__ == "__main__":
     unittest.main()

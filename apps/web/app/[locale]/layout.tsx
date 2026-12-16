@@ -6,6 +6,7 @@ import { isLocale, locales } from "../messages";
 import { colorScheme, modeCookie, parseMode, parseTheme, themeCookie } from "../preferences";
 import "../theme.css";
 import "../globals.css";
+import "../zones-env.css";
 
 export const metadata: Metadata = { title: "Nazar" };
 

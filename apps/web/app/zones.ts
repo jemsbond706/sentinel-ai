@@ -72,4 +72,7 @@ const segmentZone: Record<string, ZoneId> = {
   red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };
-export const zoneOfPath = (pathname: string): ZoneId | null => segmentZone[pathname.split("/")[2] ?? ""] ?? null;
+export const zoneOfPath = (pathname: string): ZoneId | null => {
+  const segment = pathname.split("/")[2] ?? "";
+  return Object.hasOwn(segmentZone, segment) ? segmentZone[segment] : null;
+};

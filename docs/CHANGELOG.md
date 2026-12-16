@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Zone environments: Red Team becomes an operator's terminal (red/green, monospace, scanlines) and Blue Team a
+  security operations centre (HUD, radar sweep, THREATCON gauge). Each hub has a read-only console with one-click
+  actions, small forms and typed commands (scope check, recon, targets, findings; hunt, intel, attackers,
+  incidents; ATT&CK and CVE lookups); every answer ends with a plain next step. See docs/ZONE_CONSOLES.md.
+
 - Collector SNMP: a device whose sysObjectID is not an OID no longer blocks a collector's results; the agent
   drops a batch Nazar refuses for its content; a new address clears old SNMP values; `AES-256` uses the standard
   key derivation and `AES-256-C` the Cisco one; only result uploads accept 256 KiB bodies.

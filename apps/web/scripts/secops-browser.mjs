@@ -189,3 +189,41 @@ test("syslog page: admin registers, disables and removes a source; viewer only r
     assert.equal(await viewer.page.getByRole("button", { name: "Disable" }).count(), 0);
   } finally { await viewer.context.close(); }
 });
+
+test("Red and Blue zones: their own environment and an operator console that answers from Nazar's data", { skip: !password }, async () => {
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 800 }]) {
+    const { context, page } = await signIn("smoke-viewer", viewport);
+    try {
+      for (const zone of ["red", "blue"]) {
+        await page.goto(`${web}/en/${zone}`);
+        assert.equal(await page.locator(".app").getAttribute("data-zone"), zone);
+        await page.locator(".zone-boot").click({ timeout: 2000 }).catch(() => {}); // the entry animation, once per session
+        const input = page.locator(`#ops-${zone}-input`);
+        // One click: the overview, ending with a plain next step.
+        await page.locator(`.ops-${zone} .ops-chip`).first().click();
+        await page.locator(`.ops-${zone} .ops-out.t-accent`).last().waitFor();
+        // Typed: a command of the other team is refused, an unknown one too, and nothing leaves the console.
+        await input.fill(zone === "red" ? "hunt password" : "check 10.0.0.1");
+        await input.press("Enter");
+        await page.getByText("belongs to the other team's console").waitFor();
+        await input.fill("nmap -sS 10.0.0.0/24");
+        await input.press("Enter");
+        await page.getByText("command not found: nmap").waitFor();
+        if (zone === "red") {
+          await input.fill("check 10.0.10.30");
+          await input.press("Enter");
+          await page.locator(".ops-red .t-ok, .ops-red .t-bad").filter({ hasText: "10.0.10.30" }).last().waitFor();
+        } else {
+          await input.fill("ttp T1110");
+          await input.press("Enter");
+          await page.locator(".ops-blue .t-accent").filter({ hasText: "T1110" }).waitFor();
+        }
+        await input.fill("goto " + (zone === "red" ? "scope" : "incidents"));
+        await input.press("Enter");
+        await page.waitForURL(`${web}/en/${zone === "red" ? "scope" : "incidents"}`);
+        assert.ok(await overflow(page) <= 1);
+      }
+      if (viewport.width > 1000) await shot(page, "zone-console.png");
+    } finally { await context.close(); }
+  }
+});
