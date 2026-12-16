@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Unified network topology visuals + traffic flow (Blue/System): every topology view now shares one
+  draw.io-style visual language from `topology-visual.ts` — the same device glyphs (firewall, router,
+  switch, server, VM), the same health colours, and the same animated traffic-flow links. The dashboard
+  mini-map (expert status) previously drew plain circles with static dashes; it now matches the full
+  topology workspace, with moving traffic on its links too. The full map's flow lines also got a subtle
+  glow. Motion is suppressed under `prefers-reduced-motion`.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,

@@ -1084,8 +1084,9 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 .topo-link .hit { stroke: transparent; stroke-width: 14; fill: none; }
 .topo-link .line { stroke: color-mix(in srgb, var(--text-2) 55%, transparent); stroke-width: 2; fill: none; }
 .topo-link.inferred .line { stroke-dasharray: 5 5; }
-.topo-link .flow { stroke: var(--zone, var(--accent)); stroke-width: 2; fill: none; stroke-dasharray: 2 16; stroke-linecap: round; opacity: .85;
-  animation: topo-flow 1.6s linear infinite; }
+.topo-link .flow { stroke: var(--zone, var(--accent)); stroke-width: 2.4; fill: none; stroke-dasharray: 2 16; stroke-linecap: round; opacity: .9;
+  filter: drop-shadow(0 0 2px var(--zone, var(--accent))); animation: topo-flow 1.6s linear infinite; }
+.topo-mini .flow { stroke-width: 2; stroke-dasharray: 1.5 11; animation-duration: 1.3s; }
 .topo-link.broken .line { stroke: var(--c-high); stroke-dasharray: 3 6; }
 .topo-link.dim { opacity: .18; }
 .is-editing .topo-link { cursor: pointer; } .is-editing .topo-link:hover .line { stroke: var(--c-critical); stroke-width: 3; }
