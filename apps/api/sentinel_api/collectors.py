@@ -12,6 +12,7 @@ Security model (docs/COLLECTOR_AGENT.md):
 """
 
 import hashlib
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -51,9 +52,14 @@ AGENT_BODY_BYTES = 256 * 1024
 
 
 class AgentBodyRoute(BoundedBodyRoute):
-    """A results batch (up to MAX_RESULTS samples, some with SNMP values) is larger than a form."""
+    """A results batch (up to MAX_RESULTS samples, some with SNMP values) is larger than a form.
 
-    limit = AGENT_BODY_BYTES
+    Only /results gets the large limit: /enroll is unauthenticated and carries a token and a host name."""
+
+    def __init__(self, path: str, *args, **kwargs):
+        super().__init__(path, *args, **kwargs)
+        if self.path.endswith("/results"):
+            self.limit = AGENT_BODY_BYTES
 
 
 agent_router = APIRouter(
@@ -151,7 +157,8 @@ def collector_rows(cursor, org_id, collector_id=None) -> list[dict]:
                   f.uptime_seconds, f.observed_at AS snmp_observed_at
            FROM collector_agent_targets t
            JOIN assets a ON a.org_id = t.org_id AND a.id = t.asset_id
-           LEFT JOIN asset_snmp_facts f ON f.org_id = a.org_id AND f.asset_id = a.id
+           LEFT JOIN asset_snmp_facts f
+             ON f.org_id = a.org_id AND f.asset_id = a.id AND f.collector_id = t.collector_id
            LEFT JOIN LATERAL (
                SELECT reachable, latency_ms, observed_at FROM monitoring_samples
                WHERE org_id = a.org_id AND asset_id = a.id AND collector_id = t.collector_id
@@ -544,6 +551,9 @@ def tasks(agent: CurrentAgent):
     }
 
 
+OBJECT_ID = re.compile(r"\.?[0-9][0-9.]{0,127}")
+
+
 class SnmpResult(BaseModel):
     """System values one agent read over SNMP. Never credentials: the agent keeps those."""
 
@@ -553,8 +563,18 @@ class SnmpResult(BaseModel):
     error: Literal["timeout", "auth", "error", "unavailable"] | None = None
     sys_name: str | None = Field(default=None, max_length=255)
     sys_descr: str | None = Field(default=None, max_length=500)
-    sys_object_id: str | None = Field(default=None, pattern=r"^\.?[0-9][0-9.]{0,127}$")
+    sys_object_id: str | None = None
     uptime_seconds: int | None = Field(default=None, ge=0, le=10**10)
+
+    @field_validator("sys_object_id", mode="before")
+    @classmethod
+    def object_id_or_none(cls, value):
+        """A device that answers sysObjectID with something that is not an OID loses only that value.
+
+        Rejecting it would fail the whole batch, and the agent would resend the same batch every cycle."""
+        if isinstance(value, str) and OBJECT_ID.fullmatch(value):
+            return value
+        return None
 
     @model_validator(mode="after")
     def consistent(self):
