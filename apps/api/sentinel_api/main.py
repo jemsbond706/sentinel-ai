@@ -28,6 +28,7 @@ from .automation import router as automation_router
 from .control_audit import router as control_audit_router
 from .control_audit import upload_router as control_audit_upload_router
 from .defense import router as defense_router
+from .redteam_ai import router as redteam_ai_router
 from .malware import router as malware_router
 from .malware import upload_router as malware_upload_router
 from .monitoring import router as monitoring_router
@@ -109,6 +110,7 @@ app.include_router(control_audit_router)
 app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
+app.include_router(redteam_ai_router)
 
 
 @app.exception_handler(RequestValidationError)

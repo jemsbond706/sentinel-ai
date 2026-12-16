@@ -349,3 +349,22 @@ test("Blue team defence: coverage grid and the safety note render for a viewer",
     await shot(page, "defense.png");
   } finally { await context.close(); }
 });
+
+test("AI red-team planner: an admin generates a scope-gated mobile plan with benign EICAR artifact", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/redteam-ai");
+    await page.getByRole("heading", { level: 1, name: "AI red-team planner" }).waitFor();
+    await page.locator("input[name='target_name']").fill(`phones-${run}`);
+    await page.locator("select[name='target_kind']").selectOption("mobile");
+    await page.getByRole("button", { name: "Generate a plan" }).click();
+    await page.waitForURL(/\/en\/redteam-ai\/[0-9a-f-]{36}$/);
+    await page.getByRole("heading", { name: "Anti-malware control test" }).waitFor();
+    await page.getByText("EICAR-STANDARD-ANTIVIRUS-TEST-FILE", { exact: false }).first().waitFor();
+    await page.getByText("No approved scope").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "redteam-ai.png");
+    await page.goto(web + "/en/redteam-ai");
+    await page.getByRole("link", { name: `phones-${run}` }).waitFor();
+  } finally { await context.close(); }
+});

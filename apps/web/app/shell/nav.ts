@@ -2,7 +2,7 @@ import type { IconName } from "./Icon";
 
 export type NavId =
   | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
-  | "siem" | "defense" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
+  | "siem" | "defense" | "redteamAi" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform" | "collectors"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
@@ -56,6 +56,7 @@ const entries = {
   malware: { id: "malware", icon: "alert", path: "/malware" },
   assessment: { id: "assessment", icon: "activity", path: "/assessment" },
   controlAudit: { id: "controlAudit", icon: "shield", path: "/control-audit" },
+  redteamAi: { id: "redteamAi", icon: "bot", path: "/redteam-ai" },
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;
