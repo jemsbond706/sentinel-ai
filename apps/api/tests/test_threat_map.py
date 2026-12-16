@@ -86,6 +86,7 @@ class GeoIpTests(unittest.TestCase):
         threat_map._aggregates.clear()
         cursor = FakeCursor(
             [
+                [{"id": 7}],  # the newest event id
                 # Totals over the whole window: more than the listed sources (a capped, sampled list).
                 [{"total": 10, "critical": 5, "high": 3, "medium": 1, "low": 1}],
                 [
@@ -164,12 +165,32 @@ class GeoIpTests(unittest.TestCase):
         self.assertEqual((feed["events"][0]["country"], feed["last_id"]), ("DE", 7))
         self.assertEqual(feed["targets"][0]["name"], "core-fw")
 
-        # The next poll inside AGGREGATE_SECONDS asks only for new events.
-        cursor.answers = [[]]
+        # Nothing new: the next poll reuses the aggregates and asks only for new events.
+        cursor.answers = [[{"id": 7}], []]
         with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
             again = threat_map.geo(member, hours=24, since=7)
-        self.assertEqual(len(cursor.calls), 5)
+        self.assertEqual(len(cursor.calls), 7)
         self.assertEqual((again["totals"]["total"], again["last_id"]), (10, 7))
+
+        # A new event once the shortest reuse time has passed: the aggregates are made again.
+        key = (str(org), 24)
+        made, newest, summary = threat_map._aggregates[key]
+        threat_map._aggregates[key] = (
+            made - threat_map.AGGREGATE_MIN_SECONDS,
+            newest,
+            summary,
+        )
+        cursor.answers = [
+            [{"id": 8}],
+            [{"total": 11, "critical": 6, "high": 3, "medium": 1, "low": 1}],
+            [],
+            [],
+            [],
+        ]
+        with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
+            fresh = threat_map.geo(member, hours=24, since=7)
+        self.assertEqual(fresh["totals"]["total"], 11)
+        self.assertTrue(all(call["o"] == org for call in cursor.calls))
 
     def test_without_a_database_the_firewall_country_is_used(self):
         with mock.patch.dict(os.environ, {"GEOIP_DB_PATH": "/nonexistent.mmdb"}):

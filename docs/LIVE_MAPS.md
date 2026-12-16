@@ -15,7 +15,8 @@ request fails, work in full screen, respect "reduce motion" and stay inside a 37
 Maps draw at most 120 devices (the response says `truncated`); every count, the radar totals and the coverage
 score use all of the organization's assets. Polling stays cheap on large data: collector throughput and a
 device's own logs use the indexes of migration 028, the vendor is looked up only for drawn devices and only in
-their latest messages, and the attack map's window aggregates are reused for 30 seconds per organization.
+their latest messages, and the attack map's window aggregates are made at most every 10 seconds per organization
+while attacks arrive (reused up to 60 s when none do).
 
 ## Device pictures and vendors
 

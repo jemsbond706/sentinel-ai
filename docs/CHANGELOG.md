@@ -7,7 +7,7 @@
   key derivation and `AES-256-C` the Cisco one; only result uploads accept 256 KiB bodies.
 - Live maps: counts and the coverage score cover every asset (maps still draw 120); coverage finds logs from
   every device behind a shared syslog source; migration 028 adds indexes for the polled queries.
-- Attack map: totals count the whole window, countries are not duplicated, aggregates are reused for 30 s,
+- Attack map: totals count the whole window, countries are not duplicated, aggregates are made at most every 10 s while attacks arrive,
   pause/resume no longer replays events and a new period starts a fresh map; the radar layout is computed once
   per data change instead of every frame.
 

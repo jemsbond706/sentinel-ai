@@ -26,10 +26,12 @@ SEVERITIES = ("critical", "high", "medium", "low")
 MAX_SOURCES = 2000
 MAX_EVENTS = 200
 DEFAULT_HOME = ("Tashkent", 41.311, 69.279)
-# The window's totals, countries and targets are aggregates over up to 30 days of events. The page polls every
-# few seconds for new events, so the aggregates are kept this long per organization and window.
-AGGREGATE_SECONDS = 30
-_aggregates: dict[tuple, tuple[float, dict]] = {}
+# The window's totals, countries and targets are aggregates over up to 30 days of events, and every open map polls
+# every 5 seconds. Per organization and window they are recomputed at most every AGGREGATE_MIN_SECONDS while new
+# events arrive, and kept up to AGGREGATE_MAX_SECONDS while none do (the window still slides).
+AGGREGATE_MIN_SECONDS = 10
+AGGREGATE_MAX_SECONDS = 60
+_aggregates: dict[tuple, tuple[float, int | None, dict]] = {}
 _aggregates_lock = Lock()
 
 TOTALS_SQL = """SELECT count(*) AS total,
@@ -80,20 +82,32 @@ def severity_of(value: str) -> str:
 def aggregates(cursor, org_id, hours: int) -> dict:
     key = (str(org_id), hours)
     now = time.monotonic()
+    window = {"o": org_id, "h": hours}
+    # The newest event id (primary key lookup) tells whether anything arrived since the aggregates were made.
+    newest = cursor.execute(
+        "SELECT max(id) AS id FROM security_events WHERE org_id = %(o)s", window
+    ).fetchall()[0]["id"]
     with _aggregates_lock:
         cached = _aggregates.get(key)
-        if cached and cached[0] > now:
-            return cached[1]
-    window = {"o": org_id, "h": hours}
+        if cached:
+            age = now - cached[0]
+            if age < AGGREGATE_MIN_SECONDS or (
+                cached[1] == newest and age < AGGREGATE_MAX_SECONDS
+            ):
+                return cached[2]
     counts = cursor.execute(TOTALS_SQL, window).fetchall()[0]
     sources = cursor.execute(SOURCES_SQL, {**window, "limit": MAX_SOURCES}).fetchall()
     targets = cursor.execute(TARGETS_SQL, window).fetchall()
     summary = summarize(counts, sources)
     summary["targets"] = targets
     with _aggregates_lock:
-        for stale in [k for k, (until, _) in _aggregates.items() if until <= now]:
+        for stale in [
+            k
+            for k, (made, _, _) in _aggregates.items()
+            if now - made >= AGGREGATE_MAX_SECONDS
+        ]:
             del _aggregates[stale]
-        _aggregates[key] = (now + AGGREGATE_SECONDS, summary)
+        _aggregates[key] = (now, newest, summary)
     return summary
 
 
