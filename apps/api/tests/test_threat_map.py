@@ -127,7 +127,15 @@ class GeoIpTests(unittest.TestCase):
                         "src_country": None,
                     },
                 ],
-                [{"ip": "10.0.0.5", "name": "core-fw", "events": 8, "serious": 7, "blocked": 6}],
+                [
+                    {
+                        "ip": "10.0.0.5",
+                        "name": "core-fw",
+                        "events": 8,
+                        "serious": 7,
+                        "blocked": 6,
+                    }
+                ],
             ]
         )
         with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
