@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Continuous assessment (`/assessment`, Red Team): devices, IoT/cameras, phones and AI assets are re-assessed every
+  10 minutes and on every change. New systems are covered automatically and fixed problems close after a re-check.
+  Each finding comes with how to fix it, and each system has a printable expert report with a device profile and
+  checklist. Nazar never logs in to devices; active testing stays scope-gated. Migration 031. See
+  docs/CONTINUOUS_ASSESSMENT.md.
+- Activity log: new `security` and `automation` categories, so file analysis, SOAR and assessment entries are no
+  longer filed under `system`.
+- Event timelines stack time, tag and text in narrow panels (container query).
+
 - File analysis (`/malware`): static malware analysis without running or storing the file. Covers PE imports and
   sections, Office macros (decompressed), PDF actions, scripts and shortcuts (encoded PowerShell decoded), archives
   and IOCs. Gives a weighted verdict with MITRE techniques and plain-language reasons and steps, offers an optional

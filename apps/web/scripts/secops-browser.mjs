@@ -290,3 +290,30 @@ test("File analysis: a ransomware-like script is flagged with reasons, without b
     await page.getByRole("link", { name: `update-${run}.bat` }).waitFor();
   } finally { await context.close(); }
 });
+
+test("Continuous assessment: a phone is assessed at once, with how to fix, and fixing it closes the finding", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  const name = `Smoke phone ${run}`;
+  try {
+    await page.goto(web + "/en/assessment");
+    await page.getByRole("heading", { level: 1, name: "Continuous assessment" }).waitFor();
+    await page.getByText("Add a phone or tablet").click();
+    await page.getByLabel("Name").fill(name);
+    await page.getByLabel("OS version").fill("11");
+    await page.getByLabel("Screen lock (PIN/password)").selectOption("no");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.waitForURL(/\/en\/assessment\/mobile\/[0-9a-f-]{36}\?result=added$/);
+    await page.getByText("Phone OS no longer gets security updates").waitFor();
+    await page.getByText("No screen lock").waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "assessment-phone.png");
+    // The owner fixes it: the next assessment confirms and closes the finding.
+    await page.getByLabel("OS version").fill("16");
+    await page.getByLabel("Screen lock (PIN/password)").selectOption("yes");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForURL(/\?result=saved$/);
+    await page.getByRole("heading", { name: /Fixed \(confirmed by a re-check\)/ }).waitFor();
+    await page.getByRole("button", { name: "Remove from assessment" }).click();
+    await page.waitForURL(/\/en\/assessment\?result=deleted$/);
+  } finally { await context.close(); }
+});

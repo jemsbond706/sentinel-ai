@@ -33,7 +33,7 @@ export const zones: Record<ZoneId, Zone> = {
     hub: "red", path: "/red", icon: "target",
     groups: [
       { id: "plan", items: ["red", "scope"] },
-      { id: "test", items: ["webscan", "pentest", "lab"] },
+      { id: "test", items: ["assessment", "webscan", "pentest", "lab"] },
       { id: "findings", items: ["vulns"] },
     ],
   },
@@ -69,7 +69,7 @@ const segmentZone: Record<string, ZoneId> = {
   blue: "blue", security: "blue", siem: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
   playbooks: "blue", automation: "blue", malware: "blue", mitre: "blue", kb: "blue", learning: "blue",
   "ai-defense": "ai",
-  red: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
+  red: "red", assessment: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };
 export const zoneOfPath = (pathname: string): ZoneId | null => {

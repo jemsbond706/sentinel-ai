@@ -23,6 +23,7 @@ from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
 from .metrics import router as metrics_router
+from .assessment import router as assessment_router
 from .automation import router as automation_router
 from .malware import router as malware_router
 from .malware import upload_router as malware_upload_router
@@ -99,6 +100,7 @@ app.include_router(intel_router)
 app.include_router(kb_router)
 app.include_router(preferences_router)
 app.include_router(automation_router)
+app.include_router(assessment_router)
 app.include_router(malware_upload_router)
 app.include_router(malware_router)
 
@@ -136,6 +138,7 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/pentest",
             "/automation",
             "/malware",
+            "/assessment",
         )
     ):
         # Never echo questions or document metadata back in validation errors.
