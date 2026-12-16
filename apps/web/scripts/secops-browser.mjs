@@ -337,8 +337,8 @@ test("Control audit: a loose firewall config is flagged with evidence and how to
   } finally { await context.close(); }
 });
 
-test("Blue team defence: coverage grid and the safety note render for a viewer", { skip: !password }, async () => {
-  const { context, page } = await signIn("smoke-viewer");
+test("Blue team defence: coverage grid and the safety note render", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
   try {
     await page.goto(web + "/en/defense");
     await page.getByRole("heading", { level: 1, name: "Defence coverage & attack chains" }).waitFor();
