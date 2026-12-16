@@ -1,8 +1,8 @@
-# Collector agent (real ICMP reachability)
+# Collector agent (real ICMP reachability and SNMP v2c/v3)
 
 A collector is a small agent inside a customer network that checks whether assigned devices answer one ICMP echo
-per interval. It implements the pilot described in COLLECTOR_DESIGN.md for ICMP. SNMPv3 is still simulated
-(ROADMAP Release 1, item 3).
+per interval. It implements the pilot described in COLLECTOR_DESIGN.md for ICMP. Optionally it also reads four
+system values over SNMP v2c or v3 (see "SNMP" below). Availability still comes from ICMP only.
 
 ## Security model
 
@@ -42,10 +42,58 @@ Run it as a service (systemd, Task Scheduler) under an unprivileged account.
 While Nazar is unreachable, up to 2000 results wait in memory and are resent later. The agent backs off from 10 s
 up to 5 minutes.
 
+## SNMP (optional)
+
+The agent reads `sysName`, `sysDescr`, `sysObjectID` and `sysUpTime` (one GET per device per interval) from each
+assigned device whose address a profile matches. Nazar recognises the vendor from `sysObjectID` and `sysDescr`
+(MikroTik, Cisco, Fortinet, Palo Alto, Check Point, Huawei, Juniper and others) and shows it on `/collectors`.
+
+**Credentials never leave the customer network.** They live in a local JSON file on the agent machine. Nazar
+does not store them, does not send them and cannot read them; it only receives the four values. Results are
+validated strictly: an unknown field such as `community` is refused.
+
+```sh
+pip install pysnmp==7.1.36          # the only package the agent needs, and only for SNMP
+chmod 600 nazar-snmp.json           # the agent warns when other accounts can read it
+NAZAR_URL=https://nazar.example.org/api NAZAR_SNMP_FILE=nazar-snmp.json python3 collector_agent.py
+```
+
+```json
+{
+  "profiles": [
+    { "name": "core", "version": "v3", "match": ["10.10.0.0/24"], "username": "nazar-ro",
+      "auth_protocol": "SHA-256", "auth_key": "…", "priv_protocol": "AES-128", "priv_key": "…" },
+    { "name": "old-switches", "version": "v2c", "match": ["10.20.0.0/24"], "community": "…", "port": 161 }
+  ]
+}
+```
+
+- The first profile whose `match` networks contain the address is used. Devices that no profile matches are only
+  pinged.
+- v3 is authPriv only: `auth_protocol` is `SHA`, `SHA-256` or `SHA-512`, `priv_protocol` is `AES-128` or
+  `AES-256`, and both keys need at least 8 characters. Prefer v3; use v2c only for devices that cannot do v3.
+- A bad profile file stops the agent at start (exit code 5) with the reason; secrets are never logged.
+- Errors shown per device: `timeout` (no answer: SNMP off, ACL, wrong community), `auth` (v3 user or keys do not
+  match), `error`, and `unavailable` (pysnmp not installed). After a failed read the last good values stay visible.
+
+Read-only SNMPv3 on common devices (allow only the agent's address; replace the keys):
+
+| Device | Commands |
+|---|---|
+| MikroTik RouterOS 7 | `/snmp community add name=nazar-ro security=private authentication-protocol=SHA1 encryption-protocol=AES authentication-password=… encryption-password=… addresses=<agent-ip>/32 read-access=yes write-access=no` then `/snmp set enabled=yes` (profile: `SHA`, `AES-128`) |
+| Cisco IOS / IOS-XE | `snmp-server group NAZAR v3 priv access 99`, `snmp-server user nazar-ro NAZAR v3 auth sha … priv aes 128 …`, `access-list 99 permit <agent-ip>` (profile: `SHA`, `AES-128`) |
+| FortiGate (FortiOS 7) | `config system snmp user` → `edit nazar-ro` → `set security-level auth-priv`, `set auth-proto sha256`, `set auth-pwd …`, `set priv-proto aes`, `set priv-pwd …`, `set notify-hosts <agent-ip>`; allow SNMP on the interface: `set allowaccess ping snmp` |
+| Palo Alto PAN-OS | Device → Setup → Operations → SNMP Setup: V3, view `iso` (1.3.6.1), user with SHA-256 / AES-128; allow SNMP in the management interface profile with the agent's address in Permitted IP |
+| Check Point Gaia | `set snmp agent on`, `set snmp agent-version v3-Only`, `add snmp usm user nazar-ro security-level authPriv auth-pass-type SHA256 auth-pass-phrase … privacy-pass-type AES128 privacy-pass-phrase …` |
+| Linux (net-snmp) | `createUser nazar-ro SHA-256 "…" AES "…"` and `rouser nazar-ro priv` in `snmpd.conf` |
+
+Exact menu names change between versions; check the vendor's guide for your release.
+
 ## Where results show
 
 - **`/collectors`:** each collector's state (waiting, online, not reporting, revoked), last report, host and agent
-  version, and each assigned device's latest result and latency. Administrators assign devices, issue a new token
+  version, and each assigned device's latest result and latency, plus the SNMP version, vendor, sysName,
+  uptime or SNMP error when the agent reads SNMP. Administrators assign devices, issue a new token
   and revoke the collector here. The audit lists who did what.
 - **Alerts:** an unreachable device opens the same availability alert as the synthetic monitor. The next answer
   resolves it, and both are written to the activity log.
@@ -76,3 +124,16 @@ up to 5 minutes.
   - The state file had mode 0600.
   - After the collector was revoked, the agent stopped by itself with exit code 4.
 - Not verified: Windows and macOS `ping` output was tested with recorded output only (unit tests).
+
+## Verified (2026-12-15): SNMP
+
+- Agent against a real net-snmp 5.9 daemon on a private 10.x address, through pysnmp 7.1.36: v2c and v3
+  (SHA-256/AES-128) both read sysName, sysDescr, sysObjectID and uptime; a wrong v3 key gave `auth`; an
+  address with no daemon gave `timeout`; a full agent cycle sent ping and SNMP values together, with no secret
+  in the payload.
+- `collectors-smoke.mjs` (Compose): a result with SNMP values shows the vendor (MikroTik from sysObjectID) on
+  `/collectors`; a later failed read keeps the last good values; a result carrying a `community` field is refused.
+- Not verified on real MikroTik, Cisco, FortiGate, Palo Alto or Check Point hardware: the vendor commands above
+  come from vendor documentation, and vendor recognition from `sysObjectID` prefixes is tested with unit tests.
+- Also fixed: the API limited every request body to 8 KiB, so a queued batch of results could never be sent.
+  Agent routes now accept 256 KiB, and the agent splits batches at 200 KiB.

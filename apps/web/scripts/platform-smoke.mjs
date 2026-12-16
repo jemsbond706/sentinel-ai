@@ -10,13 +10,21 @@ const password = process.env.SMOKE_PASSWORD;
 const run = Date.now().toString(36);
 
 async function call(path, token, { method = "GET", body } = {}) {
-  const response = await fetch(api + path, {
-    method, signal: AbortSignal.timeout(15000),
-    headers: { ...(token && { Authorization: "Bearer " + token }), ...(body !== undefined && { "Content-Type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
-  return { status: response.status, json: text ? JSON.parse(text) : null };
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(api + path, {
+      method, signal: AbortSignal.timeout(15000),
+      headers: { ...(token && { Authorization: "Bearer " + token }), ...(body !== undefined && { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    // Password changes share the login limiter (30 per minute for the whole instance). The smoke suites that run
+    // before this one use part of that budget, so wait out the window once, as login() does.
+    if (response.status === 429 && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(Number(response.headers.get("retry-after")) || 61, 120) * 1000));
+      continue;
+    }
+    const text = await response.text();
+    return { status: response.status, json: text ? JSON.parse(text) : null };
+  }
 }
 async function login(username, secret = password, expect = 200) {
   for (let attempt = 0; ; attempt += 1) {

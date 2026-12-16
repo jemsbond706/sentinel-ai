@@ -95,7 +95,8 @@ test("collectors: enrollment, scope-bound targets, results, alerts, revocation a
   const down = { asset_id: inside, reachable: false, observed_at: at(-2000), error: "timeout" };
   r = await call("/collector-agent/results", secret, { method: "POST", body: { results: [
     down,
-    { asset_id: second, reachable: true, latency_ms: 4, observed_at: at(-2000) },
+    { asset_id: second, reachable: true, latency_ms: 4, observed_at: at(-2000), snmp: {
+      ok: true, version: "v3", sys_name: "branch-gw", sys_descr: "RouterOS RB4011", sys_object_id: "1.3.6.1.4.1.14988.1", uptime_seconds: 3600 } },
     { asset_id: outside, reachable: true, latency_ms: 1, observed_at: at() },
     { asset_id: inside, reachable: true, latency_ms: 1, observed_at: at(-2 * 3600 * 1000) },
   ] } });
@@ -112,6 +113,15 @@ test("collectors: enrollment, scope-bound targets, results, alerts, revocation a
   const view = (await call("/collectors", viewer)).json.collectors.find((c) => c.id === id);
   assert.deepEqual([view.state, view.online, view.targets.length], ["active", true, 2]);
   assert.equal(view.targets.find((t) => t.asset_id === second).latency_ms, 4);
+  // SNMP values the agent read are kept with the vendor Nazar recognised; a failed read keeps the last good values.
+  const snmp = view.targets.find((t) => t.asset_id === second);
+  assert.deepEqual([snmp.snmp_ok, snmp.snmp_version, snmp.sys_name, snmp.vendor, snmp.vendor_label], [true, "v3", "branch-gw", "mikrotik", "MikroTik"]);
+  await call("/collector-agent/results", secret, { method: "POST", body: { results: [
+    { asset_id: second, reachable: true, latency_ms: 3, observed_at: at(-500), snmp: { ok: false, version: "v3", error: "auth" } }] } });
+  const failed = (await call("/collectors", viewer)).json.collectors.find((c) => c.id === id).targets.find((t) => t.asset_id === second);
+  assert.deepEqual([failed.snmp_ok, failed.snmp_error, failed.sys_name], [false, "auth", "branch-gw"]);
+  assert.equal((await call("/collector-agent/results", secret, { method: "POST", body: { results: [
+    { asset_id: second, reachable: true, observed_at: at(), snmp: { ok: true, version: "v3", community: "x" } }] } })).status, 422);
   assert.ok(!(await call("/collectors", outsider)).json.collectors.some((c) => c.id === id));
   assert.equal((await call(`/collectors/${id}/revoke`, outsider, { method: "POST" })).status, 404);
 

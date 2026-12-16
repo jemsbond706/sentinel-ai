@@ -273,5 +273,143 @@ class ApiTests(unittest.TestCase):
             )
 
 
+V3 = {
+    "name": "core",
+    "version": "v3",
+    "match": ["10.0.0.0/24"],
+    "username": "nazar",
+    "auth_protocol": "SHA-256",
+    "auth_key": "auth-secret-1",
+    "priv_protocol": "AES-128",
+    "priv_key": "priv-secret-1",
+}
+
+
+class SnmpAgentTests(unittest.TestCase):
+    def test_profiles_are_validated_and_never_print_secrets(self):
+        profile = ca.SnmpProfile(V3)
+        self.assertTrue(profile.covers("10.0.0.9"))
+        self.assertFalse(profile.covers("10.0.1.9"))
+        self.assertNotIn("secret", repr(profile))
+        v2 = ca.SnmpProfile(
+            {
+                "version": "v2c",
+                "community": "c0mm",
+                "match": ["192.168.1.0/24"],
+                "port": 1161,
+            }
+        )
+        self.assertEqual((v2.version, v2.port), ("v2c", 1161))
+        for bad in (
+            {**V3, "version": "v1"},
+            {**V3, "match": []},
+            {**V3, "auth_key": "short"},
+            {**V3, "priv_protocol": "DES"},
+            {**V3, "port": 0},
+            {"version": "v2c", "match": ["10.0.0.0/8"]},
+        ):
+            with self.assertRaises(ValueError):
+                ca.SnmpProfile(bad)
+
+    def test_profile_file(self):
+        self.assertEqual(ca.load_snmp_profiles(""), [])
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "snmp.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"profiles": [V3]}, handle)
+            os.chmod(path, 0o600)
+            self.assertEqual([p.name for p in ca.load_snmp_profiles(path)], ["core"])
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump([V3], handle)
+            with self.assertRaises(ValueError):
+                ca.load_snmp_profiles(path)
+
+    def test_only_matching_targets_are_read_and_values_are_sent(self):
+        read = []
+
+        def snmp(address, profile, timeout):
+            read.append((address, profile.name))
+            return {"ok": True, "version": "v3", "sys_name": "core-sw"}
+
+        client = FakeClient(
+            {
+                "targets": [
+                    {"asset_id": ASSET, "address": "10.0.0.5"},
+                    {"asset_id": str(uuid4()), "address": "10.9.0.5"},
+                ]
+            }
+        )
+
+        def pinger(address, timeout):
+            return {"reachable": True, "latency_ms": 1, "error": None}
+
+        agent = ca.Agent(client, pinger, profiles=[ca.SnmpProfile(V3)], snmp=snmp)
+        agent.cycle()
+        self.assertEqual(read, [("10.0.0.5", "core")])
+        by_asset = {r["asset_id"]: r for r in client.sent[0]}
+        self.assertEqual(by_asset[ASSET]["snmp"]["sys_name"], "core-sw")
+        self.assertEqual(sum("snmp" in r for r in client.sent[0]), 1)
+        self.assertNotIn("auth-secret-1", json.dumps(client.sent))
+
+    def test_without_pysnmp_the_read_reports_unavailable(self):
+        with mock.patch.object(ca, "snmp_available", return_value=False):
+            self.assertEqual(
+                ca.snmp_read("10.0.0.5", ca.SnmpProfile(V3), 1000),
+                {"ok": False, "version": "v3", "error": "unavailable"},
+            )
+
+    def test_batches_stay_under_the_body_limit(self):
+        client = FakeClient()
+        agent = ca.Agent(client, None)
+        agent.enqueue([{"asset_id": ASSET, "pad": "x" * 4000} for _ in range(120)])
+        agent.flush()
+        self.assertGreater(len(client.sent), 1)
+        self.assertEqual(sum(map(len, client.sent)), 120)
+        for batch in client.sent:
+            self.assertLessEqual(
+                len(json.dumps({"results": batch})), collectors.AGENT_BODY_BYTES
+            )
+
+
+class SnmpApiTests(unittest.TestCase):
+    def test_snmp_result_is_strict(self):
+        ok = collectors.SnmpResult(
+            ok=True,
+            version="v2c",
+            sys_object_id=".1.3.6.1.4.1.14988.1",
+            uptime_seconds=5,
+        )
+        self.assertEqual(ok.uptime_seconds, 5)
+        for bad in (
+            {"ok": True, "version": "v3", "error": "timeout"},
+            {"ok": False, "version": "v3"},
+            {"ok": True, "version": "v1"},
+            {"ok": True, "version": "v3", "sys_object_id": "1.3; DROP"},
+            {"ok": True, "version": "v3", "community": "public"},
+        ):
+            with self.assertRaises(ValueError):
+                collectors.SnmpResult(**bad)
+        self.assertEqual(
+            collectors.clean_text("Router\x1b[31m OS\n 7.15 "), "Router [31m OS 7.15"
+        )
+
+    def test_vendor_from_object_id_and_description(self):
+        from sentinel_api import vendors
+
+        self.assertEqual(vendors.identify("1.3.6.1.4.1.14988.1", None), "mikrotik")
+        self.assertEqual(
+            vendors.identify("1.3.6.1.4.1.9.1.1208", "Cisco IOS Software"), "cisco"
+        )
+        self.assertEqual(
+            vendors.identify("1.3.6.1.4.1.8072.3.2.10", "FortiGate-60F v7.4"),
+            "fortinet",
+        )
+        self.assertEqual(vendors.identify("1.3.6.1.4.1.25461.2.3.38", None), "paloalto")
+        self.assertEqual(
+            vendors.identify("1.3.6.1.4.1.2620.1.6.123", "Linux gw 3.10"), "checkpoint"
+        )
+        self.assertIsNone(vendors.identify(None, "something"))
+
+
 if __name__ == "__main__":
     unittest.main()

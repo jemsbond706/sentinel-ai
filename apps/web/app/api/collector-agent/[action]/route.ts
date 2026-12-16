@@ -3,7 +3,7 @@
 // Authorization header (a collector secret, never a session) and a small body limit. The API authenticates
 // every call; this route adds nothing but transport.
 const FORWARD: Record<string, "GET" | "POST"> = { enroll: "POST", tasks: "GET", results: "POST" };
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 256 * 1024; // the API accepts the same; a results batch with SNMP values can be large
 
 async function forward(request: Request, action: string) {
   const method = FORWARD[action];
