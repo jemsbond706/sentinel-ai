@@ -1,0 +1,102 @@
+import unittest
+from datetime import UTC, datetime, timedelta
+from unittest import mock
+from uuid import uuid4
+
+from sentinel_api import live_maps, scope_policy
+from sentinel_api.inventory import Membership
+
+NOW = datetime.now(UTC)
+
+
+def scope(include, exclude=()):
+    auth = scope_policy.Authorization(
+        "a", "approved", NOW - timedelta(days=1), NOW + timedelta(days=1)
+    )
+    auth.include = [scope_policy.parse_target(x) for x in include]
+    auth.exclude = [scope_policy.parse_target(x) for x in exclude]
+    return auth
+
+
+def target(name, **over):
+    base = {
+        "id": str(uuid4()),
+        "name": name,
+        "kind": "server",
+        "ip": "10.0.0.5",
+        "in_scope": True,
+        "last_tested": NOW - timedelta(days=3),
+        "days_since_test": 3,
+        "active": False,
+        "findings": dict.fromkeys(live_maps.SEVERITY_ORDER, 0),
+        "worst": None,
+        "device": "up",
+    }
+    return {**base, **over}
+
+
+class LiveMapTests(unittest.TestCase):
+    def test_scope_honours_exclusions(self):
+        scopes = [scope(["10.0.0.0/22", "10.0.10.0/24"], ["10.0.10.30/32"])]
+        self.assertTrue(live_maps.in_scope(scopes, "10.0.1.11"))
+        self.assertTrue(live_maps.in_scope(scopes, "10.0.10.10"))
+        self.assertFalse(live_maps.in_scope(scopes, "10.0.10.30"))
+        self.assertFalse(live_maps.in_scope(scopes, "10.0.20.5"))
+        self.assertFalse(live_maps.in_scope([], "10.0.1.11"))
+
+    def test_device_state(self):
+        state = live_maps.device_state
+        self.assertEqual(
+            state({"observed_at": None, "reachable": None}, NOW), "unknown"
+        )
+        self.assertEqual(
+            state({"observed_at": NOW - timedelta(hours=1), "reachable": True}, NOW),
+            "stale",
+        )
+        self.assertEqual(state({"observed_at": NOW, "reachable": False}, NOW), "down")
+        self.assertEqual(state({"observed_at": NOW, "reachable": True}, NOW), "up")
+
+    def test_coverage_counts_layers_and_gaps(self):
+        full = target("full")
+        silent = target(
+            "silent",
+            device="unknown",
+            in_scope=False,
+            last_tested=None,
+            days_since_test=None,
+        )
+        old = target("old", days_since_test=200)
+        ai = {
+            "firewall_mode": "block",
+            "ai_assets": 2,
+            "unapproved": 1,
+            "open_threats": 0,
+            "checked_24h": 4,
+            "assistant_configured": True,
+            "pending_proposals": 0,
+        }
+        member = Membership(
+            actor_id=uuid4(), username="u", org_id=uuid4(), role="viewer"
+        )
+        rows = {"logs": [{"id": full["id"]}, {"id": old["id"]}], "ai": [ai]}
+        with (
+            mock.patch.object(
+                live_maps, "red_rows", return_value=([full, silent, old], [], {}, [])
+            ),
+            mock.patch.object(live_maps, "query", return_value=rows),
+        ):
+            cover = live_maps.coverage(member)
+        self.assertEqual(
+            cover["layers"], {"monitoring": 2, "logs": 2, "testing": 1, "in_scope": 2}
+        )
+        self.assertEqual(cover["full"], 1)
+        self.assertEqual(cover["score"], round(100 * (3 + 0 + 2) / 9))
+        self.assertEqual(
+            [(g["name"], g["missing"]) for g in cover["gaps"]],
+            [("silent", ["monitoring", "logs", "testing"]), ("old", ["testing"])],
+        )
+        self.assertEqual(cover["ai"]["firewall_mode"], "block")
+
+
+if __name__ == "__main__":
+    unittest.main()

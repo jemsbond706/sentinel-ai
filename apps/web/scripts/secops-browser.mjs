@@ -124,6 +124,32 @@ test("every planned module opens an honest roadmap page; nothing overflows on a 
   } finally { await context.close(); }
 });
 
+test("each zone has its own live map, coverage on the home page; nothing overflows on a phone", { skip: !password }, async () => {
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 812 }]) {
+    const { context, page } = await signIn("smoke-viewer", viewport);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    try {
+      for (const [path, selector] of [["/uz/status", ".system-map canvas"], ["/uz/blue", ".blue-map canvas"], ["/uz/red", ".red-radar canvas"], ["/uz", ".coverage"]]) {
+        await page.goto(web + path);
+        const element = page.locator(selector).first();
+        await element.waitFor();
+        if (selector.endsWith("canvas")) {
+          const box = await element.boundingBox();
+          assert.ok(box.width >= viewport.width * 0.6 && box.height >= 300, `${path} map is large enough (${box.width}x${box.height})`);
+        }
+        assert.ok(await overflow(page) <= 1, `${path} at ${viewport.width}px`);
+        await shot(page, `live-${path.replace(/\W/g, "-")}-${viewport.width}.png`);
+      }
+      await page.goto(web + "/uz/status");
+      await page.getByRole("button", { name: "To‘liq ekran" }).first().waitFor();
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("syslog page: admin registers, disables and removes a source; viewer only reads", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-approver");
   const name = `edge-fw-${run}`;

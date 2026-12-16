@@ -115,6 +115,24 @@ test("collectors: enrollment, scope-bound targets, results, alerts, revocation a
   assert.ok(!(await call("/collectors", outsider)).json.collectors.some((c) => c.id === id));
   assert.equal((await call(`/collectors/${id}/revoke`, outsider, { method: "POST" })).status, 404);
 
+  // Live maps: the channel map shows this collector alive and its devices answering; the radar and coverage
+  // see the same devices; another organization sees none of them.
+  const system = (await call("/live/system", viewer)).json;
+  assert.ok(system.collectors.find((c) => c.id === id)?.alive, "the collector link is alive");
+  for (const asset of [inside, second]) {
+    const device = system.devices.find((d) => d.id === asset);
+    assert.deepEqual([device.state, device.via], ["up", id]);
+  }
+  const radar = (await call("/live/red", viewer)).json;
+  assert.ok(radar.targets.some((t) => t.id === second) && radar.totals.assets >= 2);
+  const cover = (await call("/live/coverage", viewer)).json;
+  assert.ok(cover.assets >= 2 && cover.layers.monitoring >= 2 && cover.score >= 0 && cover.score <= 100);
+  assert.ok(!cover.gaps.some((g) => g.id === second && g.missing.includes("monitoring")));
+  for (const path of ["/live/system", "/live/red", "/live/coverage"]) {
+    const other = (await call(path, outsider)).json;
+    assert.ok(!JSON.stringify(other).includes(second), `${path} stays inside the organization`);
+  }
+
   // Revoking the scope stops the work at once; revoking the collector kills its secret.
   await call(`/scope/authorizations/${authorization}/revoke`, admin, { method: "POST", body: { reason: "Pilot finished" } });
   assert.deepEqual((await call("/collector-agent/tasks", secret)).json.targets, []);

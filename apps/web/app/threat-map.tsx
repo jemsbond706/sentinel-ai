@@ -2,6 +2,7 @@
 
 import { geoGraticule10, geoInterpolate, geoNaturalEarth1, geoOrthographic, geoPath, type GeoProjection } from "d3-geo";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useFullscreen } from "./live-hooks";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import world from "world-atlas/countries-110m.json";
@@ -18,6 +19,7 @@ export type GeoFeed = {
   totals: Record<Severity | "total" | "unlocated", number>;
   countries: ({ country: string; events: number } & Record<Severity, number>)[];
   events: GeoEvent[]; last_id: number;
+  targets?: { ip: string; name: string | null; events: number; serious: number; blocked: number }[];
 };
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -51,15 +53,23 @@ function demoEvent(id: number): GeoEvent {
 
 const emptyTotals = { total: 0, unlocated: 0, critical: 0, high: 0, medium: 0, low: 0 };
 
-export function ThreatMap({ locale, initial, t, demo }: { locale: string; initial: GeoFeed; t: ThreatMapCopy; demo: boolean }) {
+// The inhabited band of the map: Antarctica and the far north would only shrink the picture.
+const BAND = { type: "MultiPoint" as const, coordinates: Array.from({ length: 37 }, (_, i) => -180 + i * 10).flatMap((lon) => [[lon, -56], [lon, 78]]) };
+
+export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
+  locale: string; initial: GeoFeed; t: ThreatMapCopy; demo: boolean; fullscreenLabels?: { on: string; off: string };
+}) {
+  const frame = useRef<HTMLElement>(null);
+  const { on: full, toggle } = useFullscreen(frame);
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const flights = useRef<Flight[]>([]);
   const [mode, setMode] = useState<"map" | "globe">("map");
   const [paused, setPaused] = useState(false);
-  const [feed, setFeed] = useState<GeoEvent[]>(() => (demo ? [] : initial.events.slice(-14).reverse()));
+  const [feed, setFeed] = useState<GeoEvent[]>(() => (demo ? [] : initial.events.slice(-8).reverse()));
   const [totals, setTotals] = useState(() => (demo ? emptyTotals : initial.totals));
   const [countries, setCountries] = useState(() => (demo ? [] : initial.countries));
+  const [targets, setTargets] = useState(() => (demo ? [] : initial.targets ?? []));
   const regions = useMemo(() => {
     try { return new Intl.DisplayNames([locale], { type: "region" }); } catch { return null; }
   }, [locale]);
@@ -88,7 +98,7 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
       const spacing = Math.min(250, 2800 / events.length);
       flights.current.push(...events.map((event, index) => ({ event, start: now + index * spacing })));
       if (flights.current.length > 400) flights.current = flights.current.slice(-400);
-      setFeed((current) => [...events].reverse().concat(current).slice(0, 14));
+      setFeed((current) => [...events].reverse().concat(current).slice(0, 8));
     };
     const timer = window.setInterval(async () => {
       if (demo) {
@@ -120,6 +130,7 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
         push(data.events);
         setTotals(data.totals);
         setCountries(data.countries);
+        setTargets(data.targets ?? []);
       } catch { /* keep the last picture when the network drops */ }
     }, demo ? 700 : 5000);
     return () => window.clearInterval(timer);
@@ -136,18 +147,20 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
     const resize = () => {
       const ratio = window.devicePixelRatio || 1;
       width = box.clientWidth;
-      height = Math.max(240, Math.round(width * (mode === "globe" ? 0.75 : 0.52)));
+      height = document.fullscreenElement ? window.innerHeight - 150
+        : Math.round(Math.max(mode === "globe" ? 380 : 300, Math.min(mode === "globe" ? 640 : 620, width * (mode === "globe" ? 0.62 : 0.5))));
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       element.style.height = `${height}px`;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       projection = mode === "globe"
         ? geoOrthographic().scale(height * 0.46).translate([width / 2, height / 2]).clipAngle(90).rotate([-home.lon, -home.lat * 0.6])
-        : geoNaturalEarth1().fitExtent([[8, 8], [width - 8, height - 8]], { type: "Sphere" });
+        : geoNaturalEarth1().fitExtent([[6, 6], [width - 6, height - 6]], BAND);
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(box);
+    document.addEventListener("fullscreenchange", resize);
     const graticule = geoGraticule10();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const to: [number, number] = [home.lon, home.lat];
@@ -159,6 +172,7 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
       }
       const path = geoPath(projection, context);
       context.clearRect(0, 0, width, height);
+      context.fillStyle = "#050c19"; context.fillRect(0, 0, width, height);
       context.beginPath(); path({ type: "Sphere" }); context.fillStyle = "#06101f"; context.fill();
       context.beginPath(); path(graticule); context.strokeStyle = "rgba(90,140,200,0.08)"; context.lineWidth = 0.6; context.stroke();
       context.beginPath(); path(land); context.fillStyle = "#11233b"; context.fill();
@@ -216,12 +230,12 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener("fullscreenchange", resize); };
   }, [mode, home.lat, home.lon, home.name]);
 
   const clock = mounted ? new Intl.DateTimeFormat(locale, { timeStyle: "medium" }) : null;
   return (
-    <div className="threat-map">
+    <section ref={frame} className={`threat-map${full ? " is-full" : ""}`} aria-label={t.title}>
       <div className="map-stage">
         <div className="map-hud">
           <div className="chips" role="group" aria-label={t.title}>
@@ -229,7 +243,10 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
             <button type="button" className="chip" aria-pressed={mode === "globe"} onClick={() => setMode("globe")}>{t.globe}</button>
             <button type="button" className="chip" onClick={() => setPaused((value) => !value)}>{paused ? t.resume : t.pause}</button>
           </div>
-          <span className={`live-badge${demo ? " demo" : ""}`}><span className="dot" aria-hidden="true" />{demo ? t.demo : paused ? t.paused : t.live}</span>
+          <div className="chips">
+            <span className={`live-badge${demo ? " demo" : ""}`}><span className="dot" aria-hidden="true" />{demo ? t.demo : paused ? t.paused : t.live}</span>
+            {fullscreenLabels && <button type="button" className="chip" onClick={toggle}>{full ? fullscreenLabels.off : fullscreenLabels.on}</button>}
+          </div>
         </div>
         <div ref={wrapper} className="map-canvas">
           <canvas ref={canvas} role="img" aria-label={`${t.title}: ${totals.total} ${t.total.toLowerCase()}`} />
@@ -271,7 +288,24 @@ export function ThreatMap({ locale, initial, t, demo }: { locale: string; initia
             ))}
           </ul>}
         </section>
+        <section className="map-panel" aria-labelledby="map-targets">
+          <h2 id="map-targets">{t.targets}</h2>
+          <p className="map-period">{t.period.replace("{h}", String(initial.hours))}</p>
+          {!targets.length ? <p className="map-empty">{t.empty}</p> : <ol className="country-list targets">
+            {targets.slice(0, 8).map((row) => (
+              <li key={row.ip}>
+                <span title={row.ip}>{row.name ?? row.ip}</span>
+                <span className="country-bar" aria-hidden="true">
+                  <span className="sev-critical" style={{ width: `${(row.serious / row.events) * 100}%` }} />
+                  <span className="sev-low" style={{ width: `${(1 - row.serious / row.events) * 100}%` }} />
+                </span>
+                <strong>{row.events.toLocaleString(locale)}</strong>
+                <small>{t.blocked.replace("{n}", String(row.blocked))}</small>
+              </li>
+            ))}
+          </ol>}
+        </section>
       </div>
-    </div>
+    </section>
   );
 }

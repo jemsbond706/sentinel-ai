@@ -11,6 +11,7 @@ const en = {
   period: "Last {h} h", empty: "No attacks with a public source address in this period.", port: "port",
   noDb: "No GeoIP database is installed, so attacks are counted by the country the firewall wrote and are not drawn. An administrator can add the free DB-IP Lite file (see docs/THREAT_MAP.md).",
   attribution: "IP geolocation by DB-IP (db-ip.com), CC BY 4.0, when that database is used.",
+  open: "Open the full map", targets: "Most attacked devices", blocked: "{n} blocked",
   unknown: "Unknown", error: "The attack data could not be loaded.", hours: "Period",
 };
 type Copy = typeof en;
@@ -26,6 +27,7 @@ const uz: Copy = {
   period: "So‘nggi {h} soat", empty: "Bu davrda ochiq (public) manzildan hujum yo‘q.", port: "port",
   noDb: "GeoIP bazasi o‘rnatilmagan: hujumlar firewall yozgan davlat bo‘yicha sanaladi, xaritada chizilmaydi. Administrator bepul DB-IP Lite faylini qo‘shishi mumkin (docs/THREAT_MAP.md).",
   attribution: "IP geolokatsiya: DB-IP (db-ip.com), CC BY 4.0 — shu baza ishlatilganda.",
+  open: "To‘liq xaritani ochish", targets: "Eng ko‘p hujumga uchragan qurilmalar", blocked: "{n} tasi bloklangan",
   unknown: "Noma’lum", error: "Hujumlar ma’lumotini yuklab bo‘lmadi.", hours: "Davr",
 };
 
@@ -40,6 +42,7 @@ const ru: Copy = {
   period: "Последние {h} ч", empty: "За этот период нет атак с публичных адресов.", port: "порт",
   noDb: "База GeoIP не установлена: атаки считаются по стране, которую записал межсетевой экран, и не рисуются. Администратор может добавить бесплатный файл DB-IP Lite (docs/THREAT_MAP.md).",
   attribution: "Геолокация IP: DB-IP (db-ip.com), CC BY 4.0, если используется эта база.",
+  open: "Открыть полную карту", targets: "Самые атакуемые устройства", blocked: "заблокировано: {n}",
   unknown: "Неизвестно", error: "Не удалось загрузить данные об атаках.", hours: "Период",
 };
 

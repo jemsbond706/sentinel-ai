@@ -9,6 +9,9 @@ import { currentSession } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { SeverityDonut, ZoneHero, fill, type Step } from "../../zone-hero";
 import { zonesCopy } from "../../zones-copy";
+import { liveCopy } from "../../live-copy";
+import { loadLive } from "../../live-data";
+import { RedRadar, type RedFeed } from "../../red-radar";
 
 /** Red Team zone: verdict and pictures first, then the figures (not in Simple mode), the rule, the sections and the knowledge base. */
 export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
@@ -18,7 +21,7 @@ export default async function Red({ params }: { params: Promise<{ locale: string
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const k = homeCopy[locale].redKpi;
   const h = zonesCopy[locale].hero.red;
-  const [scope, vulns] = await Promise.all([loadScope(), loadVulns()]);
+  const [scope, vulns, radar] = await Promise.all([loadScope(), loadVulns(), loadLive<RedFeed>("/live/red")]);
   const count = (status: string) => scope.state === "ok" ? scope.data.authorizations.filter((a) => a.status === status).length : null;
   const v = vulns.state === "ok" ? vulns.data.stats : null;
   const active = count("active");
@@ -40,6 +43,7 @@ export default async function Red({ params }: { params: Promise<{ locale: string
     <AppShell locale={locale}>
       <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         {hero}
+        {radar && <RedRadar locale={locale} initial={radar} t={liveCopy[locale].red} common={liveCopy[locale].common} />}
         {mode !== "easy" && <dl className="sec-kpis">
           <div className="sec-kpi tone-ok"><dt>{k.active}</dt><dd><Value locale={locale} got={scope} pick={() => count("active")} /></dd></div>
           <div className="sec-kpi tone-medium"><dt>{k.drafts}</dt><dd><Value locale={locale} got={scope} pick={() => count("draft")} /></dd></div>

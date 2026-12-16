@@ -35,6 +35,7 @@ from .telegram import router as telegram_router
 from .webscan import router as webscan_router
 from .siem import router as siem_router
 from .threat_map import router as threat_map_router
+from .live_maps import router as live_maps_router
 from .agent import router as agent_router
 from .intel_api import router as intel_router
 from .kb_api import router as kb_router
@@ -89,6 +90,7 @@ app.include_router(metrics_router)
 app.include_router(webscan_router)
 app.include_router(siem_router)
 app.include_router(threat_map_router)
+app.include_router(live_maps_router)
 app.include_router(agent_router)
 app.include_router(intel_router)
 app.include_router(kb_router)

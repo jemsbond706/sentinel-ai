@@ -70,6 +70,17 @@ def geo(
                    ORDER BY id DESC LIMIT %(limit)s""",
                 {**window, "limit": MAX_EVENTS},
             ).fetchall()
+            targets = cursor.execute(
+                """SELECT host(e.dst_ip) AS ip, a.name, count(*) AS events,
+                          count(*) FILTER (WHERE e.severity IN ('critical', 'high')) AS serious,
+                          count(*) FILTER (WHERE e.action ~* '(block|drop|deny|reset|reject)') AS blocked
+                   FROM security_events e
+                   LEFT JOIN assets a ON a.org_id = e.org_id AND a.address = e.dst_ip
+                   WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.dst_ip IS NOT NULL
+                     AND e.occurred_at > now() - make_interval(hours => %(h)s)
+                   GROUP BY e.dst_ip, a.name ORDER BY count(*) DESC LIMIT 8""",
+                window,
+            ).fetchall()
     except psycopg.Error as error:
         raise HTTPException(503, "Service temporarily unavailable") from error
 
@@ -121,5 +132,6 @@ def geo(
         "totals": totals,
         "countries": sorted(countries.values(), key=lambda c: -c["events"])[:20],
         "events": placed,
+        "targets": targets,
         "last_id": max((row["id"] for row in events), default=since),
     }

@@ -7,6 +7,7 @@ import { AppShell } from "../../shell/AppShell";
 import { HOURS, hoursOf } from "../../siem-copy";
 import { ThreatMap, type GeoFeed } from "../../threat-map";
 import { threatMapCopy } from "../../threat-map-copy";
+import { liveCopy } from "../../live-copy";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -37,7 +38,7 @@ export default async function ThreatMapPage({ params, searchParams }: {
         </nav>
         {!feed ? <p className="error" role="alert">{t.error}</p> : <>
           {!feed.geoip && !demo && <p className="banner" role="note">{t.noDb}</p>}
-          <ThreatMap locale={locale} initial={feed} t={t} demo={demo} />
+          <ThreatMap locale={locale} initial={feed} t={t} demo={demo} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
           <p className="muted small">{t.attribution}</p>
         </>}
       </Direction>

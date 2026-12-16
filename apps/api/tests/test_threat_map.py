@@ -127,6 +127,7 @@ class GeoIpTests(unittest.TestCase):
                         "src_country": None,
                     },
                 ],
+                [{"ip": "10.0.0.5", "name": "core-fw", "events": 8, "serious": 7, "blocked": 6}],
             ]
         )
         with mock.patch.object(threat_map, "connect_postgres", fake_postgres(cursor)):
@@ -150,6 +151,7 @@ class GeoIpTests(unittest.TestCase):
             [e["id"] for e in feed["events"]], [7]
         )  # the private source is never placed
         self.assertEqual((feed["events"][0]["country"], feed["last_id"]), ("DE", 7))
+        self.assertEqual(feed["targets"][0]["name"], "core-fw")
 
 
 if __name__ == "__main__":
