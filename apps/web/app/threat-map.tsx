@@ -153,7 +153,7 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
       const ratio = window.devicePixelRatio || 1;
       width = box.clientWidth;
       height = document.fullscreenElement ? window.innerHeight - 150
-        : Math.round(Math.max(mode === "globe" ? 340 : 280, Math.min(mode === "globe" ? 520 : 460, width * (mode === "globe" ? 0.5 : 0.42))));
+        : Math.round(Math.max(mode === "globe" ? 340 : 300, Math.min(mode === "globe" ? 520 : 460, width * (mode === "globe" ? 0.5 : 0.42))));
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       element.style.height = `${height}px`;

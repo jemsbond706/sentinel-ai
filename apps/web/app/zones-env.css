@@ -347,6 +347,5 @@ details.panel > summary h2 { display: inline; }
 .ca-rules tr.is-disabled { opacity: .5; }
 
 /* Compacter dashboards: keep the live maps to a sensible size so zone pages don't run far down the screen. */
-.live-map.red-radar .live-map-canvas, .live-map.system-map .live-map-canvas { max-width: 52rem; margin-inline: auto; }
 .live-map { margin-block: .9rem; }
 .glance-grid { margin-block: .8rem; }
