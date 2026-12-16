@@ -191,9 +191,11 @@ test("syslog page: admin registers, disables and removes a source; viewer only r
 });
 
 test("Red and Blue zones: their own environment and an operator console that answers from Nazar's data", { skip: !password }, async () => {
-  for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 800 }]) {
-    const { context, page } = await signIn("smoke-viewer", viewport);
-    try {
+  // One sign-in for both screen sizes: logins are rate limited per account.
+  const { context, page } = await signIn("smoke-viewer");
+  try {
+    for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 800 }]) {
+      await page.setViewportSize(viewport);
       for (const zone of ["red", "blue"]) {
         await page.goto(`${web}/en/${zone}`);
         assert.equal(await page.locator(".app").getAttribute("data-zone"), zone);
@@ -224,8 +226,8 @@ test("Red and Blue zones: their own environment and an operator console that ans
         assert.ok(await overflow(page) <= 1);
       }
       if (viewport.width > 1000) await shot(page, "zone-console.png");
-    } finally { await context.close(); }
-  }
+    }
+  } finally { await context.close(); }
 });
 
 test("SOAR: an administrator adds, switches off and deletes a rule; viewers only read", { skip: !password }, async () => {
