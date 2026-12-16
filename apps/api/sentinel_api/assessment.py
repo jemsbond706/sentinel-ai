@@ -483,7 +483,7 @@ def gather(connection, org_id: UUID) -> list[dict]:
     org_findings = check_org(
         {
             "ai_assets": len(ai_assets),
-            "firewall_mode": policy[0] if policy else "monitor",
+            "firewall_mode": policy["mode"] if policy else "monitor",
         }
     )
     subjects.append(
