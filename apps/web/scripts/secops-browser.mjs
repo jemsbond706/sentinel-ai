@@ -336,3 +336,16 @@ test("Control audit: a loose firewall config is flagged with evidence and how to
     await page.getByRole("link", { name: `fw-${run}` }).waitFor();
   } finally { await context.close(); }
 });
+
+test("Blue team defence: coverage grid and the safety note render", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/defense");
+    await page.getByRole("heading", { level: 1, name: "Defence coverage & attack chains" }).waitFor();
+    await page.getByRole("heading", { name: "Security-control coverage" }).waitFor();
+    await page.getByText("Firewall", { exact: true }).first().waitFor();
+    await page.getByText("SIEM & log collection").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "defense.png");
+  } finally { await context.close(); }
+});
