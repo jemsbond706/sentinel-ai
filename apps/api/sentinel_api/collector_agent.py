@@ -62,7 +62,12 @@ SNMP_OIDS = {
     "sys_name": "1.3.6.1.2.1.1.5.0",
 }
 SNMP_AUTH = ("SHA", "SHA-256", "SHA-512")
-SNMP_PRIV = ("AES-128", "AES-256")
+# AES-256 derives its key as RFC 3826 drafts and net-snmp do (Blumenthal). AES-256-C is Cisco's key extension
+# (Reeder). They differ only with SHA-1 authentication, whose hash is shorter than an AES-256 key.
+SNMP_PRIV = ("AES-128", "AES-256", "AES-256-C")
+OBJECT_ID = re.compile(r"\.?[0-9][0-9.]{0,127}")
+# Nazar refuses these batches for what they contain, so sending them again would block the queue for ever.
+UNSENDABLE = {400, 413, 422}
 TIME = re.compile(r"time[=<]\s*([0-9]+(?:[.,][0-9]+)?)\s*ms", re.IGNORECASE)
 
 
@@ -158,7 +163,8 @@ def _snmp_auth(profile: SnmpProfile):
     }[profile.auth_protocol]
     privacy = {
         "AES-128": snmp.usmAesCfb128Protocol,
-        "AES-256": snmp.usmAesCfb256Protocol,
+        "AES-256": snmp.usmAesBlumenthalCfb256Protocol,
+        "AES-256-C": snmp.usmAesCfb256Protocol,
     }[profile.priv_protocol]
     return snmp.UsmUserData(
         profile.username,
@@ -225,7 +231,9 @@ async def _snmp_get(address: str, profile: SnmpProfile, timeout: float) -> dict:
         "version": profile.version,
         "sys_name": (values.get("sys_name") or "")[:255] or None,
         "sys_descr": (values.get("sys_descr") or "")[:500] or None,
-        "sys_object_id": values.get("sys_object_id") or None,
+        "sys_object_id": object_id
+        if OBJECT_ID.fullmatch(object_id := values.get("sys_object_id") or "")
+        else None,
         "uptime_seconds": int(uptime) // 100 if uptime.isdigit() else None,
     }
 
@@ -426,9 +434,19 @@ class Agent:
                     batch.append(item)
             if not batch:
                 return
-            answer = self.client.call(
-                "POST", "/collector-agent/results", {"results": batch}
-            )
+            try:
+                answer = self.client.call(
+                    "POST", "/collector-agent/results", {"results": batch}
+                )
+            except HTTPError as error:
+                if error.code not in UNSENDABLE:
+                    raise
+                logger.warning(
+                    "Nazar refused a batch of %d results (HTTP %d); dropped it",
+                    len(batch),
+                    error.code,
+                )
+                answer = None
             with self.lock:
                 del self.queue[: len(batch)]
             if answer and answer.get("rejected"):

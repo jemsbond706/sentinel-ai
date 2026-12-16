@@ -70,11 +70,16 @@ NAZAR_URL=https://nazar.example.org/api NAZAR_SNMP_FILE=nazar-snmp.json python3 
 
 - The first profile whose `match` networks contain the address is used. Devices that no profile matches are only
   pinged.
-- v3 is authPriv only: `auth_protocol` is `SHA`, `SHA-256` or `SHA-512`, `priv_protocol` is `AES-128` or
-  `AES-256`, and both keys need at least 8 characters. Prefer v3; use v2c only for devices that cannot do v3.
+- v3 is authPriv only: `auth_protocol` is `SHA`, `SHA-256` or `SHA-512`, `priv_protocol` is `AES-128`,
+  `AES-256` or `AES-256-C`, and both keys need at least 8 characters. `AES-256` derives its key the standard
+  way (net-snmp, most Linux and appliance agents); `AES-256-C` is Cisco's key extension. The two differ only
+  with `SHA` (SHA-1) authentication, so with `SHA-256` or `SHA-512` either works. Prefer v3; use v2c only for devices that cannot do v3.
 - A bad profile file stops the agent at start (exit code 5) with the reason; secrets are never logged.
 - Errors shown per device: `timeout` (no answer: SNMP off, ACL, wrong community), `auth` (v3 user or keys do not
   match), `error`, and `unavailable` (pysnmp not installed). After a failed read the last good values stay visible.
+  Changing a device's address clears its SNMP values. A sysObjectID that is not an OID is dropped, not the batch;
+  if Nazar still refuses a batch for its content (HTTP 400, 413 or 422), the agent logs it and drops that batch so
+  later results keep flowing. Only the results endpoint accepts large bodies (256 KiB); enrollment is limited to 8 KiB.
 
 Read-only SNMPv3 on common devices (allow only the agent's address; replace the keys):
 

@@ -222,6 +222,19 @@ class ApiTests(unittest.TestCase):
             response = self.client.post("/collector-agent/enroll", json={"token": "x"})
             self.assertEqual(response.json(), {"detail": "Invalid request"})
 
+    def test_only_results_accept_large_bodies(self):
+        big = "x" * (64 * 1024)
+        with mock.patch.object(collectors, "connect_postgres") as db:
+            response = self.client.post(
+                "/collector-agent/enroll", json={"token": "nzc_x", "host": big}
+            )
+            self.assertEqual(response.status_code, 413)
+            response = self.client.post(
+                "/collector-agent/results", json={"results": [], "pad": big}
+            )
+            self.assertEqual(response.status_code, 401)  # read, then refused: no secret
+            db.assert_not_called()
+
     def test_viewer_cannot_manage_collectors(self):
         self.as_role("viewer")
         zero = "00000000-0000-0000-0000-000000000000"
@@ -370,6 +383,53 @@ class SnmpAgentTests(unittest.TestCase):
                 len(json.dumps({"results": batch})), collectors.AGENT_BODY_BYTES
             )
 
+    def test_a_refused_batch_is_dropped_and_the_rest_still_flows(self):
+        class Refusing(FakeClient):
+            def call(self, method, path, body=None):
+                if any(r.get("bad") for r in body["results"]):
+                    raise HTTPError(path, 422, "Unprocessable", {}, None)
+                return super().call(method, path, body)
+
+        client = Refusing()
+        agent = ca.Agent(client, None)
+        agent.enqueue([{"asset_id": ASSET, "bad": True}])
+        agent.flush()
+        agent.enqueue([{"asset_id": ASSET}])
+        agent.flush()
+        self.assertEqual(client.sent, [[{"asset_id": ASSET}]])
+        self.assertEqual(agent.queue, [])
+
+    def test_server_errors_keep_the_batch_for_the_next_cycle(self):
+        class Busy(FakeClient):
+            def call(self, method, path, body=None):
+                raise HTTPError(path, 503, "Unavailable", {}, None)
+
+        agent = ca.Agent(Busy(), None)
+        agent.enqueue([{"asset_id": ASSET}])
+        with self.assertRaises(HTTPError):
+            agent.flush()
+        self.assertEqual(len(agent.queue), 1)
+
+    def test_aes_256_uses_the_standard_key_and_aes_256_c_the_cisco_one(self):
+        self.assertIsNotNone(ca.SnmpProfile({**V3, "priv_protocol": "AES-256-C"}))
+        fake = mock.MagicMock()
+        modules = {
+            "pysnmp": fake,
+            "pysnmp.hlapi": fake.hlapi,
+            "pysnmp.hlapi.v3arch": fake.hlapi.v3arch,
+            "pysnmp.hlapi.v3arch.asyncio": fake.hlapi.v3arch.asyncio,
+        }
+        snmp = fake.hlapi.v3arch.asyncio
+        with mock.patch.dict("sys.modules", modules):
+            for name, expected in (
+                ("AES-256", snmp.usmAesBlumenthalCfb256Protocol),
+                ("AES-256-C", snmp.usmAesCfb256Protocol),
+            ):
+                ca._snmp_auth(ca.SnmpProfile({**V3, "priv_protocol": name}))
+                self.assertIs(
+                    snmp.UsmUserData.call_args.kwargs["privProtocol"], expected
+                )
+
 
 class SnmpApiTests(unittest.TestCase):
     def test_snmp_result_is_strict(self):
@@ -384,11 +444,17 @@ class SnmpApiTests(unittest.TestCase):
             {"ok": True, "version": "v3", "error": "timeout"},
             {"ok": False, "version": "v3"},
             {"ok": True, "version": "v1"},
-            {"ok": True, "version": "v3", "sys_object_id": "1.3; DROP"},
             {"ok": True, "version": "v3", "community": "public"},
         ):
             with self.assertRaises(ValueError):
                 collectors.SnmpResult(**bad)
+        # A value that is not an OID is dropped; rejecting it would fail the agent's whole batch every cycle.
+        for odd in ("1.3; DROP", "1." * 100, 42, "Linux"):
+            self.assertIsNone(
+                collectors.SnmpResult(
+                    ok=True, version="v3", sys_object_id=odd
+                ).sys_object_id
+            )
         self.assertEqual(
             collectors.clean_text("Router\x1b[31m OS\n 7.15 "), "Router [31m OS 7.15"
         )
