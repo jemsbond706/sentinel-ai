@@ -37,7 +37,7 @@ const entries = {
   vulns: { id: "vulns", icon: "bug", path: "/vulnerabilities" },
   playbooks: { id: "playbooks", icon: "book", path: "/playbooks" },
   mitre: { id: "mitre", icon: "target", path: "/mitre" },
-  dashboards: { id: "dashboards", icon: "grid", path: "/dashboards", planned: true },
+  dashboards: { id: "dashboards", icon: "grid", path: "/dashboards" },
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },

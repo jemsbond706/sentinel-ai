@@ -1410,3 +1410,69 @@ table.ai-assets td { vertical-align: top; }
 .target-icon { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; flex-shrink: 0; border-radius: .4rem; background: #0b1a2e; border: 1px solid #2a4570; color: #e6eef9; }
 .country-list.targets li { grid-template-columns: minmax(0, 10rem) 1fr 2.6rem; }
 .gap-name { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+
+/* ---------- Dashboard studio (user-built dashboards) ---------- */
+.studio-create { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; }
+.studio-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .6rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.studio-list-card { display: grid; gap: .2rem; padding: .8rem .9rem; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--bg-1); text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.studio-list-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.studio-list-card strong { font-size: 1.02rem; }
+.studio-open { color: var(--accent); font-size: .82rem; margin-top: .2rem; }
+.studio { display: grid; gap: 1rem; }
+.studio-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.studio-name { font-size: 1.2rem; font-weight: 700; background: transparent; border: 1px solid transparent;
+  border-bottom: 1px solid var(--border); border-radius: 6px; padding: .3rem .5rem; color: var(--text-1); min-width: 14rem; flex: 1; }
+.studio-name:focus { border-color: var(--accent); outline: none; }
+.studio-bar-actions { display: flex; align-items: center; gap: .5rem; }
+.button.ghost { background: transparent; color: var(--text-1); border: 1px solid var(--border-strong); }
+.button.ghost.danger, .icon-btn.danger { color: var(--c-critical); }
+.button.ghost.danger:hover { border-color: var(--c-critical); }
+.studio-empty { padding: 2rem; text-align: center; border: 1px dashed var(--border-strong); border-radius: 12px; }
+.studio-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.studio-widget { grid-column: span 2; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-1);
+  padding: .8rem .9rem; display: flex; flex-direction: column; gap: .5rem; animation: studioRise .35s ease-out both; }
+.studio-widget.size-sm { grid-column: span 1; } .studio-widget.size-md { grid-column: span 2; } .studio-widget.size-lg { grid-column: span 4; }
+.studio-widget-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.studio-widget-head h3 { margin: 0; font-size: .92rem; }
+.studio-widget-tools { display: flex; align-items: center; gap: .25rem; }
+.studio-widget-tools select { font-size: .76rem; padding: .1rem .2rem; }
+.icon-btn { width: 1.5rem; height: 1.5rem; display: inline-grid; place-items: center; border: 1px solid var(--border);
+  border-radius: 5px; background: var(--bg-2); color: var(--text-2); cursor: pointer; font-size: .8rem; line-height: 1; }
+.icon-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text-1); }
+.icon-btn:disabled { opacity: .4; cursor: default; }
+.studio-widget-body { flex: 1; display: grid; place-items: center; min-height: 6.5rem; }
+.widget-stat { text-align: center; }
+.widget-stat b { display: block; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; animation: studioPop .45s ease-out both; }
+.widget-stat small { display: block; margin-top: .25rem; text-transform: uppercase; letter-spacing: .04em; font-size: .68rem; }
+.widget-sevbars { width: 100%; display: grid; gap: .4rem; }
+.sevbar-row { display: grid; grid-template-columns: 4.5rem 1fr 2rem; align-items: center; gap: .5rem; font-size: .82rem; }
+.sevbar-n { text-align: right; font-variant-numeric: tabular-nums; }
+.widget-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.widget-table th, .widget-table td { text-align: left; padding: .25rem .4rem; border-bottom: 1px solid var(--border); }
+.widget-table th:not(:first-child), .widget-table td:not(:first-child) { text-align: right; width: 3rem; }
+.studio-catalog { border-top: 1px solid var(--border); padding-top: 1rem; }
+.studio-catalog h2 { margin: 0; font-size: 1rem; }
+.studio-catalog-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.studio-chip { border: 1px dashed var(--border-strong); border-radius: 999px; padding: .35rem .8rem; background: var(--bg-1);
+  color: var(--text-1); cursor: pointer; font-size: .85rem; transition: border-color .15s, background .15s; }
+.studio-chip:hover:not(:disabled) { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.studio-chip:disabled { opacity: .4; cursor: default; }
+@media (max-width: 1100px) { .studio-grid { grid-template-columns: repeat(2, 1fr); }
+  .studio-widget.size-lg { grid-column: span 2; } }
+@media (max-width: 680px) { .studio-grid { grid-template-columns: 1fr; }
+  .studio-widget, .studio-widget.size-sm, .studio-widget.size-md, .studio-widget.size-lg { grid-column: span 1; } }
+/* entry + chart animations */
+@keyframes studioRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes studioPop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes studioGrowBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes studioGrowX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes studioDraw { from { opacity: 0; } to { opacity: 1; } }
+.widget-anim .timebars rect { animation: studioGrowBar .55s ease-out both; transform-box: fill-box; transform-origin: bottom; }
+.widget-anim .hbar i { animation: studioGrowX .55s ease-out both; transform-origin: left; }
+.widget-anim .donut circle, .widget-anim .gauge path, .widget-anim .spark path, .widget-anim .spark circle { animation: studioDraw .6s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-widget, .widget-stat b, .widget-anim .timebars rect, .widget-anim .hbar i,
+  .widget-anim .donut circle, .widget-anim .gauge path, .widget-anim .spark path, .widget-anim .spark circle { animation: none; }
+}

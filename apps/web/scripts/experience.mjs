@@ -321,3 +321,32 @@ test("Nazar home: four zones, each opens its sections and leads back home", { sk
     assert.deepEqual(problems, []);
   } finally { await context.close(); }
 });
+
+test("dashboard studio: a user builds, fills, saves and reopens their own dashboard", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    const name = `E2E panel ${Date.now()}`;
+    await page.goto(web + "/uz/dashboards");
+    await page.getByRole("heading", { level: 1, name: "Dashboard studiyasi" }).waitFor();
+    // Create an empty dashboard; the server opens its editor.
+    await page.getByLabel("Nomi").fill(name);
+    await page.getByRole("button", { name: "Yangi dashboard" }).click();
+    await page.waitForURL(/\/uz\/dashboards\?id=[0-9a-f-]+$/);
+    assert.equal(await page.locator(".studio-widget").count(), 0, "new board starts empty");
+    // Add two widgets from the catalog; each draws live data.
+    await page.locator(".studio-chip").filter({ hasText: "Xavfsizlik ko‘rsatkichi" }).click();
+    await page.locator(".studio-chip").filter({ hasText: "Ochiq insidentlar" }).click();
+    assert.equal(await page.locator(".studio-widget").count(), 2, "two widgets placed");
+    await page.locator(".studio-widget").first().locator("svg").first().waitFor();
+    // Save, then reopen from the list to prove it persisted.
+    await page.getByRole("button", { name: "Saqlash" }).click();
+    await page.locator(".studio-bar-actions .chip").waitFor();
+    await page.goto(web + "/uz/dashboards");
+    const card = page.locator(".studio-list-card").filter({ hasText: name });
+    await card.waitFor();
+    assert.ok((await card.textContent()).includes("2 widget"), "saved layout kept both widgets");
+    await card.click();
+    await page.waitForURL(/\/uz\/dashboards\?id=[0-9a-f-]+$/);
+    assert.equal(await page.locator(".studio-widget").count(), 2, "reopened with its widgets");
+  } finally { await context.close(); }
+});
