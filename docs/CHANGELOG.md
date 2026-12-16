@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Firewall & control audit (`/control-audit`, Red Team): paste or upload a firewall policy, router ACL, host
+  firewall, cloud security group, WAF or proxy rule set; Nazar parses it (iptables, Cisco ACL, FortiGate, UFW, CSV)
+  and reports misconfigurations — any-any rules, insecure services exposed to the internet, missing default-deny,
+  management from anywhere, dead/shadowed rules — each with the exact rule, its OSI layer, how to fix it and a
+  printable evidence report. Reading a config needs no scope authorization. Migration 032. See docs/CONTROL_AUDIT.md.
+
 - Continuous assessment (`/assessment`, Red Team): devices, IoT/cameras, phones and AI assets are re-assessed every
   10 minutes and on every change. New systems are covered automatically and fixed problems close after a re-check.
   Each finding comes with how to fix it, and each system has a printable expert report with a device profile and

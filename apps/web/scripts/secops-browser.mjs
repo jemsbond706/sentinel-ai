@@ -317,3 +317,22 @@ test("Continuous assessment: a phone is assessed at once, with how to fix, and f
     await page.waitForURL(/\/en\/assessment\?result=deleted$/);
   } finally { await context.close(); }
 });
+
+test("Control audit: a loose firewall config is flagged with evidence and how to fix", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  try {
+    await page.goto(web + "/en/control-audit");
+    await page.getByRole("heading", { level: 1, name: "Firewall & control audit" }).waitFor();
+    await page.locator("textarea[name='config']").fill(
+      "-A INPUT -p tcp --dport 22 -j ACCEPT\n-A INPUT -p tcp --dport 23 -j ACCEPT\n-A INPUT -p tcp --dport 3306 -j ACCEPT\n");
+    await page.locator("input[name='name']").fill(`fw-${run}`);
+    await page.getByRole("button", { name: "Audit", exact: true }).click();
+    await page.waitForURL(/\/en\/control-audit\/[0-9a-f-]{36}$/);
+    await page.getByText("A dangerous service is open to the whole internet").first().waitFor();
+    await page.getByText("Telnet (23) open to the internet").first().waitFor();
+    assert.ok(await overflow(page) <= 1);
+    await shot(page, "control-audit.png");
+    await page.goto(web + "/en/control-audit");
+    await page.getByRole("link", { name: `fw-${run}` }).waitFor();
+  } finally { await context.close(); }
+});
