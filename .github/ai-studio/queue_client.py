@@ -22,8 +22,9 @@ def fetch(url, headers, payload=None):
     except urllib.error.HTTPError as e:
         # Do not dump requests/headers or private response bodies into public logs.
         try:
-            err=json.loads(e.read(2048)).get("error","")
+            result=json.loads(e.read(2048));err=result.get("error","");reason=result.get("reason","")
             if err not in ("Unauthorized OIDC","Authentication required","Unauthorized","Queue request failed"):err="unrecognized response"
+            if reason in ("header","issuer-audience","expired","token-time","claims","jwks-network","jwks-json","jwks-key","import-key","signature","invalid") or str(reason).startswith("jwks-http-"):err+=" / "+reason
         except (ValueError,AttributeError):
             err="non-JSON response"
         raise RuntimeError(f"Cloud request failed: HTTP {e.code} ({err})") from None
@@ -49,7 +50,7 @@ def oidc():
     return value
 
 def queue(payload):
-    return fetch(QUEUE, {"Authorization":"Bearer "+oidc(),"Content-Type":"application/json","User-Agent":"NAZAR-AI-Studio-Worker"},payload)
+    return fetch(QUEUE, {"X-AI-Studio-OIDC":oidc(),"Content-Type":"application/json","User-Agent":"NAZAR-AI-Studio-Worker"},payload)
 
 def write_output(key, value):
     # Multiline output uses unpredictable delimiter, not shell interpolation.
