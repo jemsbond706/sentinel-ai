@@ -6,7 +6,7 @@ h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.35rem; line-height: 1.2; letter-spacing: -.01em; }
 h2 { font-size: .9rem; line-height: 1.3; }
 h3 { font-size: .85rem; margin: .8rem 0 .4rem; }
-a { color: var(--accent); }
+a { color: var(--accent); text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 a:hover { text-decoration: none; }
 button, input, select { font: inherit; color: inherit; }
 code { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
@@ -25,8 +25,12 @@ code { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
   text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .btn:hover, .button:hover { border-color: var(--accent); }
-.btn.primary, .button { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
-.btn.primary:hover, .button:hover { filter: brightness(1.1); }
+.btn.primary { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.1); }
+/* Form submits: clearly a button, but tinted rather than solid, so a page with several forms does not glare.
+   The page's one main action uses .btn.primary. */
+.button { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.button:hover { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); border-color: var(--accent); }
 .btn.small { padding: .2rem .5rem; font-size: .75rem; }
 .btn:disabled, .button:disabled { opacity: .6; cursor: wait; }
 .icon-btn { position: relative; display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--text-2); cursor: pointer; }
@@ -253,6 +257,12 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .panel { min-width: 0; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .inventory-panel, .topology-grid { margin-top: .75rem; }
 .inventory-panel > h2 { margin-bottom: .6rem; font-size: 1rem; }
+/* Monitoring: where real-network checks live, as three numbered steps. */
+.monitoring-guide { border-left: 3px solid var(--accent); }
+.guide-steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .6rem; margin: .7rem 0 0; padding: 0; }
+.guide-steps li { counter-increment: step; display: grid; gap: .15rem; padding: .6rem .75rem .6rem 2.6rem; position: relative; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); font-size: .82rem; color: var(--text-2); }
+.guide-steps li::before { content: counter(step); position: absolute; left: .75rem; top: .6rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 700; font-size: .75rem; }
+.guide-steps a { font-weight: 650; }
 .inventory-form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
 .inventory-form label { display: grid; gap: .25rem; flex: 1 1 9rem; min-width: 0; font-size: .8rem; font-weight: 650; }
 .inventory-form input, .inventory-form select { width: 100%; }
@@ -879,7 +889,8 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 
 /* Every page inside a zone carries the zone colour: a bar beside the title and the panel headings. */
 .content.in-zone .page-head:not(.dash-head) { border-left: 4px solid var(--zone); padding-left: .85rem; }
-.content.in-zone .panel h2, .content.in-zone .eyebrow { color: var(--zone); }
+/* Headings stay in the text colour: colour is kept for severity and state, so it keeps its meaning. */
+.content.in-zone .eyebrow { color: var(--zone); }
 .content.in-zone .crumbs .crumb-zone { color: var(--zone); font-weight: 650; }
 
 /* Home: what needs a person now. */
@@ -1338,13 +1349,12 @@ table.ai-assets td { vertical-align: top; }
 
 /* Red Team radar: crimson HUD with scanlines. */
 .red-radar { background: #0c0306; border-color: #4a0f1c; color: #ffe3e7; }
-.red-radar .live-map-head h2 { color: #ffd5da; font-family: ui-monospace, monospace; letter-spacing: .12em; }
+.red-radar .live-map-head h2 { color: #ffd5da; }
 .red-radar .live-map-head p, .red-radar .map-foot { color: #d6939d; }
 .red-radar .chip { color: #ffb3bd; background: #1d070c; border-color: #5c1424; }
 .red-radar .map-counters, .red-radar .map-foot { border-color: #3a0d17; }
 .red-radar .map-counters div { border-color: #3a0d17; }
 .red-radar .map-counters dt { color: #d6939d; }
-.red-radar .live-map-canvas::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,40,70,.05) 0 1px, transparent 1px 3px); }
 .radar-body { display: grid; gap: 0; }
 @media (min-width: 1100px) { .radar-body { grid-template-columns: minmax(0, 1fr) 18rem; } }
 .radar-side { padding: 1rem 1.1rem; border-top: 1px solid #3a0d17; background: #12040a; }

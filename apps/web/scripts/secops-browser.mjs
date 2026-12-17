@@ -199,7 +199,6 @@ test("Red and Blue zones: their own environment and an operator console that ans
       for (const zone of ["red", "blue"]) {
         await page.goto(`${web}/en/${zone}`);
         assert.equal(await page.locator(".app").getAttribute("data-zone"), zone);
-        await page.locator(".zone-boot").click({ timeout: 2000 }).catch(() => {}); // the entry animation, once per session
         const input = page.locator(`#ops-${zone}-input`);
         // One click: the overview, ending with a plain next step.
         await page.locator(`.ops-${zone} .ops-chip`).first().click();

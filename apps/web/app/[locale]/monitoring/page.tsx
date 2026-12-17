@@ -52,6 +52,15 @@ export default async function Monitoring({ params, searchParams }: {
       {(query.result === "error" || !view || !alerts || !collector || (selected && !events)) && <p className="error" role="alert">{t.error}</p>}
       {query.result === "saved" && <p className="panel" role="status">{t.saved}</p>}
       {query.result === "acknowledged" && <p className="panel" role="status">{t.acknowledged}</p>}
+      <section className="panel inventory-panel monitoring-guide" aria-labelledby="monitoring-real">
+        <h2 id="monitoring-real">{t.real.title}</h2>
+        <p className="muted">{t.real.text}</p>
+        <ol className="guide-steps" role="list">
+          <li><Link href={`/${locale}/assets`}>{t.real.inventory}</Link><span>{t.real.steps[0]}</span></li>
+          <li><Link href={`/${locale}/scope`}>{t.real.scope}</Link><span>{t.real.steps[1]}</span></li>
+          <li><Link href={`/${locale}/collectors`}>{t.real.collectors}</Link><span>{t.real.steps[2]}</span></li>
+        </ol>
+      </section>
       {view && <>
         <section className="panel inventory-panel">
           <h2>{t.schedule}</h2>

@@ -17,7 +17,7 @@ import { loadLive } from "../../live-data";
 import { ThreatMap, type GeoFeed } from "../../threat-map";
 import { threatMapCopy } from "../../threat-map-copy";
 import { threatLevel } from "../../ops-console";
-import { OpsConsole, ZoneBoot } from "../../ops-console-view";
+import { OpsConsole } from "../../ops-console-view";
 import { ActivityChart, RecentEvents } from "../../glance";
 
 const band = { good: "healthy", fair: "attention", poor: "critical" } as const;
@@ -79,7 +79,6 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
               attackers={siem.data.attackers.slice(0, 5)} problems={siem.data.open_problems.slice(0, 5)} />
           </div>
         )}
-        <ZoneBoot zone="blue" locale={locale} values={{ level: level ?? 5, incidents: stats?.active ?? 0 }} />
         {geo && (
           <section className="live-map blue-map" aria-labelledby="blue-map-title">
             <header className="live-map-head">

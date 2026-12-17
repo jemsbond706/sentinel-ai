@@ -8,6 +8,15 @@ Source of truth: `apps/web/app/theme.css` (tokens), `apps/web/app/globals.css` (
 - Every data panel states **what its data is** (Live / Synthetic / Demo / Not collected / Planned), **where it came from** and **when**.
 - Missing capability is shown as an explicit, dashed "Planned" or "Not collected" panel. Numbers are never invented.
 
+## Colour discipline (2026-12-17)
+- Colour carries meaning: red/orange/yellow/green are severity and state only. Panel headings use the text
+  colour, not the accent or zone colour.
+- Buttons: the page's one main action is `.btn.primary` (solid accent). Form submits use `.button`, a tinted
+  accent with text-coloured label, so a page with several forms does not glare. Secondary actions use `.btn`.
+- Links are underlined with a half-strength underline; feed and timeline entries read as text and show the link
+  on hover/focus.
+- Zones (Red Team, Blue Team) add one thin colour cue only; see ZONE_CONSOLES.md.
+
 ## Tokens
 `--bg --bg-2 --surface --surface-2 --border --border-strong --text --text-2 --accent --accent-2 --accent-contrast --c-critical --c-high --c-medium --c-healthy --c-info --c-muted --focus --shadow --radius --font --mono`
 
