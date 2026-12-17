@@ -1,0 +1,2 @@
+# AI Studio Android companion
+Native Android launcher for the private AI Development Studio site. It opens the secure sign-in and responsive task UI in the external browser; no credentials are embedded. Build with Android SDK build-tools, Android platform 35, JDK, and zip using `bash build.sh`. The generated debug APK is intended for testing, not Play Store distribution. The GitHub workflow builds and verifies it. Stable release signing will require the owner's protected release key.

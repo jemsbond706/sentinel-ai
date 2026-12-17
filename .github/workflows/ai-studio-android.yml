@@ -1,0 +1,24 @@
+name: AI Studio Android APK
+on:
+  push:
+    branches: [ai-studio/android-companion]
+    paths:
+      - 'tools/ai-studio-android/**'
+      - '.github/workflows/ai-studio-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify debug APK
+        run: bash tools/ai-studio-android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Studio-Android
+          path: tools/ai-studio-android/out/AI-Studio-debug.apk
+          if-no-files-found: error
+          retention-days: 30
