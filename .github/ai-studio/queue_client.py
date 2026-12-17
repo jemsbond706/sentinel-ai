@@ -1,5 +1,6 @@
 """Trusted GitHub Actions worker: no long-lived credentials, no secret logging."""
 import json
+import base64
 import os
 import sys
 import urllib.request
@@ -20,7 +21,12 @@ def fetch(url, headers, payload=None):
             return json.loads(resp.read(200000))
     except urllib.error.HTTPError as e:
         # Do not dump requests/headers or private response bodies into public logs.
-        raise RuntimeError(f"Cloud request failed: HTTP {e.code}") from None
+        try:
+            err=json.loads(e.read(2048)).get("error","")
+            if err not in ("Unauthorized OIDC","Authentication required","Unauthorized","Queue request failed"):err="unrecognized response"
+        except (ValueError,AttributeError):
+            err="non-JSON response"
+        raise RuntimeError(f"Cloud request failed: HTTP {e.code} ({err})") from None
 
 def oidc():
     url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
@@ -29,6 +35,17 @@ def oidc():
         "Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
     })["value"]
     if not isinstance(value,str): raise SystemExit("Invalid OIDC response")
+    # Do not log the token. Report equality checks for issuer claims only.
+    b=value.split(".")[1]
+    c=json.loads(base64.urlsafe_b64decode(b+"="*(-len(b)%4)))
+    checks={"iss":c.get("iss")=="https://token.actions.githubusercontent.com","aud":c.get("aud")==AUDIENCE,
+      "repo":c.get("repository")==REPO,"repo_id":str(c.get("repository_id"))=="1467895621",
+      "owner_id":str(c.get("repository_owner_id"))=="190495035","actor_id":str(c.get("actor_id"))=="190495035",
+      "workflow":c.get("workflow_ref")==REPO+"/.github/workflows/ai-studio-queue.yml@refs/heads/main",
+      "ref":c.get("ref")=="refs/heads/main","event":c.get("event_name") in ("schedule","workflow_dispatch","push"),
+      "run_id":isinstance(c.get("run_id"),str),"run_attempt":isinstance(c.get("run_attempt"),str),
+      "sha":isinstance(c.get("sha"),str),"iat":isinstance(c.get("iat"),int),"nbf":isinstance(c.get("nbf"),int),"exp":isinstance(c.get("exp"),int)}
+    print("OIDC claim checks:", ",".join(k+":"+str(v) for k,v in checks.items()))
     return value
 
 def queue(payload):
