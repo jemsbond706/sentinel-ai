@@ -5,7 +5,7 @@ Source of truth: `apps/web/app/theme.css` (tokens), `apps/web/app/globals.css` (
 ## Principles
 - Components read **semantic tokens only**; a theme is a set of token values. No component hard-codes a colour.
 - Restrained: 6 px radius, 1 px borders, no glow, no decorative animation (the only motion is a loading shimmer, disabled under `prefers-reduced-motion`).
-- Every data panel states **what its data is** (Live / Synthetic / Demo / Not collected / Planned), **where it came from** and **when**.
+- Every data panel states **what its data is** (Synthetic / Demo / Not collected / Planned are badged; live is unbadged), **where it came from** and **when** (title tooltip).
 - Missing capability is shown as an explicit, dashed "Planned" or "Not collected" panel. Numbers are never invented.
 
 ## Colour discipline (2026-12-17)
@@ -16,6 +16,9 @@ Source of truth: `apps/web/app/theme.css` (tokens), `apps/web/app/globals.css` (
 - Links are underlined with a half-strength underline; feed and timeline entries read as text and show the link
   on hover/focus.
 - Zones (Red Team, Blue Team) add one thin colour cue only; see ZONE_CONSOLES.md.
+- Read-once text (rules, how-to, limits) goes in `InfoNote` (`info-note.tsx`), folded by default. Banners stay
+  only for state a person must see now (errors, synthetic/demo data, missing telemetry).
+- Widgets badge only non-live data; source and update time are in the title tooltip.
 
 ## Tokens
 `--bg --bg-2 --surface --surface-2 --border --border-strong --text --text-2 --accent --accent-2 --accent-contrast --c-critical --c-high --c-medium --c-healthy --c-info --c-muted --focus --shadow --radius --font --mono`

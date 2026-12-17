@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Less reading, more doing: static rule and how-to banners (Red Team, Scope, Pentest, Web checks, Collectors,
+  Playbooks) fold into a one-line "Rules and notes" toggle (`info-note.tsx`). Dashboard widgets drop the
+  "Source · Updated" footer under every panel and the "Live" badge (live is the normal case); the source and time
+  are in the title tooltip, and Synthetic/Demo/Planned badges and the synthetic-environment banner stay visible.
+  The Red Team radar uses the calm navy frame of the other live maps; severity colours are unchanged.
+- Fix: a global `.sev-*` background rule turned incident number chips into unreadable red-on-red blocks (AI
+  diagnostics widget) and filled threat-map counters, SIEM rows and topology problem items; it now applies only
+  to severity bars, legend swatches and solid severity chips.
+
 - Easier on the eyes: Red Team and Blue Team zones keep the chosen theme instead of restyling the whole shell —
   no monospace body text, scanlines, glow, glitch, blinking cursor, terminal/SOC breadcrumb prefixes, grid
   background, HUD corners, radar sweep or full-screen entry sequence. A zone shows one thin cue (top-bar line,

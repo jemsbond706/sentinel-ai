@@ -1,7 +1,7 @@
 export const monitoringCopy = {
   uz: {
     real: {
-      title: "Haqiqiy tarmoqni tekshirish", text: "Bu sahifa sinov uchun sintetik qurilmalarni kuzatadi. Haqiqiy qurilmalaringiz javob berayotganini tekshirish uchun tarmog‘ingizga kollektor o‘rnating: u faqat tasdiqlangan ruxsat doirasidagi manzillarni tekshiradi.",
+      title: "Haqiqiy tarmoqni tekshirish",
       steps: ["Qurilmalarni inventarga qo‘shing", "Ularning manzillari uchun ruxsat doirasi yarating", "Kollektor yarating va unga qurilmalarni biriktiring"],
       inventory: "Inventar", scope: "Ruxsat doirasi", collectors: "Kollektorlar",
     },
@@ -18,7 +18,7 @@ export const monitoringCopy = {
   },
   ru: {
     real: {
-      title: "Проверка реальной сети", text: "Эта страница следит за синтетическими устройствами для проверки. Чтобы проверять, отвечают ли ваши реальные устройства, установите в сети коллектор: он проверяет только адреса из утверждённой области разрешений.",
+      title: "Проверка реальной сети",
       steps: ["Добавьте устройства в реестр", "Создайте область разрешений для их адресов", "Создайте коллектор и привяжите к нему устройства"],
       inventory: "Реестр", scope: "Область разрешений", collectors: "Коллекторы",
     },
@@ -34,7 +34,7 @@ export const monitoringCopy = {
   },
   en: {
     real: {
-      title: "Checking your real network", text: "This page watches synthetic devices for testing. To check that your real devices answer, install a collector in your network: it only checks addresses inside an approved scope.",
+      title: "Checking your real network",
       steps: ["Add the devices to the inventory", "Create a scope covering their addresses", "Create a collector and assign the devices to it"],
       inventory: "Inventory", scope: "Scope", collectors: "Collectors",
     },

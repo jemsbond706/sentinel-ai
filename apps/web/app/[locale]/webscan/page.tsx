@@ -6,6 +6,7 @@ import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { queueWebscan } from "../../webscan-actions";
 import { isWebscanResult, webscanCopy } from "../../webscan-copy";
+import { InfoNote } from "../../info-note";
 
 type Risk = "high" | "medium" | "low" | "informational";
 type Scan = {
@@ -42,7 +43,7 @@ export default async function Webscan({ params, searchParams }: {
     <AppShell locale={locale}>
       <div className="inventory webscan-page">
         <header className="page-head"><div><h1>{t.title}</h1><p className="muted">{t.intro}</p></div></header>
-        <p className="banner" role="note">{t.rule}</p>
+        <InfoNote locale={locale}>{t.rule}</InfoNote>
         {isWebscanResult(result) && <p className={result === "queued" ? "banner" : "error"} role="status">{t.results[result]}</p>}
         {!list ? <p className="error" role="alert">{t.results.error}</p> : detail ? (
           <section className="panel inventory-panel" aria-labelledby="scan-detail">

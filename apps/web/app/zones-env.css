@@ -211,8 +211,12 @@ details.panel > summary h2 { display: inline; }
 .as-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .7rem 0 .3rem; }
 .as-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .as-legend i { width: .7rem; height: .7rem; }
-.sev-critical { background: var(--c-critical); } .sev-high { background: var(--c-high); }
-.sev-medium { background: var(--c-medium); } .sev-low { background: var(--c-info); }
+/* Severity fills only for the bars, legend swatches and solid severity chips; a bare .sev-* elsewhere (incident
+   chips, table rows) keeps its own outline style instead of turning into a filled block. */
+:is(.as-bar, .as-legend) .sev-critical, .chip.sev-chip.sev-critical { background: var(--c-critical); }
+:is(.as-bar, .as-legend) .sev-high, .chip.sev-chip.sev-high { background: var(--c-high); }
+:is(.as-bar, .as-legend) .sev-medium, .chip.sev-chip.sev-medium { background: var(--c-medium); }
+:is(.as-bar, .as-legend) .sev-low, .chip.sev-chip.sev-low { background: var(--c-info); }
 .sev-text-critical { color: var(--c-critical); font-weight: 700; } .sev-text-high { color: var(--c-high); font-weight: 700; }
 .chip.sev-chip { color: #fff; border-color: transparent; }
 .chip.sev-chip.sev-medium { color: #111; }
