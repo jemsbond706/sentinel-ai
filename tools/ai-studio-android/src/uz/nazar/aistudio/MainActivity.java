@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
   TextView subtitle=text("Codex va Claude yordamida loyihani masofadan boshqaring.",17,Color.rgb(158,173,191),false);root.addView(subtitle);subtitle.setPadding(0,0,0,dp(30));
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(19),dp(19),dp(19),dp(19));panel.setBackground(bg(Color.rgb(22,32,47),16));root.addView(panel);
   for(String item:new String[]{"Codex — texnik topshiriq va kod","Claude — mustaqil ekspertiza","Siz — tasdiqlash va nazorat"}){TextView row=text(item,15,Color.rgb(222,232,245),false);row.setPadding(0,dp(9),0,dp(9));panel.addView(row);}
-  Button button=new Button(this);button.setText("AI Studio'ni ochish");button.setAllCaps(false);button.setTextSize(17);button.setTextColor(Color.rgb(8,30,24));button.setBackground(bg(Color.rgb(79,222,171),12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(54));p.topMargin=dp(25);root.addView(button,p);button.setOnClickListener(v->openStudio());
+  Button button=new Button(this);button.setText("AI Studio'ni ochish");button.setAllCaps(false);button.setTextSize(17);button.setTextColor(Color.rgb(8,30,24));button.setBackground(bg(Color.rgb(79,222,171),12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(54));p.topMargin=dp(25);root.addView(button,p);button.setOnClickListener(new android.view.View.OnClickListener(){public void onClick(android.view.View v){openStudio();}});
   TextView note=text("Xavfsiz ChatGPT kirishi telefon brauzerida ochiladi. Internet talab qilinadi.",13,Color.rgb(139,154,175),false);note.setPadding(0,dp(16),0,0);root.addView(note);setContentView(root);
  }
 }
