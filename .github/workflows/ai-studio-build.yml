@@ -11,6 +11,17 @@ name: AI Studio 2 - Implement approved plan
         type: boolean
         required: true
         default: false
+  workflow_call:
+    inputs:
+      plan_run:
+        required: true
+        type: string
+      confirm:
+        required: true
+        type: boolean
+      queue_plan_attempt:
+        required: true
+        type: string
 permissions: {}
 concurrency:
   group: ai-studio-build-${{ github.repository }}
@@ -35,14 +46,17 @@ jobs:
         import os,json
         from pathlib import Path
         r=json.loads((Path(os.environ['RUNNER_TEMP'])/'plan-run.json').read_text())
-        if not (r['path']=='.github/workflows/ai-studio-plan.yml' and r['conclusion']=='success' and r['status']=='completed' and r['head_sha']==os.environ['BASE_SHA'] and r['head_branch']==os.environ['DEFAULT_BRANCH'] and r['actor']['login']==os.environ['OWNER'] and r['event']=='workflow_dispatch'):
+        if not ((r['path']=='.github/workflows/ai-studio-plan.yml' and r['event']=='workflow_dispatch' or r['path']=='.github/workflows/ai-studio-queue.yml' and r['event'] in ('schedule','workflow_dispatch')) and r['conclusion']=='success' and r['status']=='completed' and r['head_sha']==os.environ['BASE_SHA'] and r['head_branch']==os.environ['DEFAULT_BRANCH'] and r['actor']['login']==os.environ['OWNER']):
             raise SystemExit('Plan run not successful, trusted, or current. Create a new plan.')
+        if os.environ.get('QUEUE_PLAN_ATTEMPT') and str(r['run_attempt'])!=os.environ['QUEUE_PLAN_ATTEMPT']:
+            raise SystemExit('Approved plan attempt changed. Replan.')
         with open(os.environ['GITHUB_OUTPUT'],'a') as f:
             f.write('attempt='+str(r['run_attempt'])+'\n')
         PY2
       env:
         GH_TOKEN: ${{ github.token }}
         PLAN_RUN: ${{ inputs.plan_run }}
+        QUEUE_PLAN_ATTEMPT: ${{ inputs.queue_plan_attempt }}
         BASE_SHA: ${{ github.sha }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         OWNER: ${{ github.repository_owner }}

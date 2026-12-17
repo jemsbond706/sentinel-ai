@@ -1,0 +1,84 @@
+name: AI Studio — Cloud Queue
+'on':
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-studio-queue.yml'
+      - '.github/ai-studio/queue_client.py'
+permissions: {}
+concurrency:
+  group: nazar-ai-studio-cloud-queue
+  cancel-in-progress: false
+jobs:
+  claim:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      id: ${{ steps.claim.outputs.id }}
+      action: ${{ steps.claim.outputs.action }}
+      request: ${{ steps.claim.outputs.request }}
+      plan_run: ${{ steps.claim.outputs.plan_run }}
+      plan_attempt: ${{ steps.claim.outputs.plan_attempt }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: claim
+        name: Verify GitHub OIDC and claim pending task
+        run: python3 .github/ai-studio/queue_client.py claim
+  plan:
+    needs: claim
+    if: needs.claim.outputs.action == 'plan'
+    uses: ./.github/workflows/ai-studio-plan.yml
+    permissions:
+      contents: read
+    with:
+      task: ${{ needs.claim.outputs.request }}
+    secrets: inherit
+  build:
+    needs: claim
+    if: needs.claim.outputs.action == 'build'
+    uses: ./.github/workflows/ai-studio-build.yml
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
+    with:
+      plan_run: ${{ needs.claim.outputs.plan_run }}
+      queue_plan_attempt: ${{ needs.claim.outputs.plan_attempt }}
+      confirm: true
+    secrets: inherit
+  report:
+    needs: [claim, plan, build]
+    if: ${{ always() && needs.claim.result == 'success' && (needs.claim.outputs.action == 'plan' || needs.claim.outputs.action == 'build') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: needs.claim.outputs.action == 'plan' && needs.plan.result == 'success'
+        continue-on-error: true
+        with:
+          name: approved-plan-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/studio-approved
+      - name: Report authenticated status to AI Studio
+        env:
+          TASK_ID: ${{ needs.claim.outputs.id }}
+          PHASE: ${{ needs.claim.outputs.action }}
+          PHASE_RESULT: ${{ needs.claim.outputs.action == 'plan' && needs.plan.result || needs.build.result }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ai-studio/queue_client.py report

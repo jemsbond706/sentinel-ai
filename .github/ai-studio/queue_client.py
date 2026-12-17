@@ -1,0 +1,91 @@
+"""Trusted GitHub Actions worker: no long-lived credentials, no secret logging."""
+import json
+import os
+import sys
+import urllib.request
+import urllib.parse
+import urllib.error
+import uuid
+from pathlib import Path
+
+QUEUE = "https://nazar-ai-studio-queue-api.bakedivy1.chatgpt.site/api/queue"
+AUDIENCE = "nazar-ai-studio-queue"
+REPO = "jemsbond706/sentinel-ai"
+
+def fetch(url, headers, payload=None):
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            return json.loads(resp.read(200000))
+    except urllib.error.HTTPError as e:
+        # Do not dump requests/headers or private response bodies into public logs.
+        raise RuntimeError(f"Cloud request failed: HTTP {e.code}") from None
+
+def oidc():
+    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    sep = "&" if "?" in url else "?"
+    value = fetch(url + sep + urllib.parse.urlencode({"audience": AUDIENCE}), {
+        "Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+    })["value"]
+    if not isinstance(value,str): raise SystemExit("Invalid OIDC response")
+    return value
+
+def queue(payload):
+    return fetch(QUEUE, {"Authorization":"Bearer "+oidc(),"Content-Type":"application/json","User-Agent":"NAZAR-AI-Studio-Worker"},payload)
+
+def write_output(key, value):
+    # Multiline output uses unpredictable delimiter, not shell interpolation.
+    marker = "out_"+uuid.uuid4().hex
+    with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as f:
+        f.write(f"{key}<<{marker}\n{value}\n{marker}\n")
+
+def claim():
+    if os.environ["GITHUB_EVENT_NAME"] == "push":
+        queue({"action":"ping"})
+        print("Verified OIDC connection to protected queue.")
+        return
+    job=queue({"action":"claim"}).get("job")
+    if not job:
+        print("Queue is empty or another run is active.")
+        return
+    if job["action"] not in ("plan","build"): raise SystemExit("Invalid job")
+    for key in ("id","action","request","plan_run","plan_attempt"):
+        write_output(key, job.get(key) or "")
+    print("Authenticated task claimed.")
+
+def gh(path):
+    return fetch("https://api.github.com/repos/"+REPO+path,{
+      "Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2026-03-10","User-Agent":"NAZAR-AI-Studio-Worker"
+    })
+
+def report():
+    phase=os.environ["PHASE"]
+    status=os.environ["PHASE_RESULT"]
+    payload={"action":"report","id":os.environ["TASK_ID"],"phase":phase,"success":status=="success",
+             "error":"GitHub workflow yakuni: "+status+". Run loglarini tekshiring."}
+    run=os.environ["GITHUB_RUN_ID"];attempt=os.environ["GITHUB_RUN_ATTEMPT"]
+    try:
+        jobs=gh(f"/actions/runs/{run}/jobs?per_page=30")["jobs"]
+        payload["jobs"]=[{k:j.get(k) for k in ("name","status","conclusion","html_url")} for j in jobs]
+    except Exception:
+        payload["jobs"]=[]
+    if phase=="plan" and payload["success"]:
+        try: payload["plan"]=json.loads((Path(os.environ["RUNNER_TEMP"])/"studio-approved"/"approved-plan.json").read_text())
+        except (OSError,ValueError):
+            payload["success"]=False;payload["error"]="Claude tasdiqlagan TZ artefakti olinmadi."
+    if phase=="build" and payload["success"]:
+        branch="ai-studio/"+run+"-"+attempt
+        q=urllib.parse.urlencode({"state":"all","head":"jemsbond706:"+branch})
+        prs=gh("/pulls?"+q)
+        if prs:payload["pr_url"]=prs[0]["html_url"]
+        else:payload["success"]=False;payload["error"]="Pull Request topilmadi."
+    result=queue(payload)
+    print("Queue result recorded:",result.get("state","unknown"))
+    if not result.get("ok"):raise SystemExit("Report rejected")
+
+if __name__=="__main__":
+    if sys.argv[1]=="claim":claim()
+    elif sys.argv[1]=="report":report()
+    else:raise SystemExit("Unknown command")

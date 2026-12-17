@@ -6,6 +6,11 @@ name: AI Studio 1 - Plan and Claude review
         description: Your task in plain Uzbek or any language
         required: true
         type: string
+  workflow_call:
+    inputs:
+      task:
+        required: true
+        type: string
 permissions: {}
 jobs:
   propose:
