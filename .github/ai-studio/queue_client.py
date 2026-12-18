@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.error
 import uuid
 import time
+import subprocess
 from pathlib import Path
 
 QUEUE = "https://nazar-ai-studio-queue-api.bakedivy1.chatgpt.site/api/queue"
@@ -124,6 +125,38 @@ def monitor():
                 raise RuntimeError("Monitor failed repeatedly; use GitHub run page if cancellation is needed") from None
         time.sleep(12)
 
+def explain_failure(run, attempt):
+    """Return only allowlisted diagnostics, never raw log data or credentials."""
+    jobs=gh(f"/actions/runs/{run}/attempts/{attempt}/jobs?per_page=50")["jobs"]
+    failed=[j for j in jobs if j.get("conclusion") in ("failure","timed_out","action_required")]
+    if not failed:
+        return "Workflow yakunlanmadi. GitHub loglarini tekshiring."
+    job=failed[0]
+    labels={"propose":"Codex TZ", "review":"Claude TZ tekshiruvi", "review_again":"Claude qayta tekshiruvi",
+            "implement":"Codex kod yozish", "audit":"Claude kod auditi", "audit_again":"Claude qayta auditi",
+            "revise":"Codex TZ tuzatish", "repair":"Codex kod tuzatish", "finalize":"TZ saqlash",
+            "prepare":"TZ tayyorlash", "publish":"PR yaratish"}
+    stage=job["name"].split("/")[-1].strip()
+    label=labels.get(stage,"GitHub job")
+    try:
+        job_id=int(job["id"])
+        # gh handles GitHub's temporary log download redirect. Never print log content.
+        log=subprocess.run(["gh","api",f"repos/{REPO}/actions/jobs/{job_id}/logs"],
+                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=20,check=True).stdout[-2000000:].lower()
+        if any(v in log for v in (b"invalid api key",b"invalid x-api-key",b"authentication_error",b"invalid bearer token")):
+            return label+": API kaliti yoki token rad etildi. GitHub Secrets'da yangilang."
+        if any(v in log for v in (b"insufficient_quota",b"credit balance is too low",b"billing_error",b"out of credits")):
+            return label+": API kvotasi yoki balans yetarli emas."
+        if any(v in log for v in (b"rate_limit_error",b"rate limit exceeded",b"rate_limit_exceeded")):
+            return label+": API tezlik limiti. Biroz kutib qayta urinib ko'ring."
+        if b"model_not_found" in log or b"model not found" in log:
+            return label+": tanlangan model topilmadi yoki unga ruxsat yo'q."
+    except (ValueError,KeyError,OSError,subprocess.SubprocessError):
+        pass
+    if job.get("conclusion")=="timed_out":
+        return label+": ajratilgan vaqt tugadi."
+    return label+": xatolik. Aniq tafsilotlar uchun shu bosqichning GitHub logini oching."
+
 def report():
     phase=os.environ["PHASE"]
     status=os.environ["PHASE_RESULT"]
@@ -132,6 +165,8 @@ def report():
     run=os.environ["GITHUB_RUN_ID"];attempt=os.environ["GITHUB_RUN_ATTEMPT"]
     try:
         payload["jobs"]=safe_jobs(run)
+        if not payload["success"]:
+            payload["error"]=explain_failure(run, attempt)
     except Exception:
         payload["jobs"]=[]
     if phase=="plan" and payload["success"]:

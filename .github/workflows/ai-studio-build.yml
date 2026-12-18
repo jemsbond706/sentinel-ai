@@ -128,9 +128,9 @@ jobs:
         BASE_SHA: ${{ github.sha }}
     - name: Claude independent review
       id: claude
-      uses: anthropics/claude-code-base-action@beta
+      uses: anthropics/claude-code-action/base-action@v1
       with:
-        anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+        anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         prompt: |-
           Independent code audit. Review only the candidate changes; no editing or running project commands. Open the patch at ${{ runner.temp }}/candidate/candidate.patch and inspect relevant source using Read/Glob/Grep. Compare with the approved plan below. Check correctness, security boundaries, regressions and test coverage. If code is incomplete, has meaningful defects or inadequate tests, set approved=false and explain concrete fixes. Do not claim tests ran. Approval is code review only; CI is still mandatory. Approved plan:
@@ -212,9 +212,9 @@ jobs:
         BASE_SHA: ${{ github.sha }}
     - name: Claude independent review
       id: claude
-      uses: anthropics/claude-code-base-action@beta
+      uses: anthropics/claude-code-action/base-action@v1
       with:
-        anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+        anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         prompt: |-
           Independent code audit. Review only the candidate changes; no editing or running project commands. Open the patch at ${{ runner.temp }}/candidate/candidate.patch and inspect relevant source using Read/Glob/Grep. Compare with the approved plan below. Check correctness, security boundaries, regressions and test coverage. If code is incomplete, has meaningful defects or inadequate tests, set approved=false and explain concrete fixes. Do not claim tests ran. Approval is code review only; CI is still mandatory. Approved plan:
