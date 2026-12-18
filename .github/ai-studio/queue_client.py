@@ -7,6 +7,7 @@ import urllib.request
 import urllib.parse
 import urllib.error
 import uuid
+import time
 from pathlib import Path
 
 QUEUE = "https://nazar-ai-studio-queue-api.bakedivy1.chatgpt.site/api/queue"
@@ -78,6 +79,51 @@ def gh(path):
       "X-GitHub-Api-Version":"2026-03-10","User-Agent":"NAZAR-AI-Studio-Worker"
     })
 
+def safe_jobs(run):
+    jobs=gh(f"/actions/runs/{run}/jobs?per_page=50")["jobs"]
+    return [{**{k:j.get(k) for k in ("name","status","conclusion","html_url")},
+             "steps":[{k:s.get(k) for k in ("name","status","conclusion")} for s in j.get("steps",[])[:35]]}
+            for j in jobs[:40]]
+
+def cancel_current_run(run):
+    # This credential belongs only to the monitor, not to either model.
+    # The URL uses the runner's own ID, never a browser-supplied run ID.
+    if not run.isdigit() or os.environ["GITHUB_REPOSITORY"] != REPO:
+        raise RuntimeError("Invalid run identity")
+    req=urllib.request.Request("https://api.github.com/repos/"+REPO+"/actions/runs/"+run+"/cancel",
+        data=b"", method="POST", headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],
+        "Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10",
+        "User-Agent":"NAZAR-AI-Studio-Worker"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            if response.status!=202: raise RuntimeError("Cancellation not accepted")
+    except urllib.error.HTTPError as exc:
+        if exc.code!=409: raise RuntimeError(f"Cancellation HTTP {exc.code}") from None
+    print("Cancellation requested for this run.")
+
+def monitor():
+    run=os.environ["GITHUB_RUN_ID"]
+    failure_count=0
+    for _ in range(1000):
+        try:
+            jobs=safe_jobs(run)
+            result=queue({"action":"progress","id":os.environ["TASK_ID"],"phase":os.environ["PHASE"],"jobs":jobs})
+            control=result.get("control")
+            if control in ("pause","stop"):
+                cancel_current_run(run)
+                return
+            if control=="done": return
+            if control!="continue": raise RuntimeError("Invalid monitor response")
+            if any(j["name"]=="report" and j["status"]=="completed" for j in jobs):
+                return
+            failure_count=0
+        except Exception as exc:
+            failure_count+=1
+            print("Progress update failed:",type(exc).__name__)
+            if failure_count>=8:
+                raise RuntimeError("Monitor failed repeatedly; use GitHub run page if cancellation is needed") from None
+        time.sleep(12)
+
 def report():
     phase=os.environ["PHASE"]
     status=os.environ["PHASE_RESULT"]
@@ -85,8 +131,7 @@ def report():
              "error":"GitHub workflow yakuni: "+status+". Run loglarini tekshiring."}
     run=os.environ["GITHUB_RUN_ID"];attempt=os.environ["GITHUB_RUN_ATTEMPT"]
     try:
-        jobs=gh(f"/actions/runs/{run}/jobs?per_page=30")["jobs"]
-        payload["jobs"]=[{k:j.get(k) for k in ("name","status","conclusion","html_url")} for j in jobs]
+        payload["jobs"]=safe_jobs(run)
     except Exception:
         payload["jobs"]=[]
     if phase=="plan" and payload["success"]:
@@ -106,4 +151,5 @@ def report():
 if __name__=="__main__":
     if sys.argv[1]=="claim":claim()
     elif sys.argv[1]=="report":report()
+    elif sys.argv[1]=="monitor":monitor()
     else:raise SystemExit("Unknown command")

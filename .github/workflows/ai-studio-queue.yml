@@ -55,6 +55,25 @@ jobs:
       queue_plan_attempt: ${{ needs.claim.outputs.plan_attempt }}
       confirm: true
     secrets: inherit
+  monitor:
+    needs: claim
+    if: needs.claim.outputs.action == 'plan' || needs.claim.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Send real job progress and honor owner pause or stop
+        env:
+          TASK_ID: ${{ needs.claim.outputs.id }}
+          PHASE: ${{ needs.claim.outputs.action }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ai-studio/queue_client.py monitor
   report:
     needs: [claim, plan, build]
     if: ${{ always() && needs.claim.result == 'success' && (needs.claim.outputs.action == 'plan' || needs.claim.outputs.action == 'build') }}
