@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Attack-map appearance is fully selectable (Blue Team): the geo map gains a **projection** picker
+  (flat Natural Earth, spinning globe, Mercator, equirectangular) and a **theme** picker (Midnight, Slate,
+  Mono, Ocean, Neon) that recolours the ocean, land, borders and graticule. Previously only a flat/globe
+  toggle in one fixed colour scheme existed. Attack arcs, severity colours and the offline-GeoIP privacy
+  guarantee are unchanged; the globe still auto-rotates (stilled under `prefers-reduced-motion`).
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,

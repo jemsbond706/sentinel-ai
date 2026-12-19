@@ -1,6 +1,6 @@
 "use client";
 
-import { geoGraticule10, geoInterpolate, geoNaturalEarth1, geoOrthographic, geoPath, type GeoProjection } from "d3-geo";
+import { geoEquirectangular, geoGraticule10, geoInterpolate, geoMercator, geoNaturalEarth1, geoOrthographic, geoPath, type GeoProjection } from "d3-geo";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFullscreen } from "./live-hooks";
 import { DeviceIcon, toKind, vendorName, VENDOR_COLORS } from "./device-icons";
@@ -54,6 +54,23 @@ function demoEvent(id: number): GeoEvent {
 
 const emptyTotals = { total: 0, unlocated: 0, critical: 0, high: 0, medium: 0, low: 0 };
 
+// Geo map appearance the user can pick: a flat projection (or the spinning globe) and a colour theme.
+export const MAP_VIEWS = ["natural", "globe", "mercator", "equirect"] as const;
+export type MapView = (typeof MAP_VIEWS)[number];
+const FLAT_PROJECTION: Record<Exclude<MapView, "globe">, () => GeoProjection> = {
+  natural: geoNaturalEarth1, mercator: geoMercator, equirect: geoEquirectangular,
+};
+export const MAP_THEMES = ["midnight", "slate", "mono", "ocean", "neon"] as const;
+export type MapTheme = (typeof MAP_THEMES)[number];
+type Palette = { bg: string; sphere: string; grat: string; land: string; border: string };
+const THEME: Record<MapTheme, Palette> = {
+  midnight: { bg: "#050c19", sphere: "#06101f", grat: "rgba(90,140,200,0.08)", land: "#11233b", border: "rgba(110,160,220,0.22)" },
+  slate: { bg: "#0b0f14", sphere: "#111820", grat: "rgba(160,170,190,0.07)", land: "#1d2731", border: "rgba(150,165,185,0.26)" },
+  mono: { bg: "#0a0a0a", sphere: "#101010", grat: "rgba(200,200,200,0.06)", land: "#242424", border: "rgba(200,200,200,0.24)" },
+  ocean: { bg: "#021018", sphere: "#042233", grat: "rgba(80,200,230,0.09)", land: "#07354a", border: "rgba(90,210,235,0.3)" },
+  neon: { bg: "#06010f", sphere: "#0a0320", grat: "rgba(150,80,230,0.1)", land: "#180a3a", border: "rgba(190,120,255,0.32)" },
+};
+
 // The inhabited band of the map: Antarctica and the far north would only shrink the picture.
 const BAND = { type: "MultiPoint" as const, coordinates: Array.from({ length: 37 }, (_, i) => -180 + i * 10).flatMap((lon) => [[lon, -56], [lon, 78]]) };
 
@@ -68,8 +85,10 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
   // Survive pause and resume: a resumed map asks only for events it has not shown yet.
   const since = useRef(initial.last_id);
   const demoId = useRef(1);
-  const [mode, setMode] = useState<"map" | "globe">("map");
+  const [view, setView] = useState<MapView>("natural");
+  const [theme, setTheme] = useState<MapTheme>("midnight");
   const [paused, setPaused] = useState(false);
+  const globe = view === "globe";
   const [feed, setFeed] = useState<GeoEvent[]>(() => (demo ? [] : initial.events.slice(-8).reverse()));
   const [totals, setTotals] = useState(() => (demo ? emptyTotals : initial.totals));
   const [countries, setCountries] = useState(() => (demo ? [] : initial.countries));
@@ -153,14 +172,14 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
       const ratio = window.devicePixelRatio || 1;
       width = box.clientWidth;
       height = document.fullscreenElement ? window.innerHeight - 150
-        : Math.round(Math.max(mode === "globe" ? 340 : 300, Math.min(mode === "globe" ? 520 : 460, width * (mode === "globe" ? 0.5 : 0.42))));
+        : Math.round(Math.max(globe ? 340 : 300, Math.min(globe ? 520 : 460, width * (globe ? 0.5 : 0.42))));
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       element.style.height = `${height}px`;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      projection = mode === "globe"
+      projection = globe
         ? geoOrthographic().scale(height * 0.46).translate([width / 2, height / 2]).clipAngle(90).rotate([-home.lon, -home.lat * 0.6])
-        : geoNaturalEarth1().fitExtent([[6, 6], [width - 6, height - 6]], BAND);
+        : FLAT_PROJECTION[view]().fitExtent([[6, 6], [width - 6, height - 6]], BAND);
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -170,18 +189,19 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const to: [number, number] = [home.lon, home.lat];
 
+    const palette = THEME[theme];
     const draw = (time: number) => {
-      if (mode === "globe" && !reduced) {
+      if (globe && !reduced) {
         const [lambda, phi] = projection.rotate();
         projection.rotate([lambda + 0.04, phi]);
       }
       const path = geoPath(projection, context);
       context.clearRect(0, 0, width, height);
-      context.fillStyle = "#050c19"; context.fillRect(0, 0, width, height);
-      context.beginPath(); path({ type: "Sphere" }); context.fillStyle = "#06101f"; context.fill();
-      context.beginPath(); path(graticule); context.strokeStyle = "rgba(90,140,200,0.08)"; context.lineWidth = 0.6; context.stroke();
-      context.beginPath(); path(land); context.fillStyle = "#11233b"; context.fill();
-      context.beginPath(); path(borders); context.strokeStyle = "rgba(110,160,220,0.22)"; context.lineWidth = 0.5; context.stroke();
+      context.fillStyle = palette.bg; context.fillRect(0, 0, width, height);
+      context.beginPath(); path({ type: "Sphere" }); context.fillStyle = palette.sphere; context.fill();
+      context.beginPath(); path(graticule); context.strokeStyle = palette.grat; context.lineWidth = 0.6; context.stroke();
+      context.beginPath(); path(land); context.fillStyle = palette.land; context.fill();
+      context.beginPath(); path(borders); context.strokeStyle = palette.border; context.lineWidth = 0.5; context.stroke();
 
       const alive: Flight[] = [];
       for (const flight of flights.current) {
@@ -236,7 +256,7 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
     };
     frame = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener("fullscreenchange", resize); };
-  }, [mode, home.lat, home.lon, home.name]);
+  }, [view, globe, theme, home.lat, home.lon, home.name]);
 
   const clock = mounted ? new Intl.DateTimeFormat(locale, { timeStyle: "medium" }) : null;
   return (
@@ -244,8 +264,16 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
       <div className="map-stage">
         <div className="map-hud">
           <div className="chips" role="group" aria-label={t.title}>
-            <button type="button" className="chip" aria-pressed={mode === "map"} onClick={() => setMode("map")}>{t.map}</button>
-            <button type="button" className="chip" aria-pressed={mode === "globe"} onClick={() => setMode("globe")}>{t.globe}</button>
+            <label className="map-select"><span className="sr-only">{t.projection}</span>
+              <select value={view} onChange={(e) => setView(e.target.value as MapView)} aria-label={t.projection}>
+                {MAP_VIEWS.map((v) => <option key={v} value={v}>{t.views[v]}</option>)}
+              </select>
+            </label>
+            <label className="map-select"><span className="sr-only">{t.style}</span>
+              <select value={theme} onChange={(e) => setTheme(e.target.value as MapTheme)} aria-label={t.style}>
+                {MAP_THEMES.map((m) => <option key={m} value={m}>{t.themes[m]}</option>)}
+              </select>
+            </label>
             <button type="button" className="chip" onClick={() => setPaused((value) => !value)}>{paused ? t.resume : t.pause}</button>
           </div>
           <div className="chips">
