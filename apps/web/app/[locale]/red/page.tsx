@@ -12,11 +12,12 @@ import { zonesCopy } from "../../zones-copy";
 import { liveCopy } from "../../live-copy";
 import { loadLive } from "../../live-data";
 import { RedRadar, type RedFeed } from "../../red-radar";
-import { OpsConsole, ZoneBoot } from "../../ops-console-view";
+import { OpsConsole } from "../../ops-console-view";
 import { RecentEvents, RiskyTargets, SurfaceCoverage } from "../../glance";
 import { glanceCopy } from "../../glance-copy";
 import type { Vulnerability } from "../../secops-copy";
 import { inventoryRequest } from "../../session";
+import { InfoNote } from "../../info-note";
 
 /** Red Team zone: verdict and pictures first, then the figures (not in Simple mode), the rule, the sections and the knowledge base. */
 export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
@@ -68,10 +69,9 @@ export default async function Red({ params }: { params: Promise<{ locale: string
             }))} />
           </div>
         )}
-        <ZoneBoot zone="red" locale={locale} values={{ scopes: radar?.totals.scopes ?? active ?? 0, targets: radar?.totals.in_scope ?? 0 }} />
         {radar && <RedRadar locale={locale} initial={{ ...radar, targets: radar.targets.slice(0, 120) }} t={liveCopy[locale].red} common={liveCopy[locale].common} />}
         <OpsConsole zone="red" locale={locale} fullscreenLabels={{ on: liveCopy[locale].common.fullscreen, off: liveCopy[locale].common.exitFullscreen }} />
-        <p className="banner" role="note">{k.rule}</p>
+        <InfoNote locale={locale}>{k.rule}</InfoNote>
       </Direction>
     </AppShell>
   );

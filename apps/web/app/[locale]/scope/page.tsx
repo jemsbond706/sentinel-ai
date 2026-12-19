@@ -7,6 +7,7 @@ import { AppShell } from "../../shell/AppShell";
 import { Submit } from "../../submit";
 import Link from "next/link";
 import { CreatePanel } from "../../secops-ui";
+import { InfoNote } from "../../info-note";
 
 type Check = { target: string; allowed: boolean; reason: keyof (typeof scopeCopy)["en"]["reasons"] };
 type ScopeEvent = { id: number; authorization_id: string; actor: string | null; action: keyof (typeof scopeCopy)["en"]["actions"]; detail: string; occurred_at: string };
@@ -48,7 +49,7 @@ export default async function Scope({ params, searchParams }: {
           <div><h1>{t.title}</h1><p className="muted">{t.intro}</p></div>
           <div className="page-actions">{admin ? <Link className="btn primary" href={`/${locale}/scope?new=1#new`}>+ {t.create.title}</Link> : body && <p className="readonly-note">{t.viewer}</p>}</div>
         </header>
-        <p className="banner scope-rules" role="note">{t.rules}</p>
+        <InfoNote locale={locale} className="scope-rules">{t.rules}</InfoNote>
         {result && <p className={result === "saved" ? "panel" : "error"} role={result === "saved" ? "status" : "alert"}>
           {result === "saved" ? t.saved : t.errors[result]}
         </p>}

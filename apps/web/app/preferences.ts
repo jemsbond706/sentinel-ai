@@ -9,7 +9,7 @@ export const themes = [
 export type Theme = (typeof themes)[number];
 
 export const defaultMode: Mode = "professional";
-export const defaultTheme: Theme = "cyberpunk";
+export const defaultTheme: Theme = "cyber-dark";
 export const modeCookie = "sentinel_mode";
 export const themeCookie = "sentinel_theme";
 export const preferenceMaxAge = 60 * 60 * 24 * 365;

@@ -455,11 +455,6 @@ const en = {
       5: "All calm. A good time to hunt: hunt <text>",
     },
   },
-  boot: {
-    red: ["[*] establishing operator session", "[*] loading approved scope", "[+] {scopes} active scope(s) · {targets} target(s) in range", "[+] access granted"],
-    blue: ["[*] connecting sensors", "[*] syncing detections", "[+] THREATCON {level} · {incidents} active incident(s)", "[+] SOC online"],
-    skip: "press any key to skip",
-  },
 };
 
 type ConsoleCopy = typeof en;
@@ -556,11 +551,6 @@ const uz: ConsoleCopy = {
       5: "Hammasi tinch. Ov qilish uchun yaxshi vaqt: hunt <matn>",
     },
   },
-  boot: {
-    red: ["[*] operator sessiyasi o‘rnatilmoqda", "[*] tasdiqlangan doira yuklanmoqda", "[+] {scopes} ta faol doira · {targets} ta nishon", "[+] kirishga ruxsat berildi"],
-    blue: ["[*] sensorlar ulanmoqda", "[*] aniqlashlar sinxronlanmoqda", "[+] THREATCON {level} · {incidents} ta faol insident", "[+] SOC ishga tushdi"],
-    skip: "o‘tkazib yuborish uchun istalgan tugmani bosing",
-  },
 };
 
 const ru: ConsoleCopy = {
@@ -654,11 +644,6 @@ const ru: ConsoleCopy = {
       4: "Периметр держит. Посмотрите источники: geo",
       5: "Всё спокойно. Хорошее время для охоты: hunt <текст>",
     },
-  },
-  boot: {
-    red: ["[*] установка сессии оператора", "[*] загрузка утверждённого скоупа", "[+] активных скоупов: {scopes} · целей: {targets}", "[+] доступ разрешён"],
-    blue: ["[*] подключение сенсоров", "[*] синхронизация детектов", "[+] THREATCON {level} · активных инцидентов: {incidents}", "[+] SOC онлайн"],
-    skip: "нажмите любую клавишу, чтобы пропустить",
   },
 };
 

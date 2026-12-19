@@ -32,7 +32,7 @@ export default async function SignIn({
         <form action={signIn.bind(null, locale)}>
           <label>{t.username}<input name="username" autoComplete="username" maxLength={64} required autoCapitalize="none" spellCheck={false} /></label>
           <label>{t.password}<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
-          <Submit label={t.signIn} pending={t.pending} />
+          <Submit label={t.signIn} pending={t.pending} className="btn primary" />
         </form>
         <Link href={`/${locale}`} className="back">{t.back}</Link>
       </section>
