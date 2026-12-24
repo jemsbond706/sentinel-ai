@@ -1,6 +1,7 @@
 """Trusted GitHub Actions worker: no long-lived credentials, no secret logging."""
 import json
 import base64
+from datetime import datetime
 import os
 import sys
 import urllib.request
@@ -130,6 +131,8 @@ def explain_failure(run, attempt):
     jobs=gh(f"/actions/runs/{run}/attempts/{attempt}/jobs?per_page=50")["jobs"]
     failed=[j for j in jobs if j.get("conclusion") in ("failure","timed_out","action_required")]
     if not failed:
+        failed = [j for j in jobs if j.get("conclusion") == "cancelled" and j.get("started_at")]
+    if not failed:
         return "Workflow yakunlanmadi. GitHub loglarini tekshiring."
     job=failed[0]
     labels={"propose":"Codex TZ", "review":"Claude TZ tekshiruvi", "review_again":"Claude qayta tekshiruvi",
@@ -138,11 +141,23 @@ def explain_failure(run, attempt):
             "prepare":"TZ tayyorlash", "publish":"PR yaratish"}
     stage=job["name"].split("/")[-1].strip()
     label=labels.get(stage,"GitHub job")
+    cancelled = job.get("conclusion") == "cancelled"
+    timeout = job.get("conclusion") == "timed_out"
+    # GitHub may mark a timed-out runner as cancelled instead of timed_out.
+    if cancelled and stage in labels:
+        try:
+            elapsed = datetime.fromisoformat(job["completed_at"]) - datetime.fromisoformat(job["started_at"])
+            minutes = 45 if stage in ("implement", "repair") else 30
+            timeout = elapsed.total_seconds() >= minutes * 60
+        except (KeyError, TypeError, ValueError):
+            pass
+    reconnect = False
     try:
         job_id=int(job["id"])
         # gh handles GitHub's temporary log download redirect. Never print log content.
         log=subprocess.run(["gh","api",f"repos/{REPO}/actions/jobs/{job_id}/logs"],
                            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=20,check=True).stdout[-2000000:].lower()
+        reconnect = b"reconnecting..." in log or b"stream disconnected" in log
         if any(v in log for v in (b"invalid api key",b"invalid x-api-key",b"authentication_error",b"invalid bearer token")):
             return label+": API kaliti yoki token rad etildi. GitHub Secrets'da yangilang."
         if any(v in log for v in (b"insufficient_quota",b"credit balance is too low",b"billing_error",b"out of credits")):
@@ -153,8 +168,11 @@ def explain_failure(run, attempt):
             return label+": tanlangan model topilmadi yoki unga ruxsat yo'q."
     except (ValueError,KeyError,OSError,subprocess.SubprocessError):
         pass
-    if job.get("conclusion")=="timed_out":
-        return label+": ajratilgan vaqt tugadi."
+    if timeout:
+        detail = " Model bilan qayta ulanishga urinish qayd etildi." if reconnect else ""
+        return label + ": ajratilgan vaqt tugadi." + detail
+    if cancelled:
+        return label + ": ish bekor qilindi."
     return label+": xatolik. Aniq tafsilotlar uchun shu bosqichning GitHub logini oching."
 
 def report():

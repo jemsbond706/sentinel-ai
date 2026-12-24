@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- AI Studio can resume planning and implementation locally in WSL using private checkpoints. Queue errors now distinguish an elapsed job limit from an early cancellation and report observed reconnect attempts.
+
+- AI Studio requests GPT-6.3 Astra for planning and code review, and Claude Fable 5.2 for specification review, implementation and repairs.
+
 - [AI Studio](AI_STUDIO.md) now sends an owner-approved Codex prompt to Claude Code for implementation and one possible repair. Codex audits the staged changes against the original request and specification before a draft PR can open.
 
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
