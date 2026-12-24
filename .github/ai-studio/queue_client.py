@@ -133,8 +133,8 @@ def explain_failure(run, attempt):
         return "Workflow yakunlanmadi. GitHub loglarini tekshiring."
     job=failed[0]
     labels={"propose":"Codex TZ", "review":"Claude TZ tekshiruvi", "review_again":"Claude qayta tekshiruvi",
-            "implement":"Codex kod yozish", "audit":"Claude kod auditi", "audit_again":"Claude qayta auditi",
-            "revise":"Codex TZ tuzatish", "repair":"Codex kod tuzatish", "finalize":"TZ saqlash",
+            "implement":"Claude kod yozish", "audit":"Codex kod auditi", "audit_again":"Codex qayta auditi",
+            "revise":"Codex TZ tuzatish", "repair":"Claude kod tuzatish", "finalize":"TZ saqlash",
             "prepare":"TZ tayyorlash", "publish":"PR yaratish"}
     stage=job["name"].split("/")[-1].strip()
     label=labels.get(stage,"GitHub job")
@@ -170,7 +170,11 @@ def report():
     except Exception:
         payload["jobs"]=[]
     if phase=="plan" and payload["success"]:
-        try: payload["plan"]=json.loads((Path(os.environ["RUNNER_TEMP"])/"studio-approved"/"approved-plan.json").read_text())
+        try:
+            approved = Path(os.environ["RUNNER_TEMP"]) / "studio-approved" / "approved-plan.json"
+            payload["plan"] = json.loads(approved.read_text(encoding="utf-8"))
+            # The queue already holds the request. Keep the existing plan response shape.
+            payload["plan"].pop("request", None)
         except (OSError,ValueError):
             payload["success"]=False;payload["error"]="Claude tasdiqlagan TZ artefakti olinmadi."
     if phase=="build" and payload["success"]:
