@@ -28,7 +28,7 @@ jobs:
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-        model: gpt-6-luna
+        model: gpt-6.3-astra
         effort: low
         sandbox: read-only
         prompt: |-
@@ -75,7 +75,7 @@ jobs:
           ${{ inputs.task }}
           Plan JSON:
           ${{ needs.propose.outputs.plan }}
-        claude_args: --model haiku --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
+        claude_args: --model claude-fable-5-2 --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
         show_full_output: 'false'
     - run: python3 .github/ai-studio/guard.py review
       env:
@@ -101,7 +101,7 @@ jobs:
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-        model: gpt-6-luna
+        model: gpt-6.3-astra
         effort: low
         sandbox: read-only
         prompt: |-
@@ -156,7 +156,7 @@ jobs:
           ${{ inputs.task }}
           Revised plan:
           ${{ needs.revise.outputs.plan }}
-        claude_args: --model haiku --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
+        claude_args: --model claude-fable-5-2 --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
         show_full_output: 'false'
     - run: python3 .github/ai-studio/guard.py review
       env:
