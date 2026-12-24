@@ -10,6 +10,23 @@ Both the authenticated queue and manual GitHub Actions dispatch use the same Pla
 4. Claude Code edits the approved scope using file tools. A fresh checkout validates and stages the patch. Read-only Codex compares the original request, approved prompt, staged changes and tests. Find the per-criterion verdict in the GitHub run summary. A negative review allows one Claude repair and a full second Codex audit. Unresolved defects block publication. For a prompt mismatch, correct the request and replan.
 5. Only the publisher job can push the approved candidate and open a draft PR. Review the diff and require passing CI on that revision before manual merge. AI review does not execute test code. Check that CI actually started for bot-created PRs.
 
+## Run locally in WSL
+
+Use the repository Python environment with PyYAML, Git, tar and signed-in Codex and Claude Code CLIs. This path runs the development workflow on your computer and contacts the configured online model providers. Local Ollama serves Nazar’s separate runtime features. Use a private directory on the WSL filesystem outside Git. Never submit credentials or raw logs.
+
+From the repository root, select a new session path. Run the first command with your own plain-text request file and read the printed plan and review before approving.
+
+```sh
+session="$HOME/.local/state/nazar-studio/task-001"
+.venv/bin/python .github/ai-studio/local.py "$session" < "$HOME/request.txt"
+# After the owner approves the exact plan, replace PLAN_ID with the displayed identifier.
+.venv/bin/python .github/ai-studio/local.py "$session" --approve PLAN_ID
+```
+
+The runner uses a snapshot of committed HEAD. Pending edits and untracked files stay on the host. It keeps the request, validated plans and reviews, and generated patches in the session directory. Resume an interrupted stage with the same command and directory. New input is ignored for existing sessions. Active sessions are locked. A model call interrupted before its result was saved may incur another charge on resume. Recreate a plan in a new directory after changing the source commit or request.
+
+Review the resulting patch and audit, then apply the approved patch in a feature branch and run tests. Local mode never publishes or merges. It does not update the hosted queue. A GitHub timeout remains in its history even after the local retry succeeds.
+
 ## Development models
 
 | Stage | Requested model |

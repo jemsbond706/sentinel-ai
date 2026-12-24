@@ -33,6 +33,8 @@ jobs:
         sandbox: read-only
         prompt: |-
           Plan a single implementation for Claude Code. Inspect relevant source, tests and project constraints read-only.
+          Focus on relevant paths. Read short excerpts, limit command output and avoid broad directory dumps.
+          Never wait for interactive input. If a decision is essential, include it in questions and finish.
           Return JSON only, under 12000 characters. Write summary in Uzbek Latin for the owner, covering the goal,
           visible behavior and limits. Write spec as a complete standalone implementation prompt for Claude:
           - Restate the request faithfully. Distinguish current behavior from the required change and exclusions.
@@ -106,6 +108,8 @@ jobs:
         sandbox: read-only
         prompt: |-
           Plan a single implementation for Claude Code. Inspect relevant source, tests and project constraints read-only.
+          Focus on relevant paths. Read short excerpts, limit command output and avoid broad directory dumps.
+          Never wait for interactive input. If a decision is essential, include it in questions and finish.
           Return JSON only, under 12000 characters. Write summary in Uzbek Latin for the owner, covering the goal,
           visible behavior and limits. Write spec as a complete standalone implementation prompt for Claude:
           - Restate the request faithfully. Distinguish current behavior from the required change and exclusions.
