@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [AI Studio](AI_STUDIO.md) now sends an owner-approved Codex prompt to Claude Code for implementation and one possible repair. Codex audits the staged changes against the original request and specification before a draft PR can open.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,

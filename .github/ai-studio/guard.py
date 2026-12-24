@@ -1,5 +1,6 @@
 """Validate agent outputs and constrain the patch before publishing."""
 import json, os, sys, subprocess
+from html import escape
 from pathlib import Path
 
 def git(*args):
@@ -66,6 +67,12 @@ def check_staged(base):
         raise ValueError("Patch exceeds two MB")
     return patch
 
+def request_json(value):
+    if not isinstance(value, str) or not value.strip() or len(compact(value).encode()) > 50000:
+        raise ValueError("Missing or oversized original request")
+    return compact(value)
+
+
 def main():
     cmd=sys.argv[1]
     if cmd=="plan":
@@ -73,6 +80,10 @@ def main():
         emit("plan",compact(p))
     elif cmd=="review":
         r=validate_review(json.loads(os.environ["RAW_REVIEW"]))
+        if os.environ.get("REVIEW_STAGE") == "codex":
+            verdict = "Ma’qullandi" if r["approved"] else "Tuzatish kerak"
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+                summary.write(f"## Codex auditi — {verdict}\n\n<pre>{escape(r['feedback'])}</pre>\n")
         emit("review",compact(r))
         emit("approved","true" if r["approved"] else "false")
     elif cmd=="save-plan":
@@ -86,6 +97,8 @@ def main():
         if not r["approved"] or p["questions"]:
             raise ValueError("Plan not approved or questions remain. Submit a new task.")
         payload={"base_sha":os.environ["BASE_SHA"],"run_id":os.environ["GITHUB_RUN_ID"],"attempt":os.environ["GITHUB_RUN_ATTEMPT"],"plan":p,"review":r}
+        request_json(os.environ["ORIGINAL_REQUEST"])
+        payload["request"] = os.environ["ORIGINAL_REQUEST"]
         Path(sys.argv[2]).write_text(compact(payload),encoding="utf-8")
         with summary.open("a",encoding="utf-8") as f:
             f.write("\n## Tasdiqlash\nBuild workflow'ga Plan Run ID `"+payload["run_id"]+"` va tasdiq belgisi bilan o'ting.\n")
@@ -97,6 +110,7 @@ def main():
         r=validate_review(payload["review"])
         if not r["approved"] or p["questions"]:
             raise ValueError("Plan not approved")
+        emit("request", request_json(payload.get("request")))
         emit("plan",compact(p))
     elif cmd=="capture":
         subprocess.run(["git","add","-A"],check=True)
