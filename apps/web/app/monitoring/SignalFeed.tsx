@@ -7,9 +7,10 @@ import type { Locale } from "../messages";
 import type { MonitoringCopy } from "../monitoring-copy";
 import type { Mode } from "../preferences";
 import {
-  ALERT_LIMIT, IMPORTANT_ROWS, LATEST_PAGE, SIGNAL_FILTERS, alertOrigin, fill, filterSignals, formatUtc,
+  ALERT_LIMIT, IMPORTANT_ROWS, LATEST_PAGE, SIGNAL_FILTERS, alertOrigin, fill, filterSignals, formatUtc, pageWindow,
   type Severity, type Signal, type SignalFilter, type SignalStatus, type Snapshot,
 } from "./model";
+import { Pager } from "./Pager";
 import styles from "./monitoring.module.css";
 
 export type FeedTab = "important" | "latest";
@@ -41,15 +42,15 @@ export const signalTitle = (t: MonitoringCopy, signal: Signal): string =>
 const endpoint = (ip: string | null, port: number | null) => (port !== null ? `${ip ?? "—"}:${port}` : ip ?? null);
 
 /** Critical and newest signals in one list. Filters and search work on the loaded rows only. */
-export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
+export function SignalFeed({ fresh, initialPage, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
   t: MonitoringCopy; locale: Locale; mode: Mode; snapshot: Snapshot; important: Signal[]; latest: Signal[];
-  fresh: string[]; initialPages: number; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
+  fresh: string[]; initialPage: number; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
 }) {
   const c = t.center;
   const f = c.feed;
   const [filter, setFilter] = useState<SignalFilter>("all");
   const [query, setQuery] = useState("");
-  const [pages, setPages] = useState(initialPages);
+  const [page, setPage] = useState(initialPage);
   const firstFresh = useRef<HTMLButtonElement>(null);
   // The parent remounts this list only when the user requests new signals
   // or the session changes. A background refresh must never steal focus.
@@ -63,10 +64,11 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
 
   const pool = tab === "important" ? important : latest;
   const matching = filterSignals(pool, filter, query);
-  const rows = matching.slice(0, tab === "important" ? IMPORTANT_ROWS : pages * LATEST_PAGE);
+  const range = pageWindow(matching.length, page, tab === "important" ? IMPORTANT_ROWS : LATEST_PAGE);
+  const rows = matching.slice(range.start, range.end);
   const first = rows.find((row) => fresh.includes(row.key));
   const filtered = filter !== "all" || query.trim() !== "";
-  const reset = () => { setFilter("all"); setQuery(""); setPages(1); };
+  const reset = () => { setFilter("all"); setQuery(""); setPage(1); };
 
   return (
     <section className={`panel inventory-panel ${styles.feed}`} aria-labelledby="mon-signals" data-block="signals">
@@ -75,7 +77,7 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         <div className={styles.segment} role="group" aria-label={f.title}>
           {(["important", "latest"] as const).map((id) => (
             <button key={id} type="button" className={styles.segmentButton} aria-pressed={tab === id} data-tab={id}
-              onClick={() => { onTab(id); setPages(1); }}>
+              onClick={() => { onTab(id); setPage(1); }}>
               {id === "important" ? f.important : f.latest} <span className={styles.segmentCount}>{id === "important" ? important.length : latest.length}</span>
             </button>
           ))}
@@ -90,12 +92,12 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         <div className={styles.segment} role="group" aria-label={f.filter}>
           {SIGNAL_FILTERS.map((id) => (
             <button key={id} type="button" className={styles.segmentButton} aria-pressed={filter === id} data-filter={id}
-              onClick={() => { setFilter(id); setPages(1); }}>{f[id]}</button>
+              onClick={() => { setFilter(id); setPage(1); }}>{f[id]}</button>
           ))}
         </div>
         <div className={styles.search}><Icon name="search" size={16} />
           <input type="search" value={query} maxLength={100} aria-label={f.search} placeholder={f.search}
-          title={f.searchHint} onChange={(event) => { setQuery(event.target.value); setPages(1); }} />
+          title={f.searchHint} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
         </div>
         <button type="button" className="btn small" onClick={reset} disabled={!filtered}>{f.clear}</button>
       </div>
@@ -140,9 +142,7 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         </ul>
       )}
 
-      {tab === "latest" && matching.length > rows.length && (
-        <p><button type="button" className="btn small" onClick={() => setPages(pages + 1)}>{c.more}</button></p>
-      )}
+      <Pager label={f.title} t={t} range={range} onPage={setPage} />
       <p className={`muted small ${styles.scope}`} data-testid="mon-feed-scope">
         {matching.length > 0 ? <span>{fill(f.shown, { shown: rows.length, total: matching.length })} </span> : null}
         {events ? <span>{fill(snapshot.events.data?.more ? c.scope.events : c.scope.eventsAll, { n: events.events.length })} </span> : null}

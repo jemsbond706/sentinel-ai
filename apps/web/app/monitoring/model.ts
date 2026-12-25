@@ -17,6 +17,20 @@ export const IMPORTANT_ROWS = 8;
 export const LATEST_PAGE = 20;
 export const CHART_COLUMNS = 25;
 
+/** Page the loaded rows only. A shorter fresh result must never strand the operator on an empty page. */
+export function pageWindow(total: number, requested: number, size: number) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const page = Math.max(1, Math.min(requested, pages));
+  const start = (page - 1) * size;
+  return { page, pages, start, end: Math.min(total, start + size), total };
+}
+
+export function firstFreshPage(rows: Signal[], keys: string[]) {
+  const fresh = new Set(keys);
+  const index = rows.findIndex(row => fresh.has(row.key));
+  return 1 + Math.floor(Math.max(0, index) / LATEST_PAGE);
+}
+
 const HOUR = 3_600_000;
 
 // ---------------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openAlerts, alertRows as validatedAlertRows, alertTarget as alertLinkTarget } from "../app/alert-rows.ts";
 import {
-  ALERT_LIMIT, CHART_COLUMNS, DEVICE_LIST_LIMIT, IMPORTANT_ROWS, REFRESH_SECONDS, REFRESH_STORAGE_KEY, SOURCE_KEYS,
+  ALERT_LIMIT, pageWindow, firstFreshPage, LATEST_PAGE, CHART_COLUMNS, DEVICE_LIST_LIMIT, IMPORTANT_ROWS, REFRESH_SECONDS, REFRESH_STORAGE_KEY, SOURCE_KEYS,
   activityBuckets, chartEnd, visibleSummary, retiredTargets, assetState, alertOrigin, alertOrigins, reconcileAudit, advanceCenter, affectedDevice, alertMark, alertStats, auditStateOf, blankCenter, bodyScope, buildSignals,
   centerStatus, collectorEditable, emptySeen, failedSources, failureGroups, fill,
   filterSignals, formatUtc, importantSignals, isDenied, isUuid, latestSignals, markSeen, mergeSnapshot, needsSignIn, offlineSnapshot,
@@ -1114,4 +1114,32 @@ test("S04 malformed audit entries do not hide later valid transitions", () => {
   const next = reconcileAudit(snapshot, { id: alert.id, state: "ok", events });
   assert.equal(next.alerts.data[0].acknowledgedAt, time);
   assert.equal(next.alerts.data[0].resolvedAt, time);
+});
+
+test("monitoring pagination keeps every loaded record reachable once and clamps after refresh", () => {
+  for (const size of [5, IMPORTANT_ROWS, LATEST_PAGE]) {
+    for (const total of [0, 1, size, size + 1, 100, 150]) {
+      const ids = Array.from({ length: total }, (_, i) => i);
+      const pages = Math.max(1, Math.ceil(total / size));
+      const shown = [];
+      for (let i = 1; i <= pages; i++) {
+        const range = pageWindow(total, i, size);
+        assert.equal(range.pages, pages);
+        assert.equal(range.page, i);
+        const batch = ids.slice(range.start, range.end);
+        assert.ok(batch.length <= size);
+        shown.push(...batch);
+      }
+      assert.deepEqual(shown, ids);
+      assert.equal(pageWindow(total, 500, size).page, pages);
+    }
+  }
+  assert.deepEqual(pageWindow(7, 9, 5), { start: 5, end: 7, page: 2, pages: 2, total: 7 });
+});
+
+test("reveal selects the first page with a new signal even when new rows span pages", () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ key: String(i) }));
+  assert.equal(firstFreshPage(rows, ["49", "20"]), 2);
+  assert.equal(firstFreshPage(rows, ["49", "19"]), 1);
+  assert.equal(firstFreshPage(rows, ["missing"]), 1);
 });
