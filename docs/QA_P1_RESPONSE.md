@@ -27,7 +27,7 @@ Testlar `apps/api/tests/test_origin_live.py` (20 ta) va `apps/web/scripts/soc-br
 | Mavjud bo‘lmagan dalil | Qoidaviy natija | ↑ |
 | Haqiqatan yuborilgan dalil | Qabul qilinadi | ↑ |
 
-Testlar tuzatishni haqiqatan ushlashi tekshirildi: vaqt va dalil tuzatishlari vaqtincha bekor qilinganda 20 testdan 6 tasi yiqildi.
+Testlar tuzatishni haqiqatan ushlashi tekshirildi: vaqt va dalil tuzatishlari vaqtincha bekor qilinganda 20 testdan 7 tasi yiqildi.
 
 ## Sintetik ma’lumot qayerda ajratilgan
 
