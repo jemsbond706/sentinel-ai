@@ -11,13 +11,18 @@ from redis.exceptions import RedisError
 from .activity_api import router as activity_router
 from .ai import router as ai_router
 from .ai_defense import router as ai_defense_router
+from .approvals import router as approvals_router
 from .auth import router
+from .boards import router as boards_router
 from .collector_api import router as collector_router
 from .collectors import agent_router as collector_agent_router
 from .collectors import router as collectors_router
 from .custom_dashboards import router as custom_dashboards_router
 from .dashboard_api import router as dashboard_router
 from .dashboard_brief import router as dashboard_brief_router
+from .discover import router as discover_router
+from .iam import router as iam_router
+from .sources import router as sources_router
 from .pentest import import_router as pentest_import_router
 from .topology import router as topology_router
 from .pentest import router as pentest_router
@@ -82,6 +87,11 @@ app.include_router(collectors_router)
 app.include_router(collector_agent_router)
 app.include_router(dashboard_router)
 app.include_router(custom_dashboards_router)
+app.include_router(boards_router)
+app.include_router(discover_router)
+app.include_router(sources_router)
+app.include_router(iam_router)
+app.include_router(approvals_router)
 app.include_router(dashboard_brief_router)
 app.include_router(pentest_router)
 app.include_router(topology_router)
@@ -154,6 +164,9 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/malware",
             "/assessment",
             "/control-audit",
+            "/datasources",
+            "/iam",
+            "/approvals",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

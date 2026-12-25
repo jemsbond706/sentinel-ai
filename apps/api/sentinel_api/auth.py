@@ -73,6 +73,7 @@ class LoginInput(BaseModel):
 
 Mode = Literal["easy", "professional", "expert"]
 Theme = Literal[
+    "nazar",
     "cyber-dark",
     "cyber-blue",
     "cyber-green",
@@ -89,8 +90,8 @@ class Session(BaseModel):
     access_token: str
     expires_in: int = SESSION_SECONDS
     mode: Mode = "professional"
-    # False when `mode` is only the one assigned with the account (see preferences.py).
-    mode_saved: bool = False
+    # The mode is always the one assigned with the account; browsers must not upload their own.
+    mode_saved: bool = True
     # The account's saved theme (see preferences.py); None until the person picks one.
     theme: Theme | None = None
     password_change_required: bool = False
@@ -177,8 +178,9 @@ def login(payload: LoginInput) -> Session:
         with connect_postgres() as connection:
             row = connection.execute(
                 """SELECT a.id, a.password_salt, a.password_hash,
-                          COALESCE(p.mode, a.experience_mode), a.disabled,
-                          a.must_change_password, p.theme, p.mode IS NOT NULL
+                          a.experience_mode,
+                          a.disabled OR COALESCE(a.expires_at <= now(), false),
+                          a.must_change_password, p.theme, a.session_minutes
                    FROM local_accounts a
                    LEFT JOIN user_preferences p ON p.account_id = a.id
                    WHERE a.username = %s""",
@@ -198,15 +200,17 @@ def login(payload: LoginInput) -> Session:
             log_sign_in(row[0], username, ok=False, disabled=True)
             raise unauthorized()
 
+        # An account may have a shorter (or longer) session than the default, set by its administrator.
+        seconds = row[7] * 60 if row[7] else SESSION_SECONDS
         token = secrets.token_urlsafe(32)
         with connect_redis() as client:
             key = "sentinel:session:" + digest(token)
             index = session_index(row[0])
             with client.pipeline() as transaction:
-                transaction.set(key, str(row[0]), ex=SESSION_SECONDS)
+                transaction.set(key, str(row[0]), ex=seconds)
                 # Per-account index, so disabling an account or changing its password ends every session.
                 transaction.sadd(index, key)
-                transaction.expire(index, SESSION_SECONDS)
+                transaction.expire(index, max(seconds, SESSION_SECONDS, 86400))
                 transaction.execute()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
@@ -214,8 +218,9 @@ def login(payload: LoginInput) -> Session:
     log_sign_in(row[0], username, ok=True)
     return Session(
         access_token=token,
+        expires_in=seconds,
         mode=row[3],
-        mode_saved=row[7],
+        mode_saved=True,
         theme=row[6],
         password_change_required=row[5],
     )
@@ -276,7 +281,8 @@ def account(credentials: Bearer) -> Account:
         with connect_postgres() as connection:
             row = connection.execute(
                 """SELECT id, username, experience_mode, platform_operator, must_change_password
-                   FROM local_accounts WHERE id = %s AND NOT disabled""",
+                   FROM local_accounts WHERE id = %s AND NOT disabled
+                     AND (expires_at IS NULL OR expires_at > now())""",
                 (account_id,),
             ).fetchone()
     except (psycopg.Error, RedisError) as error:

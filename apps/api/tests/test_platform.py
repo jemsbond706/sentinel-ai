@@ -25,7 +25,7 @@ class OperatorGateTests(unittest.TestCase):
         )
 
     def test_one_time_password_must_be_replaced_first(self):
-        for gate in (platform.operator, membership):
+        for gate in (platform.operator, lambda user: membership(None, user)):
             with self.assertRaises(HTTPException) as denied:
                 gate(person(platform_operator=True, password_change_required=True))
             self.assertEqual(denied.exception.status_code, 403)

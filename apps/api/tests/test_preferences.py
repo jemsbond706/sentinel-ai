@@ -35,9 +35,9 @@ class InputTests(unittest.TestCase):
             with self.assertRaises(ValidationError, msg=body):
                 preferences.PreferencesInput(**body)
 
-    def test_nine_themes(self):
-        self.assertEqual(len(preferences.THEMES), 9)
-        self.assertEqual(len(set(preferences.THEMES)), 9)
+    def test_ten_themes(self):
+        self.assertEqual(len(preferences.THEMES), 10)
+        self.assertEqual(len(set(preferences.THEMES)), 10)
 
 
 class EffectiveTests(unittest.TestCase):
@@ -123,7 +123,7 @@ class LoginTests(unittest.TestCase):
             False,
             False,
             theme,
-            saved_mode is not None,
+            None,
         )
         connection = mock.MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = (
@@ -147,7 +147,7 @@ class LoginTests(unittest.TestCase):
     def test_nothing_saved_falls_back_to_the_assigned_mode(self):
         body = self.sign_in(None, None)
         self.assertEqual(
-            (body["mode"], body["mode_saved"], body["theme"]), ("easy", False, None)
+            (body["mode"], body["mode_saved"], body["theme"]), ("easy", True, None)
         )
 
     def test_saved_mode_and_theme_come_back(self):

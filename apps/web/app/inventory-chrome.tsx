@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { inventoryCopy } from "./inventory";
 import { monitoringCopy } from "./monitoring-copy";
 import type { Locale } from "./messages";
-import { AppShell } from "./shell/AppShell";
 
 /** Page frame for the operational workspaces (inventory, topology, monitoring). The shell owns navigation. */
 export function InventoryShell({ locale, area, children }: {
@@ -11,7 +10,6 @@ export function InventoryShell({ locale, area, children }: {
   const t = inventoryCopy[locale];
   const monitoring = monitoringCopy[locale];
   return (
-    <AppShell locale={locale}>
       <div className="inventory">
         <header className="page-head">
           <div>
@@ -25,6 +23,5 @@ export function InventoryShell({ locale, area, children }: {
         </header>
         {children}
       </div>
-    </AppShell>
   );
 }
