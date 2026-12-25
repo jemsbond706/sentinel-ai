@@ -4,7 +4,7 @@ Asos: `87a2f60` (GitHub #66).
 
 - API endpointlar: 167 → 319, yo‘qolgani **0**.
 - Sahifalar: 56 → 85, yo‘qolgani **0**.
-- Eski 19 ta test to‘plami yangi kodda o‘tdi (`TEST_REPORT.md`).
+- Eski 20 ta test to‘plami yangi kodda o‘tdi (`TEST_REPORT.md`).
 - Migratsiya 041 faqat yangi jadval va bo‘sh qoldirish mumkin bo‘lgan ustun qo‘shadi. Ustun yoki jadval o‘chirilmaydi.
 
 Ataylab o‘zgargani:

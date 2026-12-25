@@ -11,7 +11,7 @@
 | Yo‘nalishlar | 12/12 |
 | Dashboard va builder | 8/8 |
 | Aqlli tahlil sahifalari | 11/11 |
-| Eski 19 ta suite (smoke, brauzer, xavfsizlik) | 58 o‘tdi, 0 xato, 1 tasi o‘tkazildi (screenshot sozlamasi) |
+| Eski 20 ta suite (smoke, brauzer, xavfsizlik) | 67 o‘tdi, 0 xato, 1 tasi o‘tkazildi (screenshot sozlamasi) |
 | tsc, eslint, ruff, build | Toza |
 
 ## Topshiriqdagi maxsus holatlar
