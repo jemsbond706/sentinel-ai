@@ -610,6 +610,41 @@ DATASETS: dict[str, Dataset] = {
             "time",
         ),
         Dataset(
+            "automation_rules",
+            "automation",
+            "automation_rules r",
+            "r.org_id",
+            None,
+            "r.id",
+            "false",
+            _fields(
+                F("rule.name", "keyword", "r.name"),
+                F("rule.trigger", "keyword", "r.trigger"),
+                F("rule.enabled", "bool", "r.enabled"),
+            ),
+            ["r.name"],
+            ["rule.name", "rule.trigger", "rule.enabled"],
+            "rule.name",
+        ),
+        Dataset(
+            "playbook_runs",
+            "incidents",
+            "incident_playbooks b JOIN incidents i ON i.org_id = b.org_id AND i.id = b.incident_id LEFT JOIN assets a ON a.org_id = i.org_id AND a.id = i.asset_id",
+            "b.org_id",
+            "b.started_at",
+            "(b.incident_id::text || b.playbook)",
+            "a.unit_id = ANY(%(units)s::uuid[])",
+            _fields(
+                F("time", "date", "b.started_at", group=False),
+                F("playbook.key", "keyword", "b.playbook"),
+                F("incident.title", "text", "i.title", group=False),
+                F("status", "keyword", "i.status"),
+            ),
+            ["b.playbook", "i.title"],
+            ["time", "playbook.key", "incident.title", "status"],
+            "time",
+        ),
+        Dataset(
             "documents",
             "knowledge",
             "knowledge_documents d",
@@ -645,7 +680,15 @@ DATASETS: dict[str, Dataset] = {
 # Data sets each workspace searches and offers in its builder.
 WORKSPACE_DATASETS = {
     "system": ("assets", "availability", "alerts", "tunnels", "logs"),
-    "blue": ("events", "soc_alerts", "incidents", "logs", "assets"),
+    "blue": (
+        "events",
+        "soc_alerts",
+        "incidents",
+        "logs",
+        "assets",
+        "automation_rules",
+        "playbook_runs",
+    ),
     "red": ("vulnerabilities", "audits", "assets"),
     "ai": ("ai_requests", "ai_models", "ai_agents", "ai_events", "documents"),
 }

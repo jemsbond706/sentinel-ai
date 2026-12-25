@@ -37,7 +37,7 @@ export function activeItem(items: ShellNavItem[], pathname: string, query: URLSe
 }
 
 /** Menu of one workspace only. Other workspaces are reached through the selection page. */
-export function Sidebar({ locale, id, menu, collapsed, onCollapse, onClose }: { locale: Locale; id: WorkspaceId; menu: ShellMenu; collapsed: boolean; onCollapse: () => void; onClose: () => void }) {
+export function Sidebar({ locale, id, menu, collapsed, starred, recent, onStar, onCollapse, onClose }: { locale: Locale; id: WorkspaceId; menu: ShellMenu; collapsed: boolean; starred: string[]; recent: string[]; onStar: (id: string) => void; onCollapse: () => void; onClose: () => void }) {
   const t = copy[locale].shell, w = shellWords[locale], ws = workspaces[id];
   const pathname = usePathname(), query = useSearchParams();
   const context = useWorkspace(), key = personalKey("groups", context);
@@ -46,20 +46,27 @@ export function Sidebar({ locale, id, menu, collapsed, onCollapse, onClose }: { 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only preference, read after hydration
     try { setOpen(JSON.parse(window.localStorage.getItem(key) ?? "[]")); } catch { setOpen([]); }
   }, [key]);
-  const active = activeItem([...menu.top, ...menu.groups.flatMap((g) => g.items), ...menu.bottom], pathname, query);
+  const every = [...menu.top, ...menu.groups.flatMap((g) => g.items), ...menu.bottom];
+  const active = activeItem(every, pathname, query);
+  const pick = (list: string[]) => list.flatMap((entry) => every.find((item) => item.id === entry) ?? []);
   const toggle = (group: string, on: boolean) => {
     const next = on ? [...new Set([...open, group])] : open.filter((g) => g !== group);
     setOpen(next);
     try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* not kept */ }
   };
-  const item = (entry: ShellNavItem) => <li key={entry.id}><Link className="nav-link" href={entry.href!} aria-current={active === entry.id ? "page" : undefined} title={collapsed ? entry.label : undefined}>
-    <Icon name={entry.icon} size={20} /><span className="nav-label">{entry.label}</span>{entry.planned && <span className="chip planned">{copy[locale].states.kind.planned}</span>}<Pending /></Link></li>;
+  const item = (entry: ShellNavItem) => <li key={entry.id} className="nav-item"><Link className="nav-link" href={entry.href!} aria-current={active === entry.id ? "page" : undefined} title={collapsed ? entry.label : undefined}>
+    <Icon name={entry.icon} size={20} /><span className="nav-label">{entry.label}</span>{entry.planned && <span className="chip planned">{copy[locale].states.kind.planned}</span>}<Pending /></Link>
+    <button className={`star ${starred.includes(entry.id) ? "on" : ""}`} type="button" aria-pressed={starred.includes(entry.id)} aria-label={`${starred.includes(entry.id) ? t.unfavorite : t.favorite}: ${entry.label}`} onClick={() => onStar(entry.id)}><Icon name="star" size={14} /></button></li>;
+  // Copies of entries above: marked with a different key and never announced as the current page twice.
+  const short = (entry: ShellNavItem) => <li key={entry.id}><Link className="nav-link" href={entry.href!}><Icon name={entry.icon} size={16} /><span className="nav-label">{entry.label}</span></Link></li>;
   return <aside className="sidebar" aria-label={t.sidebar} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) onClose(); }}>
     <Link className="nav-back" href={`/${locale}`} title={w.back}><Icon name="back" size={18} /><span className="nav-label">{w.back}</span></Link>
     <p className="ws-name" title={say(ws.name, locale)}><Icon name={ws.icon} size={28} /><span className="nav-label">{say(ws.name, locale)}</span></p>
     <nav aria-label={t.nav}>
       <ul role="list">{menu.top.map(item)}</ul>
       <ul role="list">{menu.bottom.map(item)}</ul>
+      {([["starred", t.favorites, pick(starred)], ["recent", t.recent, pick(recent)]] as const).map(([group, label, list]) => list.length > 0 && <details key={group} className="nav-fold" data-fold={group} open={open.includes(group)}>
+        <summary onClick={(event) => { event.preventDefault(); toggle(group, !open.includes(group)); }}><span className="nav-label">{label}</span><Icon name="down" size={14} /></summary><ul role="list">{list.map(short)}</ul></details>)}
       {menu.groups.map((group) => {
         const inside = group.items.some((entry) => entry.id === active), shown = open.includes(group.id) || inside;
         return <details key={group.id} className="nav-fold" open={shown}><summary onClick={(event) => { event.preventDefault(); toggle(group.id, !shown); }}><span className="nav-label">{group.label}</span><Icon name="down" size={14} /></summary>

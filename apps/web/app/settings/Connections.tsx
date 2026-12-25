@@ -27,6 +27,7 @@ export function Connections({ locale, initial }: { locale: Locale; initial: Sour
   const [tool, setTool] = useState<{ source: Source; kind: "schema" | "query" } | null>(null);
   const problem = (code: string) => t.problems[code] ?? errorText(locale, code);
   const load = useCallback(() => nz<SourceList>("/datasources").then(setData), []);
+  useEffect(() => { void load().catch(() => undefined); }, [load]); // the page may have been kept by the browser for some seconds
   const act = async (id: string, work: () => Promise<string | null>) => {
     setBusy(id); setNote(null);
     try { const text = await work(); if (text) setNote({ text }); await load(); } catch (e) { setNote({ text: problem(e instanceof NzError ? e.code : "error"), bad: true }); }

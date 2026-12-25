@@ -6,6 +6,7 @@ Runs only with NAZAR_LIVE_TESTS=1 and a database named *_test (it creates and re
 
 import csv
 import io
+import json
 import os
 import secrets
 import unittest
@@ -547,6 +548,14 @@ class Live(unittest.TestCase):
             {"name": "Only red", "workspace": "red"},
             expect=201,
         ).json()["id"]
+        # Saving without naming a workspace leaves the dashboard where it is.
+        self.call(
+            self.admin,
+            "PUT",
+            f"/dashboards/{made}",
+            {"name": "Only red", "version": 1},
+            expect=200,
+        )
         for workspace, seen in (("red", True), ("ai", False)):
             ids = {
                 d["id"]
@@ -565,6 +574,64 @@ class Live(unittest.TestCase):
             }
             self.assertNotIn("events", groups)
             self.assertEqual(groups["dashboards"]["total"], int(seen))
+
+    def test_every_ready_panel_can_be_placed_saved_and_drawn(self):
+        """The catalogue covers the ten widgets of the first dashboard studio as well as the new panels."""
+        titles = set()
+        for workspace in permissions.WORKSPACES:
+            panels = self.call(
+                self.admin,
+                "GET",
+                f"/dashboards/catalog?workspace={workspace}",
+                expect=200,
+            ).json()["panels"]
+            titles |= {p["title"]["en"] for p in panels}
+            layout = [
+                {**p, "id": f"c{i}", "x": 0, "y": i * 10} for i, p in enumerate(panels)
+            ][:30]
+            made = self.call(
+                self.admin,
+                "POST",
+                "/dashboards",
+                {"name": "All", "workspace": workspace, "layout": layout},
+                expect=201,
+            ).json()["id"]
+            drawn = self.call(
+                self.admin, "POST", f"/dashboards/{made}/panels/data", {}, expect=200
+            ).json()["panels"]
+            bad = {
+                k: v["error"]
+                for k, v in drawn.items()
+                if v.get("error", {}).get("code")
+                not in (None, "metrics_not_configured")
+            }
+            self.assertEqual((len(drawn), bad), (len(layout), {}), workspace)
+        self.assertLessEqual(
+            {
+                "Security posture",
+                "Active SOAR rules",
+                "Playbooks started",
+                "Attacks by severity",
+            },
+            titles,
+        )
+
+    def test_a_dashboard_of_the_first_studio_keeps_all_its_widgets(self):
+        from sentinel_api import custom_dashboards
+
+        layout = [
+            {"id": f"w{i}", "widget": k, "viz": v["default"], "size": "md"}
+            for i, (k, v) in enumerate(custom_dashboards.WIDGETS.items())
+        ]
+        board = uuid4()
+        with connect_postgres() as c:
+            c.execute("INSERT INTO custom_dashboards (org_id, id, name, visibility, created_by, layout) VALUES (%s, %s, 'Old', 'org', %s, %s)",
+                      (self.org, board, self.admin["id"], json.dumps(layout)))  # fmt: skip
+        got = self.call(
+            self.admin, "POST", f"/dashboards/{board}/panels/data", {}, expect=200
+        ).json()["panels"]
+        self.assertEqual(len(got), len(custom_dashboards.WIDGETS))
+        self.assertFalse([p for p in got.values() if "error" in p])
 
     def test_a_finding_gets_an_owner_from_the_same_organization_only(self):
         found = uuid4()

@@ -17,7 +17,7 @@ import { Overview } from "./Overview";
 import { SignalDetails } from "./SignalDetails";
 import { SignalBadge, SignalFeed, type FeedTab, type SeverityLabels } from "./SignalFeed";
 import {
-  SOURCE_KEYS, LATEST_PAGE, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, toUtcMs, blankCenter, bodyScope, buildSignals,
+  SOURCE_KEYS, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, toUtcMs, blankCenter, bodyScope, buildSignals,
   failureGroups, fill, formatUtc, formatUtcText, importantSignals, isDenied, latestSignals, markSeen, offlineSnapshot,
   parseAuditBody, readSnapshot, signalKey, startCenter,
   type AuditState, type DeviceState, type Signal, type Snapshot, type Source, type SourceKey,
@@ -108,7 +108,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   const [audit, setAudit] = useState<AuditState | null>(initialAudit);
   const auditRequest = useRef<{ token: number; controller: AbortController | null }>({ token: 0, controller: null });
   const [tab, setTab] = useState<FeedTab | null>(null);
-  const [reveal, setReveal] = useState({ sequence: 0, pages: 1, fresh: [] as string[], at: 0, scope: initial.scope });
+  const [reveal, setReveal] = useState({ sequence: 0, fresh: [] as string[], at: 0, scope: initial.scope });
   const [alertRows, setAlertRows] = useState(ALERT_PAGE);
   // Suspend settings until the shell and the feed agree on the role and session.
   const initialRole = initial.overview.data?.role ?? null;
@@ -449,9 +449,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
           {seen.fresh.length > 0 && (
             <button type="button" className="btn small" data-testid="mon-new" title={c.newSignalsHint}
               onClick={() => {
-                const fresh = new Set(seen.fresh);
-                const lastIndex = latest.reduce((last, row, i) => fresh.has(row.key) ? i : last, 0);
-                setReveal(({ sequence }) => ({ sequence: sequence + 1, pages: 1 + Math.floor(lastIndex / LATEST_PAGE), fresh: seen.fresh, at: snapshot.at, scope: snapshot.scope }));
+                setReveal(({ sequence }) => ({ sequence: sequence + 1, fresh: seen.fresh, at: snapshot.at, scope: snapshot.scope }));
                 setCenter((state) => ({ ...state, seen: markSeen(state.seen) }));
                 setTab("latest");
               }}>
@@ -482,7 +480,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
       <Overview t={t} mode={mode} snapshot={snapshot} />
 
       {/* The key is the session: filter, search text and paging of one session never reach the next one. */}
-      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} initialPages={reveal.scope === snapshot.scope ? reveal.pages : 1}
+      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} reveal={reveal.sequence > 0 && reveal.scope === snapshot.scope}
         fresh={reveal.at === snapshot.at && reveal.scope === snapshot.scope ? reveal.fresh : seen.fresh} t={t} locale={locale} mode={mode} snapshot={snapshot} important={important} latest={latest}
         tab={activeTab} onTab={setTab} onSelect={select} severityLabels={severityLabels} />
 

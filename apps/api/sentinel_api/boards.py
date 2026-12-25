@@ -16,10 +16,10 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import datasets, metrics, priority, sources
+from . import dashboard_api, datasets, metrics, priority, sources
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
-from .board_templates import TEMPLATES, template
+from .board_templates import TEMPLATES, WORKSPACES, template
 from .datasets import Aggregate, Filter, Metric, TimeRange
 from .inventory import Member, Membership
 from .storage import connect_postgres
@@ -60,7 +60,7 @@ class Panel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: Annotated[str, Field(min_length=1, max_length=40)]
-    type: Literal["query", "source", "metrics", "advice"] = "query"
+    type: Literal["query", "source", "metrics", "advice", "posture"] = "query"
     title: str | dict[Literal["uz", "ru", "en"], str]
     viz: Viz
     x: Annotated[int, Field(ge=0, le=23)] = 0
@@ -152,6 +152,7 @@ class BoardInput(BaseModel):
 
 
 class BoardUpdate(BoardInput):
+    workspace: Workspace | None = None  # type: ignore[assignment]  # left out: it stays where it is
     version: int
     locked: bool = False
 
@@ -182,8 +183,15 @@ _OLD = {
     "log_sources": {"dataset": "logs", "metric": {"op": "unique", "field": "device.name"}, "title": {"uz": "Log manbalari", "en": "Log sources", "ru": "Источники журналов"}},
     "attacks_severity": {"dataset": "events", "query": "event.family:attack", "by": ["severity"], "title": {"uz": "Hujumlar darajasi", "en": "Attacks by severity", "ru": "Атаки по уровню"}},
     "vulns_severity": {"dataset": "vulnerabilities", "query": "finding.active:true", "by": ["severity"], "all_time": True, "title": {"uz": "Zaifliklar darajasi", "en": "Vulnerabilities by severity", "ru": "Уязвимости по уровню"}},
+    "posture": {"type": "posture", "viz": "gauge", "good": "up", "warn": 85, "critical": 60, "title": {"uz": "Xavfsizlik ko‘rsatkichi", "en": "Security posture", "ru": "Уровень защищённости"}},
+    "automation_rules": {"dataset": "automation_rules", "query": "rule.enabled:true", "title": {"uz": "Faol SOAR qoidalari", "en": "Active SOAR rules", "ru": "Активные правила SOAR"}},
+    "active_playbooks": {"dataset": "playbook_runs", "all_time": True, "title": {"uz": "Boshlangan playbooklar", "en": "Playbooks started", "ru": "Запущенные плейбуки"}},
     "risk_assets": {"dataset": "vulnerabilities", "query": "finding.active:true", "by": ["device.name"], "all_time": True, "title": {"uz": "Xavfli qurilmalar", "en": "Risky assets", "ru": "Рискованные активы"}},
 }  # fmt: skip
+# Figures of the first dashboard studio that no ready dashboard draws.
+EXTRA_PANELS = {
+    "blue": ("posture", "automation_rules", "active_playbooks", "attacks_severity")
+}
 _SIZE = {"sm": 6, "md": 12, "lg": 24}
 
 
@@ -196,18 +204,22 @@ def upgrade(layout: list[dict]) -> list[dict]:
             continue
         spec = _OLD.get(item["widget"])
         if not spec:
-            continue  # figures without a data set behind them (posture score, rule counts) live on their own pages
+            continue
         w = _SIZE.get(item.get("size", "md"), 12)
         if x + w > 24:
             x, y = 0, y + 8
-        viz = {"line": "line", "table": "hbar", "stat": "stat", "donut": "donut"}.get(
-            item["viz"], "bars" if spec.get("over_time") else "hbar"
-        )
+        viz = {
+            "line": "line",
+            "table": "hbar",
+            "stat": "stat",
+            "donut": "donut",
+            "gauge": "gauge",
+        }.get(item["viz"], "bars" if spec.get("over_time") else "hbar")
         out.append(
             {
+                "type": "query",
                 **spec,
                 "id": item["id"],
-                "type": "query",
                 "viz": viz,
                 "x": x,
                 "y": y,
@@ -226,6 +238,7 @@ def readable(member: Membership, layout: list[dict]) -> bool:
     """At least one panel's data must be open to this person."""
     return not layout or any(
         p.get("type") == "source"
+        or (p.get("type") == "posture" and member.can("siem", "view"))
         or (
             p.get("type") == "metrics"
             and (member.can("monitoring", "view") or member.can("ai", "view"))
@@ -325,6 +338,7 @@ class Preview(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     panel: Panel
+    workspace: Workspace | None = None
     time: TimeRange = TimeRange()
     filters: Annotated[list[Filter], Field(max_length=30)] = []
 
@@ -408,6 +422,19 @@ def panel_data(member: Membership, panel: Panel, view: View) -> dict:
             "kind": "source",
             **sources.run_saved(member, panel.source_id, panel.statement),
         }
+    if panel.type == "posture":
+        if not member.can("siem", "view"):
+            raise fail(403, "permission_denied", module="siem")
+        if member.units is not None:
+            raise fail(403, "scope_not_supported")
+        score, (start, end) = (
+            dashboard_api.security(member)["posture"]["score"],
+            view.time.window(),
+        )
+        return {
+            "kind": "chart", "rows": [], "total": score, "records": 1, "from": start, "to": end,
+            "bucket": None, "ignored": [f.field for f in view.filters if f.enabled], "took_ms": 0,
+        }  # fmt: skip
     if panel.type == "advice":
         return {"kind": "advice", **ranked(member, view.workspace, 6)}
     if panel.type == "metrics":
@@ -459,7 +486,9 @@ def draw(member: Membership, layout: list[dict], view: View) -> dict[str, dict]:
 def preview(payload: Preview, member: Member) -> dict:
     check_sources(member, [payload.panel])
     return panel_data(
-        member, payload.panel, View(time=payload.time, filters=payload.filters)
+        member,
+        payload.panel,
+        View(time=payload.time, filters=payload.filters, workspace=payload.workspace),
     )
 
 
@@ -736,6 +765,38 @@ def attention(
     return ranked(member, workspace, limit)
 
 
+@router.get("/catalog")
+def catalog(member: Member, workspace: Workspace) -> dict:
+    """Ready panels of one workspace for the builder: everything its dashboards draw, each once."""
+    found: dict[str, dict] = {}
+    extra = [
+        {**p, "id": k, "w": 6, "h": 8}
+        for k, p in _OLD.items()
+        if k in EXTRA_PANELS.get(workspace, ())
+    ]
+    boards = [template(key) for key in TEMPLATES if workspace in WORKSPACES[key]]
+    for panel in [*(p for b in boards for p in b["layout"]), *extra]:
+        if panel.get("type", "query") != "query" or member.can(
+            datasets.DATASETS[panel["dataset"]].module, "view"
+        ):
+            found.setdefault(
+                json.dumps(
+                    [
+                        panel["title"]["en"],
+                        panel.get("viz"),
+                        panel.get("query"),
+                        panel.get("series"),
+                    ]
+                ),
+                {
+                    "viz": "stat",
+                    "type": "query",
+                    **{k: v for k, v in panel.items() if k not in ("x", "y", "id")},
+                },
+            )
+    return {"panels": list(found.values())}
+
+
 @router.get("/priority/weights")
 def get_weights(member: Member) -> dict:
     row = database(
@@ -930,7 +991,7 @@ def update_board(board_id: str, payload: BoardUpdate, member: Member) -> dict:
                       visibility = %s, layout = %s, settings = %s, locked = %s, workspace = %s, version = version + 1, updated_at = now()
                WHERE org_id = %s AND id = %s""",
             (payload.name, payload.description, payload.category, payload.folder, payload.tags, payload.visibility,
-             Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json())), payload.locked, payload.workspace,
+             Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json())), payload.locked, payload.workspace or current["workspace"],
              member.org_id, current["id"]),
         )  # fmt: skip
 

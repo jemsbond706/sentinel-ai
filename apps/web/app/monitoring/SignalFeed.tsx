@@ -2,14 +2,15 @@
 
 import { Icon } from "../shell/Icon";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Locale } from "../messages";
 import type { MonitoringCopy } from "../monitoring-copy";
 import type { Mode } from "../preferences";
 import {
-  ALERT_LIMIT, IMPORTANT_ROWS, LATEST_PAGE, SIGNAL_FILTERS, alertOrigin, fill, filterSignals, formatUtc,
+  ALERT_LIMIT, IMPORTANT_ROWS, SIGNAL_FILTERS, alertOrigin, feedRows, fill, filterSignals, pageOf, formatUtc,
   type Severity, type Signal, type SignalFilter, type SignalStatus, type Snapshot,
 } from "./model";
+import type React from "react";
 import styles from "./monitoring.module.css";
 
 export type FeedTab = "important" | "latest";
@@ -40,42 +41,55 @@ export const signalTitle = (t: MonitoringCopy, signal: Signal): string =>
 
 const endpoint = (ip: string | null, port: number | null) => (port !== null ? `${ip ?? "—"}:${port}` : ip ?? null);
 
-/** Critical and newest signals in one list. Filters and search work on the loaded rows only. */
-export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
+const onResize = (changed: () => void) => { window.addEventListener("resize", changed); return () => window.removeEventListener("resize", changed); };
+
+/** Critical and newest signals in one list, a page at a time, so the block keeps its height. Filters and search work on the loaded rows only. */
+export function SignalFeed({ fresh, reveal, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
   t: MonitoringCopy; locale: Locale; mode: Mode; snapshot: Snapshot; important: Signal[]; latest: Signal[];
-  fresh: string[]; initialPages: number; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
+  fresh: string[]; reveal: boolean; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
 }) {
   const c = t.center;
   const f = c.feed;
   const [filter, setFilter] = useState<SignalFilter>("all");
   const [query, setQuery] = useState("");
-  const [pages, setPages] = useState(initialPages);
+  // null: the page that holds the newly arrived signal the person asked to see, otherwise the first one.
+  const [page, setPage] = useState<number | null>(null);
+  const [full, setFull] = useState(false);
+  const height = useSyncExternalStore(onResize, () => window.innerHeight, () => 900);
+  const size = height ? feedRows(height, full) : IMPORTANT_ROWS;
   const firstFresh = useRef<HTMLButtonElement>(null);
   // The parent remounts this list only when the user requests new signals
   // or the session changes. A background refresh must never steal focus.
-  useEffect(() => {
+  useLayoutEffect(() => {
     firstFresh.current?.focus({ preventScroll: true });
     firstFresh.current?.scrollIntoView({ block: "center" });
   }, []);
+  useEffect(() => {
+    if (!full) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector("dialog[open], [data-testid=mon-details]")) setFull(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [full]);
   const technical = mode !== "easy";
   const events = snapshot.events.data;
   const alerts = snapshot.alerts.data;
 
   const pool = tab === "important" ? important : latest;
   const matching = filterSignals(pool, filter, query);
-  const rows = matching.slice(0, tab === "important" ? IMPORTANT_ROWS : pages * LATEST_PAGE);
+  const target = reveal && page === null ? matching.reduce((last, row, i) => (fresh.includes(row.key) ? i : last), 0) : 0;
+  const shown = pageOf(matching, page ?? Math.floor(target / size), size), rows = shown.rows;
   const first = rows.find((row) => fresh.includes(row.key));
   const filtered = filter !== "all" || query.trim() !== "";
-  const reset = () => { setFilter("all"); setQuery(""); setPages(1); };
+  const reset = () => { setFilter("all"); setQuery(""); setPage(0); };
 
   return (
-    <section className={`panel inventory-panel ${styles.feed}`} aria-labelledby="mon-signals" data-block="signals">
+    <section className={`panel inventory-panel ${styles.feed}${full ? ` ${styles.feedFull}` : ""}`} aria-labelledby="mon-signals" data-block="signals">
       <div className={styles.feedHead}>
         <h2 id="mon-signals" tabIndex={-1}><Icon name="activity" size={19} /> {f.title}</h2>
         <div className={styles.segment} role="group" aria-label={f.title}>
           {(["important", "latest"] as const).map((id) => (
             <button key={id} type="button" className={styles.segmentButton} aria-pressed={tab === id} data-tab={id}
-              onClick={() => { onTab(id); setPages(1); }}>
+              onClick={() => { onTab(id); setPage(0); }}>
               {id === "important" ? f.important : f.latest} <span className={styles.segmentCount}>{id === "important" ? important.length : latest.length}</span>
             </button>
           ))}
@@ -83,6 +97,7 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         <span className={styles.feedLinks}>
           <Link href={`/${locale}/siem?family=attack`}>{f.openSiem}</Link>
           <Link href={`/${locale}/alerts`}>{f.openAlerts}</Link>
+          <button type="button" className="btn small" aria-pressed={full} onClick={() => setFull(!full)}><Icon name="maximize" size={14} /> {full ? f.exitFull : f.full}</button>
         </span>
       </div>
 
@@ -90,12 +105,12 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         <div className={styles.segment} role="group" aria-label={f.filter}>
           {SIGNAL_FILTERS.map((id) => (
             <button key={id} type="button" className={styles.segmentButton} aria-pressed={filter === id} data-filter={id}
-              onClick={() => { setFilter(id); setPages(1); }}>{f[id]}</button>
+              onClick={() => { setFilter(id); setPage(0); }}>{f[id]}</button>
           ))}
         </div>
         <div className={styles.search}><Icon name="search" size={16} />
           <input type="search" value={query} maxLength={100} aria-label={f.search} placeholder={f.search}
-          title={f.searchHint} onChange={(event) => { setQuery(event.target.value); setPages(1); }} />
+          title={f.searchHint} onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
         </div>
         <button type="button" className="btn small" onClick={reset} disabled={!filtered}>{f.clear}</button>
       </div>
@@ -109,7 +124,7 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
           {filtered ? f.noMatch : !events || !alerts ? c.noData : tab === "important" ? f.emptyImportant : f.empty}
         </p>
       ) : (
-        <ul className={styles.rows} role="list" data-testid="mon-feed">
+        <ul className={styles.rows} style={{ "--rows": size } as React.CSSProperties} role="list" data-testid="mon-feed">
           {rows.map((signal) => {
             const e = signal.event;
             const from = e ? endpoint(e.srcIp, e.srcPort) : null;
@@ -140,9 +155,12 @@ export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, imp
         </ul>
       )}
 
-      {tab === "latest" && matching.length > rows.length && (
-        <p><button type="button" className="btn small" onClick={() => setPages(pages + 1)}>{c.more}</button></p>
-      )}
+      {matching.length > 0 && <nav className={styles.pager} aria-label={f.pages} data-testid="mon-feed-pager">
+        <span>{fill(f.total, { n: matching.length })}</span>
+        <button type="button" className="btn small" disabled={shown.page === 0} onClick={() => setPage(shown.page - 1)}>{f.previous}</button>
+        <b aria-current="page">{shown.page + 1} / {shown.pages}</b>
+        <button type="button" className="btn small" disabled={shown.page === shown.pages - 1} onClick={() => setPage(shown.page + 1)}>{f.next}</button>
+      </nav>}
       <p className={`muted small ${styles.scope}`} data-testid="mon-feed-scope">
         {matching.length > 0 ? <span>{fill(f.shown, { shown: rows.length, total: matching.length })} </span> : null}
         {events ? <span>{fill(snapshot.events.data?.more ? c.scope.events : c.scope.eventsAll, { n: events.events.length })} </span> : null}

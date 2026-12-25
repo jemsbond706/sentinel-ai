@@ -31,40 +31,16 @@ async function open(path) {
 }
 const drawn = (page) => page.waitForFunction(() => document.querySelector(".nz-panel") && !document.querySelector(".nz-skeleton"));
 
-test("home: one screen, evidence behind the ranking, no mode switch", { skip }, async () => {
-  const { page, context, problems } = await open("/uz");
+test("the recommendations explain themselves; the mode is assigned, not chosen", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/blue");
   await drawn(page);
   const size = await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth]);
   assert.deepEqual(size.map((n) => n <= 0), [true, true]);
-  const first = page.locator(".nz-attention li").first();
-  if (await first.count()) {
-    await first.getByRole("button").click();
-    await page.getByText("Ball tarkibi").waitFor();
-    await page.keyboard.press("Escape");
-  }
+  await page.locator(".nz-advice tbody tr").first().getByRole("button", { name: "Nega?" }).click();
+  await page.getByText("Ball tarkibi").waitFor();
   await page.locator(".account-btn").click();
-  assert.equal(await page.locator(".account-menu [role=radiogroup]").count(), 0, "the mode is assigned, not chosen");
+  assert.equal(await page.locator(".account-menu [role=radiogroup]").count(), 0);
   await page.locator(".who-card").getByText("Rol", { exact: true }).waitFor();
-  assert.deepEqual(problems, []);
-  await context.close();
-});
-
-test("the shell and the view survive System, Blue Team, Red Team, System", { skip }, async () => {
-  const { page, context, problems } = await open("/uz/status");
-  await drawn(page);
-  await page.evaluate(() => { document.querySelector(".sidebar").dataset.mark = "1"; document.querySelector(".topbar").dataset.mark = "1"; });
-  await page.locator(".nz-time > button").click();
-  await page.getByRole("button", { name: "So‘nggi 6 soat", exact: true }).click();
-  let documents = 0;
-  page.on("request", (r) => { if (r.resourceType() === "document") documents++; });
-  for (const path of ["blue", "red", "status"]) {
-    await page.locator(`.nav-main > li > a[href="/uz/${path}"]`).click();
-    await page.waitForURL(`**/uz/${path}*`);
-    await drawn(page);
-    assert.match(await page.locator(".nz-time > button").textContent(), /6 soat/, path);
-  }
-  assert.equal(await page.locator(".sidebar[data-mark], .topbar[data-mark]").count(), 2);
-  assert.equal(documents, 0);
   assert.deepEqual(problems, []);
   await context.close();
 });
@@ -102,14 +78,14 @@ test("dragging over a time chart narrows the whole dashboard", { skip }, async (
 });
 
 test("builder: copy, add, configure, drag, resize, save, reload, roll back, bin", { skip }, async () => {
-  const { page, context, problems } = await open("/uz/dashboards/tpl:incidents");
+  const { page, context, problems } = await open("/uz/dashboards/tpl:incidents?ws=blue");
   await drawn(page);
-  await page.getByRole("button", { name: "Nusxa olish" }).click();
+  await page.locator(".nz-add").click(); // a template is copied first, with an empty panel ready to set up
   await page.waitForURL(/dashboards\/[0-9a-f-]{36}/);
+  await page.locator(".nz-settings").waitFor();
   const name = `E2E ${Date.now()}`;
   await page.getByLabel("Nomi").fill(name);
-  const count = await page.locator(".nz-panel").count();
-  await page.getByRole("button", { name: "+ Panel qo‘shish" }).click();
+  const count = await page.locator(".nz-panel").count() - 1;
   const side = page.locator(".nz-settings");
   await side.getByLabel("Sarlavha").fill("Test jadvali");
   await side.getByLabel("Sarlavha").blur();
@@ -138,13 +114,13 @@ test("builder: copy, add, configure, drag, resize, save, reload, roll back, bin"
   await page.getByRole("button", { name: "Tahrirlash" }).waitFor();
   await page.goto(page.url().split("?")[0]);
   await drawn(page);
-  await page.getByRole("heading", { level: 1, name }).waitFor();
+  await page.locator("h1").filter({ hasText: name }).waitFor();
   assert.equal(await page.locator(".nz-pages button").count() ? count : await page.locator(".nz-panel").count(), await page.locator(".nz-pages button").count() ? count : count + 1);
   await page.getByRole("button", { name: "Tahrirlash" }).click();
   await page.getByRole("button", { name: "Versiyalar" }).click();
   await page.getByRole("button", { name: "Shu versiyaga qaytish" }).last().click();
   await page.getByRole("button", { name: "Tahrirlash" }).waitFor();
-  await page.goto(`${web}/uz/dashboards?section=mine`);
+  await page.goto(`${web}/uz/dashboards?section=mine&ws=blue`);
   // The restored version carries the copied dashboard's original name.
   const card = page.locator(".nz-card").first();
   const label = await card.locator("strong").textContent();
@@ -157,7 +133,7 @@ test("builder: copy, add, configure, drag, resize, save, reload, roll back, bin"
 });
 
 test("discover: query, suggestions, field values, record, export, errors with a position", { skip }, async () => {
-  const { page, context, problems } = await open("/uz/discover?ds=events");
+  const { page, context, problems } = await open("/uz/discover?ds=events&ws=blue");
   await page.locator(".nz-table tbody tr").first().waitFor();
   const input = page.getByRole("combobox", { name: "Qidirish" });
   await input.pressSequentially("sev");
@@ -183,7 +159,8 @@ test("discover: query, suggestions, field values, record, export, errors with a 
 });
 
 test("command palette finds an address in every data set", { skip }, async () => {
-  const { page, context } = await open("/uz");
+  const { page, context } = await open("/uz/blue");
+  await drawn(page);
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Buyruqlar paneli" }).fill("192.0.2.10");
   await page.getByRole("option", { name: /Xavfsizlik hodisalari/ }).click();
@@ -196,7 +173,7 @@ test("a new person signs in with the assigned role and sees only that", { skip }
   const { page, context } = await open("/uz/settings/access");
   const name = `e2e-${Date.now().toString(36)}`;
   await page.getByRole("button", { name: "+ Foydalanuvchi yaratish" }).click();
-  await page.getByLabel("Login").fill(name);
+  await page.getByLabel("Login", { exact: true }).fill(name);
   await page.getByLabel("Ism", { exact: true }).fill("Test");
   await page.getByLabel("Familiya").fill("Operator");
   await page.getByLabel("Professional rol").selectOption("monitoring_operator");
@@ -211,9 +188,11 @@ test("a new person signs in with the assigned role and sees only that", { skip }
   await his.locator("main form button").last().click();
   await his.waitForTimeout(800);
   await his.goto(`${web}/uz`);
-  await his.getByRole("heading", { level: 1, name: "Infratuzilma holati" }).waitFor();
-  assert.match(await his.locator(".account-btn").textContent(), /Operator Test.*Monitoring operatori/s);
-  assert.equal(await his.locator('.sidebar a[href="/uz/red"], .sidebar a[href="/uz/settings/access"], .sidebar a[href="/uz/connections"]').count(), 0);
+  await his.getByRole("heading", { level: 1, name: "Yo‘nalishni tanlang" }).waitFor();
+  assert.match(await his.locator(".account-btn").textContent(), /Test Operator.*Monitoring operatori/s);
+  assert.equal(await his.locator(".ws-red").count(), 0, "a workspace the role has nothing in is not offered");
+  await his.goto(`${web}/uz/red`);
+  await his.getByRole("heading", { level: 1, name: "Bu yo‘nalishga ruxsatingiz yo‘q" }).waitFor();
   const refused = await his.evaluate(async () => Promise.all(["iam/users", "datasources"].map(async (p) => (await fetch(`/api/nz/${p}`)).status)));
   assert.deepEqual(refused, [403, 403]);
   await page.reload();

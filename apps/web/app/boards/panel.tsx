@@ -103,8 +103,8 @@ export function DataTable({ columns, rows, locale, onPick, onSort, sort }: {
 export type PageLoader = (page: number, size: number) => Promise<Record<string, Cell>[]>;
 
 /** Shows as many rows as fit and pages through the rest, so the table never needs its own scroll bar to be read. */
-export function PagedTable({ columns, rows, total, locale, onPick, onPage }: {
-  columns: string[]; rows: Record<string, Cell>[]; total: number; locale: Locale; onPick?: (pick: Pick) => void; onPage?: PageLoader;
+export function PagedTable({ columns, rows, total, locale, onPick, onPage, all }: {
+  columns: string[]; rows: Record<string, Cell>[]; total: number; locale: Locale; onPick?: (pick: Pick) => void; onPage?: PageLoader; all?: string;
 }) {
   const t = boardCopy[locale];
   const host = useRef<HTMLDivElement>(null);
@@ -134,6 +134,7 @@ export function PagedTable({ columns, rows, total, locale, onPick, onPage }: {
   return <div className="nz-paged" ref={host}>
     <DataTable columns={columns} rows={enough ? here : loaded ?? here} locale={locale} onPick={onPick} />
     <nav className="nz-pager" aria-label={t.page}><span role="status">{t.total}: {full(total)}</span>
+      {all && <Link href={all}>{t.viewAll}</Link>}
       <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} aria-label={t.prevPage}><Icon name="left" size={13} /></button><b aria-current="page">{at + 1}{pages > 1 ? ` / ${pages}` : ""}</b>
       <button type="button" disabled={at === pages - 1} onClick={() => setPage(at + 1)} aria-label={t.nextPage}><Icon name="right" size={13} /></button></nav>
   </div>;
@@ -190,8 +191,8 @@ function Summary({ panel, data, locale }: { panel: Panel; data: ChartData; local
   </p>;
 }
 
-export function PanelBody({ panel, data, locale, onPick, onRange, asTable, onReady, onPage }: {
-  onPage?: PageLoader; panel: Panel; data: PanelData | undefined; locale: Locale; onPick?: (pick: Pick) => void; onRange?: (time: Time) => void; asTable?: boolean; onReady?: (png: () => string) => void;
+export function PanelBody({ panel, data, locale, onPick, onRange, asTable, onReady, onPage, all }: {
+  onPage?: PageLoader; all?: string; panel: Panel; data: PanelData | undefined; locale: Locale; onPick?: (pick: Pick) => void; onRange?: (time: Time) => void; asTable?: boolean; onReady?: (png: () => string) => void;
 }) {
   const t = boardCopy[locale];
   if (!data) return <div className="nz-skeleton" role="status"><span className="sr-only">{t.loading}</span></div>;
@@ -208,7 +209,7 @@ export function PanelBody({ panel, data, locale, onPick, onRange, asTable, onRea
   if (empty) return <div className="nz-state"><p><b>{t.no_data}</b></p><p>{panel.all_time ? "" : t.no_data_hint}</p></div>;
   if (data.kind !== "chart" || asTable) {
     const got = asRows(panel, data);
-    return <PagedTable columns={got.columns} rows={got.rows} total={data.kind === "table" ? data.total : got.rows.length} locale={locale} onPick={data.kind === "table" && panel.type === "query" ? onPick : undefined} onPage={data.kind === "table" ? onPage : undefined} />;
+    return <PagedTable columns={got.columns} rows={got.rows} total={data.kind === "table" ? data.total : got.rows.length} locale={locale} onPick={data.kind === "table" && panel.type === "query" ? onPick : undefined} onPage={data.kind === "table" ? onPage : undefined} all={panel.viz === "table" ? all : undefined} />;
   }
   if (panel.viz === "state") return <StateTimeline panel={panel} data={data} locale={locale} onPick={onPick} />;
   if (panel.viz === "progress" || panel.viz === "hbar") return <Bars panel={panel} data={data} locale={locale} onPick={onPick} />;
@@ -255,6 +256,7 @@ export function PanelFrame({ panel, data, locale, now, filters, time, onPick, on
         <h3 title={title}>{panel.type === "query" && !tools ? <Link href={discoverHref(locale, panel, filters, time) + (ws ? `&ws=${ws}` : "")}>{title}</Link> : title}</h3>
         {ignored.length > 0 && <span className="nz-ignored" title={`${t.ignored} ${ignored.join(", ")}`} role="note"><Icon name="alert" size={13} /><span className="sr-only">{t.ignored} {ignored.join(", ")}</span></span>}
         {!isStat && latest && <small title={t.latest}>{latest}</small>}
+        {!tools && panel.viz === "table" && <button type="button" className="nz-menu-btn" aria-pressed={big} aria-label={`${big ? t.exitFullscreen : t.fullscreen}: ${title}`} title={big ? t.exitFullscreen : t.fullscreen} onClick={() => setBig(!big)}><Icon name="maximize" size={14} /></button>}
         {tools ?? <button type="button" className="nz-menu-btn" aria-label={`${t.menu}: ${title}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>}
       </header>
       <div className="nz-body">
@@ -264,7 +266,7 @@ export function PanelFrame({ panel, data, locale, now, filters, time, onPick, on
               {panel.by?.length ? <><dt>{t.groupBy}</dt><dd>{panel.by.join(", ")}</dd></> : null}</>}
             {chart && <><dt>{t.time}</dt><dd>{when(chart.from)} – {when(chart.to)}</dd><dt>{t.total}</dt><dd>{full(chart.total)} · {fill(t.rows, { n: chart.records })} · {fill(t.took, { n: chart.took_ms })}</dd></>}</dl>
           <button type="button" className="btn small" onClick={() => setInspect(false)}>{t.done}</button></div>
-          : <PanelBody panel={panel} data={data} locale={locale} onPick={onPick} onRange={onRange} asTable={asTable} onPage={onPage} onReady={(get) => { png.current = get; }} />}
+          : <PanelBody panel={panel} data={data} locale={locale} onPick={onPick} onRange={onRange} asTable={asTable} onPage={onPage} all={panel.type === "query" && !tools ? discoverHref(locale, panel, filters, time) + (ws ? `&ws=${ws}` : "") : undefined} onReady={(get) => { png.current = get; }} />}
       </div>
       {menu && <ul className="nz-menu" role="menu">
         {panel.type === "query" && <li role="none"><Link role="menuitem" href={discoverHref(locale, panel, filters, time) + (ws ? `&ws=${ws}` : "")}>{t.discover}</Link></li>}

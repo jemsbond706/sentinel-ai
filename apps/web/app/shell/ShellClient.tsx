@@ -149,6 +149,23 @@ export function ShellClient(props: ShellProps) {
     return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("fullscreenchange", onFullscreen); };
   }, []);
 
+  // Favourites and recent pages belong to one person in one workspace; ids of entries the role lost are ignored.
+  const starsKey = personalKey("stars", context), recentKey = personalKey("recent", context);
+  const [personal, setPersonal] = useState<{ starred: string[]; recent: string[] }>({ starred: [], recent: [] });
+  const active = activeItem(items, pathname, query);
+  useEffect(() => {
+    if (choosing) return;
+    const before = store.read<string[]>(recentKey, []);
+    const recent = active ? [active, ...before.filter((id) => id !== active)].slice(0, 5) : before;
+    if (active) store.write(recentKey, recent);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only preference of the workspace just entered
+    setPersonal({ starred: store.read(starsKey, []), recent });
+  }, [active, choosing, recentKey, starsKey]);
+  const star = (id: string) => setPersonal((current) => {
+    const starred = current.starred.includes(id) ? current.starred.filter((entry) => entry !== id) : [...current.starred, id];
+    store.write(starsKey, starred);
+    return { ...current, starred };
+  });
   const toggleCollapsed = () => setCollapsed((value) => { store.write(sidebarKey, !value); return !value; });
   const toggleCopilot = useCallback(() => setCopilot((value) => { store.write("sentinel.copilot", !value); return !value; }), []);
   const toggleFullscreen = () => {
@@ -211,7 +228,7 @@ export function ShellClient(props: ShellProps) {
           {accountMenu}
         </div>
       </header>
-      {!choosing && ws && menu && <Sidebar locale={locale} id={ws} menu={menu} collapsed={collapsed} onCollapse={toggleCollapsed} onClose={() => setDrawer(false)} />}
+      {!choosing && ws && menu && <Sidebar locale={locale} id={ws} menu={menu} starred={personal.starred} recent={personal.recent} onStar={star} collapsed={collapsed} onCollapse={toggleCollapsed} onClose={() => setDrawer(false)} />}
       {drawer && <button className="scrim" type="button" aria-label={t.shell.closeMenu} onClick={() => setDrawer(false)} />}
       <div className="workspace-body">
         <main id="main" tabIndex={-1} className={`content mode-${mode}${choosing ? " choosing" : ws ? ` in-zone zone-${ws}` : ""}`}>
@@ -220,7 +237,7 @@ export function ShellClient(props: ShellProps) {
         </main>
         {copilot && !choosing && (ws === "ai" || !signed) && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
       </div>
-      {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} ws={ws} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
+      {palette && !sessionChanging && <CommandPalette marked={personal.starred} recent={personal.recent} scope={props.scope} locale={locale} ws={ws} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
         onMode={signed ? undefined : chooseMode} onTheme={chooseTheme} onCopilot={ws === "ai" || !signed ? () => { if (!copilot) toggleCopilot(); } : undefined} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
     </div>
     </WorkspaceContext>
@@ -246,6 +263,7 @@ const personCopy: Record<Locale, Record<"login" | "role" | "position" | "organiz
   en: { login: "Username", role: "Role", position: "Position", organization: "Organization", branch: "branch scope", session: "Session", minutes: "{n} minutes", assigned: "The administrator assigns the role and the interface mode." },
 };
 
+const platformWord: Record<Locale, string> = { uz: "Platforma boshqaruvi", ru: "Управление платформой", en: "Platform administration" };
 const initials = (name: string) => name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
 /** One menu for everything about the person and the display: theme always, and on small screens also mode,
@@ -269,7 +287,7 @@ function AccountMenu({ locale, mode, theme, account, role, person, signOut, onTh
         <Icon name="down" size={14} />
       </button>
       {open && (
-        <div className="popover account-menu" role="dialog" aria-label={t.shell.account}>
+        <div className="popover account-menu" role="dialog" aria-label={t.shell.account} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) close(); }}>
           <p className="popover-title">{person?.name ?? account.username}</p>
           <dl className="who-card">
             <dt>{p.login}</dt><dd>{account.username}</dd>
@@ -285,6 +303,7 @@ function AccountMenu({ locale, mode, theme, account, role, person, signOut, onTh
               {themes.map((value) => <option key={value} value={value}>{t.themes[value]}</option>)}
             </select>
           </label>
+          {account.platform_operator && <Link className="menu-link" href={`/${locale}/platform`}>{platformWord[locale]}</Link>}
           <Link className="menu-link" href={`/${locale}/account/password`}>{t.shell.changePassword}</Link>
           <Link className="menu-link" href={`/${locale}/account/telegram`}>Telegram</Link>
           <form action={signOut} className="menu-signout">
@@ -391,8 +410,8 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
 const discoverTitle: Record<Locale, string> = { uz: "Ma’lumotlar (30 kun)", ru: "Данные (30 дней)", en: "Data (30 days)" };
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
-function CommandPalette({ scope, locale, ws, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
-  scope: string; locale: Locale; ws: WorkspaceId | null; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
+function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
+  marked: string[]; recent: string[]; scope: string; locale: Locale; ws: WorkspaceId | null; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
   onMode?: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot?: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
@@ -448,6 +467,11 @@ function CommandPalette({ scope, locale, ws, mode, theme, items, onClose, onMode
   const commands = useMemo<Command[]>(() => {
     const at = (href: string) => (ws ? wsHref(locale, ws, href) : `/${locale}${href}`);
     const list: Command[] = [];
+    // Before anything is typed: this person's favourites and recent pages of this workspace.
+    if (!query.trim()) for (const [key, title, chosen] of [["star", t.shell.favorites, marked], ["last", t.shell.recent, recent]] as const) for (const id of chosen) {
+      const item = items.find((entry) => entry.id === id);
+      if (item?.href) list.push({ id: `${key}-${id}`, group: title, label: item.label, run: () => go(item.href as string) });
+    }
     for (const item of items) if (item.href) list.push({ id: `nav-${item.id}`, group: t.palette.pages, label: item.label, run: () => go(item.href as string) });
     if (onMode) for (const value of modes) if (value !== mode) list.push({ id: `mode-${value}`, group: t.palette.actions, label: `${t.palette.switchMode}: ${t.modes[value].name}`, run: () => { onMode(value); onClose(); } });
     for (const value of themes) if (value !== theme) list.push({ id: `theme-${value}`, group: t.palette.actions, label: `${t.palette.switchTheme}: ${t.themes[value]}`, run: () => { onTheme(value); onClose(); } });
@@ -459,7 +483,7 @@ function CommandPalette({ scope, locale, ws, mode, theme, items, onClose, onMode
       run: () => go(at(group.dataset === "users" ? "/settings/access" : group.dataset === "dashboards" ? "/dashboards" : `/discover?ds=${group.dataset}&t=30d&q=${encodeURIComponent(query.trim())}`)),
     });
     return list;
-  }, [ws, items, found, query, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
+  }, [marked, recent, ws, items, found, query, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
 
   const needle = query.trim().toLowerCase();
   const shown = commands.filter((command) => command.group === t.palette.devices || command.group === discoverTitle[locale] || !needle || command.label.toLowerCase().includes(needle));

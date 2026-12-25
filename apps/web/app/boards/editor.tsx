@@ -103,6 +103,7 @@ export function Editor({ locale, board, datasets, data: first, adding = false, o
       <div className="nz-bar">
         <input className="nz-name" aria-label={t.name} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
         <button type="button" className="btn small" onClick={add}>+ {t.addPanel}</button>
+        <Ready locale={locale} ws={board.workspace ?? "system"} onAdd={(ready) => { const id = `p${Date.now().toString(36)}`; commit([...layout, { ...ready, id, x: 0, y: rowsOf(layout) }]); setChosen(id); }} />
         <button type="button" className="btn small" disabled={!past.length} onClick={undo}>{t.undo}</button>
         <button type="button" className="btn small" disabled={!future.length} onClick={redo}>{t.redo}</button>
         <label className="nz-inline">{t.visibility}<select value={org ? "org" : "private"} onChange={(event) => setOrg(event.target.value === "org")}><option value="private">{t.private}</option><option value="org">{t.org}</option></select></label>
@@ -129,6 +130,18 @@ export function Editor({ locale, board, datasets, data: first, adding = false, o
       </div>
     </div>
   );
+}
+
+/** Everything the ready dashboards of this workspace draw, one click away. */
+function Ready({ locale, ws, onAdd }: { locale: Locale; ws: string; onAdd: (panel: Panel) => void }) {
+  const t = boardCopy[locale];
+  const [list, setList] = useState<Panel[] | null>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => { void nz<{ panels: Panel[] }>(`/dashboards/catalog?workspace=${ws}`).then((r) => setList(r.panels), () => setList([])); }, [ws]);
+  const found = list?.filter((p) => words(p.title, locale).toLowerCase().includes(q.trim().toLowerCase())) ?? [];
+  return <Popover align="left" className="nz-ready" title={t.ready} label={t.ready}>{(close) => <>
+    <label className="nz-find"><Icon name="search" size={14} /><span className="sr-only">{t.ready}</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+    <ul className="nz-actions" role="list">{found.map((p, i) => <li key={i}><button type="button" onClick={() => { onAdd(p); close(); }}>{words(p.title, locale)} <small className="muted">{t.vizs[p.viz]}</small></button></li>)}</ul></>}</Popover>;
 }
 
 function Versions({ locale, board, onRestored }: { locale: Locale; board: Board; onRestored: () => void }) {
@@ -163,11 +176,11 @@ function Settings({ locale, ws, panel, datasets, onChange, onData, onClose }: {
   useEffect(() => {
     const stop = new AbortController();
     const timer = window.setTimeout(() => {
-      nz<PanelData>("/dashboards/panels/query", { body: { panel: JSON.parse(shape), time: view.get().time }, signal: stop.signal })
+      nz<PanelData>("/dashboards/panels/query", { body: { panel: JSON.parse(shape), workspace: ws, time: view.get().time }, signal: stop.signal })
         .then((d) => { setProblem(null); report.current(d); }, (e) => { if (!isAbort(e)) { setProblem(e instanceof NzError ? { code: e.code, detail: e.detail.detail } : { code: "error" }); } });
     }, 350);
     return () => { stop.abort(); window.clearTimeout(timer); };
-  }, [shape]);
+  }, [shape, ws]);
   const viz = (next: Viz) => {
     const wanted = GROUPS[next] ?? 0, groups = [...by];
     for (const f of groupable) if (groups.length < wanted && !groups.includes(f.name)) groups.push(f.name);
@@ -178,8 +191,8 @@ function Settings({ locale, ws, panel, datasets, onChange, onData, onClose }: {
     <aside className="nz-settings" aria-label={t.panelSettings}>
       <header><h3>{t.panelSettings}</h3><button type="button" className="icon-btn" onClick={onClose} aria-label={t.done}><Icon name="close" size={16} /></button></header>
       <label>{t.panelTitle}<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={() => { if (title.trim() && title !== words(panel.title, locale)) onChange({ title: title.trim() }); }} /></label>
-      {sources && sources.length > 0 && panel.type !== "metrics" && panel.type !== "advice" && <label>{t.source}<select value={panel.type} onChange={(e) => onChange(e.target.value === "source" ? { type: "source", source_id: sources[0].id, statement: panel.statement || "SELECT 1", viz: "table" } : { type: "query" })}><option value="query">{t.builtin}</option><option value="source">{t.external}</option></select></label>}
-      {panel.type === "metrics" || panel.type === "advice" ? <p className="muted">{panel.type === "metrics" ? "Prometheus" : t.attention.rules}</p> : panel.type === "source" ? <>
+      {sources && sources.length > 0 && ["query", "source"].includes(panel.type) && <label>{t.source}<select value={panel.type} onChange={(e) => onChange(e.target.value === "source" ? { type: "source", source_id: sources[0].id, statement: panel.statement || "SELECT 1", viz: "table" } : { type: "query" })}><option value="query">{t.builtin}</option><option value="source">{t.external}</option></select></label>}
+      {!["query", "source"].includes(panel.type) ? <p className="muted">{panel.type === "metrics" ? "Prometheus" : t.attention.rules}</p> : panel.type === "source" ? <>
         <label>{t.external}<select value={panel.source_id ?? ""} onChange={(e) => onChange({ source_id: e.target.value })}>{sources?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>{t.statement}<textarea rows={6} className="mono" value={statement} onChange={(e) => setStatement(e.target.value)} onBlur={() => statement !== panel.statement && onChange({ statement })} /></label>
       </> : <>

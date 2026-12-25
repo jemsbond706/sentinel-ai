@@ -142,6 +142,23 @@ async function open(token, { width = 1366, height = 768, mode = "professional", 
 const ready = (page) => page.locator('[data-testid="mon-center"][data-ready="true"]').waitFor();
 const rows = (page) => page.locator('[data-testid="mon-feed"] button[data-key]');
 const keys = (page) => rows(page).evaluateAll((list) => list.map((item) => item.dataset.key));
+/** Keys of every page of the feed, leaving it on the page it was on last. */
+async function allKeys(page) {
+  const pager = page.locator('[data-testid="mon-feed-pager"]');
+  const found = await keys(page);
+  while (await pager.getByRole("button").last().isEnabled()) {
+    const height = await page.locator('[data-testid="mon-feed"]').evaluate((e) => e.offsetHeight);
+    await pager.getByRole("button").last().click();
+    found.push(...await keys(page));
+    assert.equal(await page.locator('[data-testid="mon-feed"]').evaluate((e) => e.offsetHeight), height, "a short page changed the height of the block");
+  }
+  return found;
+}
+/** Opens the page of the feed that holds this signal. */
+async function findRow(page, key) {
+  const next = page.locator('[data-testid="mon-feed-pager"]').getByRole("button").last();
+  while (!(await rows(page).and(page.locator(`[data-key="${key}"]`)).count()) && await next.isEnabled()) await next.click();
+}
 const dialog = (page) => page.locator('[data-testid="mon-details"]');
 const refreshButton = (page) => page.locator(".refresh-controls button");
 const interval = (page) => page.locator(".refresh-controls select");
@@ -289,17 +306,29 @@ test("S03 signal feed: important first, eight rows, no duplicates, closed alerts
     assert.match(await page.locator('[data-testid="mon-feed-scope"]').innerText(), /Showing 8 of 10/);
     assert.match(await page.locator('[data-testid="mon-feed-scope"]').innerText(), /not a confirmed intrusion/);
     await page.locator('[data-tab="latest"]').click();
-    const latest = await keys(page);
+    assert.equal((await keys(page)).length, 8, "one page, not a growing list");
+    const latest = await allKeys(page);
     assert.equal(latest.length, 15);
+    const pager = page.locator('[data-testid="mon-feed-pager"]');
+    assert.match(await pager.innerText(), /Total: 15[\s\S]*2 \/ 2/);
+    await pager.getByRole("button", { name: "Previous" }).click();
+    assert.equal(await pager.getByRole("button", { name: "Previous" }).isDisabled(), true);
+    await page.locator('[data-block="signals"]').getByRole("button", { name: "Full screen" }).click();
+    assert.ok((await keys(page)).length > 8, "full screen shows more rows");
+    await page.keyboard.press("Escape");
+    assert.equal((await keys(page)).length, 8);
     assert.equal(new Set(latest).size, latest.length, "no duplicate rows");
     assert.equal(latest[0], "siem:112");
     assert.ok(latest.includes(`alert:${IDS.aClosed}`) && !important.includes(`alert:${IDS.aClosed}`));
+    await findRow(page, `alert:${IDS.aClosed}`);
     assert.equal(await page.locator(`button[data-key="alert:${IDS.aClosed}"] [data-status]`).getAttribute("data-status"), "resolved");
     // The title follows the state: a closed alert is not announced as a device that "is not answering".
     const rowTitle = (id) => page.locator(`button[data-key="alert:${id}"] strong`).innerText();
+    const closedTitle = await rowTitle(IDS.aClosed);
+    await page.locator('[data-filter="device"]').click();
     assert.equal(await rowTitle(IDS.aOpen), "Build VM is not answering");
     assert.equal(await rowTitle(IDS.aAcked), "Core switch is not answering");
-    assert.equal(await rowTitle(IDS.aClosed), "Application server: unreachability alert closed");
+    assert.equal(closedTitle, "Application server: unreachability alert closed");
     assert.equal(await page.locator(`button[data-key="alert:${IDS.aOpen}"] [data-severity]`).count(), 0, "an alert gets no invented level");
     assert.ok(await page.locator('[data-block="signals"]').getByRole("link", { name: "Open SIEM" }).isVisible());
     assert.ok(await page.locator('[data-block="signals"]').getByRole("link", { name: "Alerts page" }).isVisible());
@@ -829,10 +858,11 @@ test("S06 chart and table agree; filters, search and reset; indicators do not mo
     const search = page.locator('[data-block="signals"] input[type="search"]');
     const pressed = (id) => page.locator(`[data-filter="${id}"]`).getAttribute("aria-pressed");
     assert.equal(await pressed("all"), "true");
-    assert.equal((await keys(page)).length, 15);
+    assert.equal((await allKeys(page)).length, 15);
     await page.locator('[data-filter="security"]').click();
-    assert.ok((await keys(page)).every((key) => key.startsWith("siem:")));
-    assert.equal((await keys(page)).length, 12);
+    const security = await allKeys(page);
+    assert.ok(security.every((key) => key.startsWith("siem:")));
+    assert.equal(security.length, 12);
     await page.locator('[data-filter="device"]').click();
     assert.deepEqual((await keys(page)).sort(), [IDS.aOpen, IDS.aAcked, IDS.aClosed].map((id) => `alert:${id}`).sort());
     await search.fill("build");

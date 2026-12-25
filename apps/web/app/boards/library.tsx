@@ -35,7 +35,6 @@ export function Library({ locale, workspace, initial, section: start }: { locale
   const [error, setError] = useState<string | null>(initial ? null : "error");
   const [list, setList] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const first = useRef(true);
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       setData(await nz<Data>(`/dashboards?${new URLSearchParams({ workspace, section, q, category, limit: String(Math.min(limit, 200)) })}`, { signal }));
@@ -43,7 +42,7 @@ export function Library({ locale, workspace, initial, section: start }: { locale
     } catch (e) { if (!isAbort(e)) setError(e instanceof NzError ? e.code : "error"); }
   }, [workspace, section, q, category, limit]);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    // The first list came with the page, which the browser may have kept for some seconds: check it quietly.
     const stop = new AbortController();
     const timer = window.setTimeout(() => void load(stop.signal), q ? 200 : 0);
     return () => { stop.abort(); window.clearTimeout(timer); };

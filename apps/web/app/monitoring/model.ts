@@ -14,7 +14,14 @@ export const EVENT_LIMIT = 50;
 export const DEVICE_LIST_LIMIT = 120;
 export const DEVICE_COUNT_LIMIT = 5000;
 export const IMPORTANT_ROWS = 8;
-export const LATEST_PAGE = 20;
+/** Signal rows on one page: as many as a screen of this height shows without pushing the rest of the page away. */
+export const feedRows = (height: number, full = false): number =>
+  full ? Math.max(6, Math.floor((height - 210) / 53)) : height < 720 ? 6 : height < 1000 ? IMPORTANT_ROWS : height < 1300 ? 12 : 16;
+/** One page of a list. A page that no longer exists (the list became shorter) falls back to the last one. */
+export function pageOf<T>(list: readonly T[], page: number, size: number): { rows: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(list.length / size)), at = Math.min(Math.max(0, page), pages - 1);
+  return { rows: list.slice(at * size, (at + 1) * size), page: at, pages };
+}
 export const CHART_COLUMNS = 25;
 
 const HOUR = 3_600_000;

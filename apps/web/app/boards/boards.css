@@ -170,7 +170,7 @@ html[data-theme="enterprise-light"] .app[data-zone="red"], html[data-theme="ente
 html[data-theme="enterprise-light"] .app[data-zone="ai"], html[data-theme="enterprise-light"] .ws-ai { --accent: #6442a8; --zone: #6442a8; }
 
 .app, .app.is-collapsed { --head-h: 3.75rem; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); grid-template-rows: var(--head-h) minmax(0, 1fr); }
-.app { --sidebar-w: 15.5rem; } .app.is-collapsed { --sidebar-w: 3.75rem; }
+.app { --sidebar-w: 15.2rem; } .app.is-collapsed { --sidebar-w: 3.75rem; }
 .app.is-choosing { grid-template-columns: minmax(0, 1fr); }
 .topbar, .app[data-zone] .topbar { grid-column: 1 / -1; grid-row: 1; height: var(--head-h); min-height: 0; padding: 0 1rem 0 1.5rem; gap: .75rem; box-shadow: none !important; border-bottom: 1px solid var(--border); }
 .topbar .brand { flex: none; width: calc(var(--sidebar-w) - 1.5rem); gap: .7rem; font-size: 1.6rem; font-weight: 750; letter-spacing: .01em; }
@@ -277,3 +277,9 @@ html[data-theme="enterprise-light"] .app .sidebar .nav-link[aria-current="page"]
 @media (max-width: 100rem) { .nz-head .nz-fresh:not(.old) { display: none; } .nz-branch select { max-width: 8.5rem; } .topbar .health-text { display: none; } }
 @media (max-height: 52rem) { .nz-world-list li:nth-child(n+5) { display: none; } }
 @media (max-width: 48rem) { .ws-select h1 { font-size: 1.55rem; } .ws-select header p { font-size: .9rem; } .ws-select header { padding: 1.1rem 0 1rem; } .is-choosing .topbar .health-text { display: inline; } }
+.app.is-choosing .topbar .health { font-size: .84rem; gap: .5rem; color: var(--text); } .app.is-choosing .topbar .health .health-text { display: inline; }
+.is-choosing .topbar-actions { gap: 1.1rem; } .is-choosing .who small { display: none; }
+.sidebar .nav-item .star { position: absolute; right: .3rem; } .nav-fold[data-fold] .nav-link { min-height: 1.8rem; }
+.nz-ready .nz-pop-box { width: 22rem; } .nz-pager a { color: var(--accent); }
+.topbar .topbar-actions { margin-left: auto; }
+.app.is-collapsed .sidebar .nav-item .star { display: none; }

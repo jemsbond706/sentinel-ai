@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
@@ -21,13 +22,18 @@ export async function inventoryRequest(path: string, options: RequestInit = {}, 
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
-  return fetch(api + path, {
+  const response = await fetch(api + path, {
     ...options,
     headers: { ...options.headers, ...authorization(token) },
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(timeout),
   }).catch(() => null);
+  // The browser keeps visited pages for some seconds (next.config.ts). After a write every kept page may be wrong.
+  if (options.method && options.method !== "GET") {
+    try { revalidatePath("/", "layout"); } catch { /* called while a page renders: nothing to drop */ }
+  }
+  return response;
 }
 
 function authorization(token: string) {

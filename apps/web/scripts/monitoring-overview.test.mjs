@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openAlerts, alertRows as validatedAlertRows, alertTarget as alertLinkTarget } from "../app/alert-rows.ts";
 import {
-  ALERT_LIMIT, CHART_COLUMNS, DEVICE_LIST_LIMIT, IMPORTANT_ROWS, REFRESH_SECONDS, REFRESH_STORAGE_KEY, SOURCE_KEYS,
+  ALERT_LIMIT, CHART_COLUMNS, DEVICE_LIST_LIMIT, IMPORTANT_ROWS, feedRows, pageOf, REFRESH_SECONDS, REFRESH_STORAGE_KEY, SOURCE_KEYS,
   activityBuckets, chartEnd, visibleSummary, retiredTargets, assetState, alertOrigin, alertOrigins, reconcileAudit, advanceCenter, affectedDevice, alertMark, alertStats, auditStateOf, blankCenter, bodyScope, buildSignals,
   centerStatus, collectorEditable, emptySeen, failedSources, failureGroups, fill,
   filterSignals, formatUtc, importantSignals, isDenied, isUuid, latestSignals, markSeen, mergeSnapshot, needsSignIn, offlineSnapshot,
@@ -1114,4 +1114,17 @@ test("S04 malformed audit entries do not hide later valid transitions", () => {
   const next = reconcileAudit(snapshot, { id: alert.id, state: "ok", events });
   assert.equal(next.alerts.data[0].acknowledgedAt, time);
   assert.equal(next.alerts.data[0].resolvedAt, time);
+});
+
+test("S03 pages: every signal is on exactly one page, and a page that disappeared becomes the last one", () => {
+  const list = Array.from({ length: 23 }, (_, i) => i);
+  const pages = Array.from({ length: pageOf(list, 0, 8).pages }, (_, i) => pageOf(list, i, 8).rows);
+  assert.deepEqual(pages.map((rows) => rows.length), [8, 8, 7]);
+  assert.deepEqual(pages.flat(), list);
+  assert.deepEqual([pageOf(list, 9, 8).page, pageOf(list, -1, 8).page, pageOf([], 4, 8)], [2, 0, { rows: [], page: 0, pages: 1 }]);
+});
+
+test("S03 the number of rows follows the screen height", () => {
+  assert.deepEqual([700, 768, 900, 1080, 1440, 2160].map((height) => feedRows(height)), [6, 8, 8, 12, 16, 16]);
+  assert.ok(feedRows(1080, true) > feedRows(1080));
 });

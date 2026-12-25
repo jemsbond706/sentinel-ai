@@ -9,7 +9,7 @@ export type Filter = {
 };
 export type Time = { last?: string; start?: string; end?: string };
 export type Panel = {
-  id: string; type: "query" | "source" | "metrics" | "advice"; series?: string | null; title: Words; viz: Viz; x: number; y: number; w: number; h: number;
+  id: string; type: "query" | "source" | "metrics" | "advice" | "posture"; series?: string | null; title: Words; viz: Viz; x: number; y: number; w: number; h: number;
   dataset?: string; query?: string; metric?: { op: MetricOp; field?: string | null }; by?: string[]; over_time?: boolean; limit?: number;
   columns?: string[]; sort?: string | null; ascending?: boolean; all_time?: boolean; icon?: string; tint?: string; source_id?: string | null; statement?: string;
   unit?: string; warn?: number | null; critical?: number | null; good?: "up" | "down" | null; pinned?: boolean;
