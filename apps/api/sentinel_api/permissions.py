@@ -39,6 +39,7 @@ MODULES = (
     "topology",
     "monitoring",
     "datacenter",
+    "alerts",
     "collectors",
     "siem",
     "logs",
@@ -126,6 +127,15 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("PUT", r"/datacenter/equipment/\{[^/]*\}/points", "datacenter", "configure"),
     ("DELETE", r"/datacenter/\{what\}/.*", "datacenter", "delete"),
     (".*", r"/datacenter/.*", "datacenter", "edit"),
+    # Alert groups and planned work
+    ("GET", r"/(alert-groups|maintenance).*", "alerts", "view"),
+    ("POST", r"/alert-groups/.*/(acknowledge|reopen)", "alerts", "acknowledge"),
+    ("PUT", r"/alert-groups/.*/owner", "alerts", "assign"),
+    ("POST", r"/alert-groups/.*/close", "alerts", "resolve"),
+    (".*", r"/maintenance.*", "alerts", "configure"),
+    ("GET", r"/schedule.*", "settings", "view"),
+    (".*", r"/schedule.*", "settings", "configure"),
+    ("GET", r"/forecasts", "datacenter", "view"),
     # Detection and response
     ("GET", r"/siem/search", "logs", "search"),
     ("GET", r"/siem/.*", "siem", "view"),
@@ -188,6 +198,8 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/purple/blue", "siem", "view"),
     ("GET", r"/replay", "siem", "view"),
     ("GET", r"/evidence/.*/file", "incidents", "export"),
+    ("POST", r"/investigations/.*/look", "ai", "execute"),
+    ("GET", r"/investigations/.*/report", "incidents", "export"),
     ("GET", r"/(investigations|evidence|lessons|handovers).*", "incidents", "view"),
     (".*", r"/(investigations|evidence|lessons|handovers).*", "incidents", "edit"),
     ("GET", r"/calendar", "overview", "view"),
@@ -647,6 +659,28 @@ ROLES: dict[str, tuple[str, str, Matrix]] = {
 }
 
 
+def _alerts(matrix: Matrix) -> tuple[str, ...]:
+    """Alert groups stand on incidents, monitoring and the data centre: nobody can do more to a group than to those."""
+    has = lambda action, *modules: any(action in matrix.get(m, ()) for m in modules)  # noqa: E731
+    if not has("view", "siem", "monitoring", "datacenter", "incidents"):
+        return ()
+    out = ["view", "search"]
+    if has("acknowledge", "incidents", "monitoring", "datacenter"):
+        out.append("acknowledge")
+    if has("assign", "incidents"):
+        out.append("assign")
+    if has("resolve", "incidents") or has("configure", "datacenter"):
+        out.append("resolve")
+    if has("configure", "monitoring", "datacenter"):
+        out.append("configure")
+    return tuple(out)
+
+
+for _role in ROLES.values():
+    if "alerts" not in _role[2] and _alerts(_role[2]):
+        _role[2]["alerts"] = _alerts(_role[2])
+
+
 def clean_matrix(value: dict) -> dict[str, list[str]]:
     """Validate a custom role's matrix. Raises ValueError on anything unknown."""
     if not isinstance(value, dict) or not value:
@@ -698,6 +732,7 @@ WORKSPACE_OF = {
     "monitoring": {"system"},
     "topology": {"system"},
     "datacenter": {"system"},
+    "alerts": {"system", "blue"},
     "collectors": {"system"},
     "logs": {"system", "blue"},
     "siem": {"blue"},

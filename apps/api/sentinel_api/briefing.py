@@ -301,7 +301,7 @@ def decide(item_id: UUID, payload: Decision, member: Member) -> None:
 
 
 @router.get("/{item_id}/file")
-def download(item_id: UUID, member: Member, format: Literal["docx", "pdf", "xlsx", "pptx", "csv", "json"] = "docx") -> Response:  # fmt: skip
+def download(item_id: UUID, member: Member, format: Literal["docx", "pdf", "xlsx", "pptx", "csv", "html", "json"] = "docx") -> Response:  # fmt: skip
     row = database(lambda c: open_one(c, member, item_id))
     log(member, "system", "briefing.exported", f"Briefing {row['kind']}", format=format)
     doc = {**row["body"], "subtitle": f"{row['body']['subtitle']} · v{row['version']} · {row['state']}"}  # fmt: skip

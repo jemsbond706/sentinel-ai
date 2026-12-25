@@ -59,6 +59,7 @@ from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
 from . import (
     assistant,
+    autopilot,
     briefing,
     cache,
     casework,
@@ -66,12 +67,15 @@ from . import (
     datacenter,
     detections,
     engine,
+    forecast,
     healing,
     insight,
     investigate,
     mfa,
     passport,
     purple,
+    schedule,
+    second_look,
     twin,
 )
 from .storage import connect_postgres, connect_redis
@@ -147,7 +151,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
+for module in (autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 
@@ -193,6 +197,9 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/passport",
             "/coverage",
             "/datacenter",
+            "/alert-groups",
+            "/maintenance",
+            "/schedule",
             "/twin",
             "/detections",
             "/investigations",

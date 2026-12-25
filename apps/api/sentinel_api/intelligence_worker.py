@@ -7,7 +7,7 @@ import signal
 import threading
 import time
 
-from . import coverage, datacenter, engine, healing, passport
+from . import autopilot, coverage, datacenter, engine, healing, passport, schedule
 from .common import database
 from .monitoring_worker import heartbeat
 
@@ -29,8 +29,19 @@ def snapshots() -> None:
             logger.exception("Score snapshot failed")
 
 
+def timetable(stop: threading.Event) -> None:
+    """In its own thread, so a long report never delays the reading of equipment."""
+    while not stop.is_set():
+        try:
+            schedule.tick()
+        except Exception:  # noqa: BLE001
+            logger.exception("Schedule failed")
+        stop.wait(TICK)
+
+
 def run(stop: threading.Event) -> None:
     last = 0.0
+    threading.Thread(target=timetable, args=(stop,), daemon=True).start()
     while not stop.is_set():
         healthy = True
         for name, job in (
@@ -46,6 +57,8 @@ def run(stop: threading.Event) -> None:
         if time.monotonic() - last > SNAPSHOT or not last:
             snapshots()
             datacenter.tidy()
+            schedule.tidy()
+            autopilot.tidy()
             last = time.monotonic()
         try:
             database(lambda c: c.execute("INSERT INTO intelligence_status VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()"))  # fmt: skip

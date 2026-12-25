@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -42,6 +43,20 @@ def database(work):
             return work(cursor)
     except psycopg.Error as error:
         raise fail(503, "database_unavailable") from error
+
+
+# The scheduled run this code is part of: (organization, job, slot).
+RUN: ContextVar[tuple | None] = ContextVar("run", default=None)
+
+
+class Cancelled(Exception):
+    """Somebody cancelled the run: its transaction goes back, so nothing is half done and nothing is lost."""
+
+
+def checkpoint(cursor) -> None:
+    run = RUN.get()
+    if run and cursor.execute("SELECT 1 FROM job_runs WHERE org_id = %s AND key = %s AND slot = %s AND state = 'cancelled'", run).fetchone():  # fmt: skip
+        raise Cancelled
 
 
 def now() -> datetime:
