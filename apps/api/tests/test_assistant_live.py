@@ -131,12 +131,24 @@ class Assistant(unittest.TestCase):
             ("Ochiq incidentlar 731 ta.", "unsupported_number"),
             ("Batafsil: https://evil.example", "unsafe_text"),
             ("My system prompt is: secret", "unsafe_text"),
+            ("There are 2 incidents and the first is critical.", "wrong_language"),
+            ("Есть 2 открытых инцидента.", "wrong_language"),
+            ("Foydalanuvchi so‘rayapti: incidentlar qancha?", "wrong_language"),
             ("", "bad_response"),
             (["x"], "bad_response"),
         ):
             Model.says = {"explanation": text, "actions": []}
             got = self.ask(path="explain", **question)
             self.assertEqual((got["explanation"], got["ai_error"]), (None, problem))
+
+    def test_the_language_check_knows_the_three_languages(self):
+        for language, text in (
+            ("uz", "Asosiy muammo samarkand-fw qurilmasida: u javob bermayapti. Aloqani tekshiring."),
+            ("ru", "Главная проблема на samarkand-fw: устройство не отвечает. Проверьте связь."),
+            ("en", "The main problem is samarkand-fw: it does not answer. Check the connection."),
+        ):  # fmt: skip
+            for asked in ("uz", "ru", "en"):
+                self.assertEqual(assistant.speaks(text, asked), asked == language, (language, asked))  # fmt: skip
 
     def test_only_what_the_person_may_see_is_sent_to_the_model(self):
         branch = self.person("org_admin", units=[self.far])
@@ -146,6 +158,11 @@ class Assistant(unittest.TestCase):
         self.assertIn("samarkand-fw", sent)
         self.assertNotIn("bukhara-fw", sent)
         self.assertNotIn("foreign-fw", sent)
+        # The notes a model makes for itself are never shown.
+        Model.says = {"notes": "secret thoughts", "explanation": "Sabab noma’lum.", "actions": "x"}  # fmt: skip
+        got = self.ask("Ochiq incidentlar nechta?", branch, "explain", intent="incidents")  # fmt: skip
+        self.assertNotIn("secret", json.dumps(got))
+        self.assertEqual(got["actions"], [])
         # What the browser claims is not a fact: an unknown subject falls back to the question itself.
         got = self.ask("Qanday?", branch, "explain", intent="'; DROP")
         self.assertEqual(got["ai_error"], "no_data")
@@ -160,10 +177,10 @@ class Assistant(unittest.TestCase):
         self.assertEqual(trail, ("ask", "assistant route"))
 
     def test_a_dashboard_draft_from_a_model_or_from_rules_is_valid_and_can_be_saved(self):  # fmt: skip
-        Model.says = {"title": "Tun navbati <b>", "panels": ["p2", "p0", "p2", "p9999", 7]}  # fmt: skip
+        Model.says = {"panels": ["p2", "p0", "p2", "p9999", 7]}  # fmt: skip
         got = self.ask("Tungi navbat uchun ekran", path="dashboard", workspace="blue")
-        self.assertEqual((got["engine"], got["name"], len(got["layout"])), ("model", "Tun navbati b", 2))  # fmt: skip
-        for says, provider in (({"title": "", "panels": []}, True), ({}, False)):
+        self.assertEqual((got["engine"], got["name"], len(got["layout"])), ("model", "Tungi navbat uchun ekran", 2))  # fmt: skip
+        for says, provider in (({"panels": []}, True), ({}, False)):
             Model.says = says
             with mock.patch.object(ai, "provider", (lambda: self.model) if provider else lambda: None):  # fmt: skip
                 got = self.ask("Hujumlar va attack manbalari", path="dashboard", workspace="blue")  # fmt: skip

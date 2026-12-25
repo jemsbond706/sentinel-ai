@@ -50,8 +50,8 @@ def revision(org: str) -> str:
     """Changes whenever something in the organization changed, in this process or another."""
     return (
         f"{_revision.get(org, '')}/{_shared(lambda r: r.get(
-                f'nazar:changed:{org}'
-            )) or ''}"
+                    f'nazar:changed:{org}'
+                )) or ''}"
     )
 
 

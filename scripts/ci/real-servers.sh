@@ -44,7 +44,7 @@ sql() {
   start mariadb -p 127.0.0.1:13307:3306 -e "MARIADB_ROOT_PASSWORD=$pass" -e MARIADB_DATABASE=synthetic mariadb:11.4
   start clickhouse -p 127.0.0.1:18123:8123 -e CLICKHOUSE_USER=owner -e "CLICKHOUSE_PASSWORD=$pass" -e CLICKHOUSE_DB=synthetic clickhouse/clickhouse-server:24.8
   start redis -p 127.0.0.1:16379:6379 redis:7.4-alpine redis-server --requirepass "$pass"
-  start mongo -p 127.0.0.1:17017:27017 -e MONGO_INITDB_ROOT_USERNAME=owner -e "MONGO_INITDB_ROOT_PASSWORD=$pass" -v "$work:/certs:ro" mongo:7.0 --tlsMode allowTLS --tlsCertificateKeyFile /certs/both.pem
+  start mongo -p 127.0.0.1:17017:27017 -e MONGO_INITDB_ROOT_USERNAME=owner -e "MONGO_INITDB_ROOT_PASSWORD=$pass" -v "$work:/certs:ro" mongo:7.0 --tlsMode allowTLS --tlsCertificateKeyFile /certs/both.pem --tlsCAFile /certs/ours.pem --tlsAllowConnectionsWithoutCertificates
   # Over TCP: the images answer on the socket while they are still initializing.
   ready 90 docker exec -e "PGPASSWORD=$pass" nz-pg psql -h 127.0.0.1 -U owner synthetic -c 'SELECT 1'
   ready 120 docker exec nz-mysql mysql -h127.0.0.1 -uroot "-p$pass" synthetic -e 'SELECT 1'
@@ -140,7 +140,7 @@ import json, os
 e = os.environ
 print(json.dumps({
     "prometheus": {"port": 19090, "version": r"Prometheus 3\.5", "statement": "up", "rows": 1, "cell": "localhost:9090", "table": "prometheus_build_info"},
-    "victoriametrics": {"port": 18428, "version": "VictoriaMetrics", "statement": "device_up", "rows": 2, "cell": "bukhara-fw", "table": "device_up"},
+    "victoriametrics": {"port": 18428, "version": r"VictoriaMetrics 1\.106", "statement": "device_up", "rows": 2, "cell": "bukhara-fw", "table": "device_up"},
     "influxdb": {"port": 18086, "secret": e["T"], "version": "InfluxDB"},
     "grafana": {"port": 13000, "secret": e["G"], "version": "Grafana"},
     "zabbix": {"port": 18080, "secret": e["Z"], "version": r"Zabbix 7\.0"},

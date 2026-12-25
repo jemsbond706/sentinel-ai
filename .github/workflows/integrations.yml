@@ -45,9 +45,13 @@ jobs:
   model:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The product's default chat model and a larger one. Free, open weights, on the runner's own processor.
+        model: ['qwen3:4b', 'qwen2.5:7b']
     env:
-      # The product's default chat model. Free, open weights, runs on the runner's own processor.
-      MODEL: qwen3:4b
+      MODEL: ${{ matrix.model }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -71,7 +75,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
           NAZAR_REAL_MODEL: http://127.0.0.1:11434
           AI_PROVIDER: ollama
-          AI_CHAT_MODEL: qwen3:4b
+          AI_CHAT_MODEL: ${{ matrix.model }}
           NAZAR_LIVE_TESTS: '1'
           NAZAR_SECRET_KEY: ci-only-key-0123456789-0123456789abcdef
           POSTGRES_HOST: 127.0.0.1

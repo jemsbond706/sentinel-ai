@@ -15,7 +15,7 @@ from tests.test_live import LIVE
 if LIVE:
     from sentinel_ai_gateway import OllamaProvider
 
-    from sentinel_api import ai, insight, knowledge
+    from sentinel_api import ai, assistant, insight, knowledge
     from sentinel_api.storage import connect_postgres
 
 from tests.test_intelligence_live import TABLES
@@ -94,13 +94,19 @@ class RealModel(unittest.TestCase):
     def test_its_explanations_are_shown_only_when_every_number_is_real(self):
         shown, reasons = 0, []
         cases = [(s, lang) for lang in ("uz", "ru", "en") for s in ("incidents", "devices", "summary", "coverage")]  # fmt: skip
+        raw: list = []
+        real = assistant.consult
+        spy = mock.patch.object(assistant, "consult", lambda *a: raw.append(real(*a)) or raw[-1])  # fmt: skip
+        spy.start()
+        self.addCleanup(spy.stop)
         for subject, language in cases:
+            raw.clear()
             got = self.ask("explain", question=subject, intent=subject, language=language)  # fmt: skip
             if got["explanation"]:
                 shown += 1
                 print(f"\n[{language}] {subject}: {got['explanation']} {got['actions']}")  # fmt: skip
             else:
-                reasons.append((subject, language, got["ai_error"]))
+                reasons.append((subject, language, got["ai_error"], raw and raw[-1].get("explanation")))  # fmt: skip
         print(f"\nreal model: {shown} of {len(cases)} explanations passed the check; refused: {reasons}")  # fmt: skip
         self.assertGreaterEqual(shown, len(cases) // 2)
 

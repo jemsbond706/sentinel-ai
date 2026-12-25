@@ -527,6 +527,16 @@ class Prometheus(Http):
 class Victoria(Prometheus):
     port, name = 8428, "VictoriaMetrics"
 
+    def test(self, t):
+        super().test(t)
+        # Its build information names the Prometheus version it imitates; its own version is among its metrics.
+        try:
+            text = self.request(t, "GET", "/metrics").text
+        except SourceError:
+            return self.name
+        own = re.search(r'vm_app_version\{[^}]*short_version="v?([\w.-]+)"', text)
+        return f"{self.name} {own[1]}" if own else self.name
+
 
 class Elastic(Http):
     port, query, language = 9200, True, "Lucene"
