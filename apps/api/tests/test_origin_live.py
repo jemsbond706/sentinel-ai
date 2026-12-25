@@ -301,7 +301,9 @@ class Origin(unittest.TestCase):
             self.assertEqual(alarm_rows(), expected)
             self.assertEqual(group_rows(), groups)
             self.assertEqual(member_rows(), groups)
-            self.assertEqual(c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 6)
+            self.assertEqual(
+                c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 6
+            )
 
             # Simulate an installation that already ran the faulty draft migration; keep its original evidence.
             c.execute("""
@@ -322,10 +324,14 @@ class Origin(unittest.TestCase):
             # Both repair and subsequent startup must preserve rows and verified production data.
             for _ in range(2):
                 c.execute(sql)
-                self.assertEqual(alarm_rows(), sorted([*expected, (1, 9, "production")]))
+                self.assertEqual(
+                    alarm_rows(), sorted([*expected, (1, 9, "production")])
+                )
                 self.assertEqual(group_rows(), sorted([*groups, (1, 9, "production")]))
                 self.assertEqual(member_rows(), sorted([*groups, (1, 9, "production")]))
-                self.assertEqual(c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 7)
+                self.assertEqual(
+                    c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 7
+                )
                 self.assertEqual(c.execute("SELECT org_id, id FROM alert_groups WHERE origin = 'production' ORDER BY org_id, id").fetchall(), [(1, 3), (1, 7), (1, 9), (2, 1)])  # fmt: skip
 
     def plant(self):
