@@ -5,6 +5,7 @@
 - Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
   you can jump straight to the feed. New signals have a text badge, and opening the new signal count
   focuses the first matching row. Long titles stay readable in the details panel.
+- The web CI job checks local build and Chrome prerequisites before running the synthetic monitoring browser suite.
 - Monitoring now pages through loaded alerts, important signals and latest signals. The new signal
   shortcut opens the page containing the first new record. API limits and permissions are unchanged.
 - The monitor pauses refreshes through a write and its server response. An old administrator role

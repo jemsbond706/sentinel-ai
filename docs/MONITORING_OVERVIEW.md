@@ -390,6 +390,10 @@ Barchasi `apps/web` ichida, faqat sintetik ma’lumot bilan.
 | `node --test scripts/monitoring-smoke.mjs` | haqiqiy API: jadval, alert, tashkilot izolyatsiyasi | lokal test xizmatlari |
 | `node --test scripts/security-smoke.mjs` | haqiqiy API: 401/403, izolyatsiya | lokal test xizmatlari |
 
+CI runs the monitoring browser suite in the web job after the local Next build. The separate
+Compose job builds the app inside Docker, so its general browser command can report these
+mock-based cases as skipped on the host. Check the dedicated web step for their results.
+
 `scripts/monitoring-center.mjs` (S01, S02, S03–S10 UI qismi) `scripts/monitoring-mock-api.mjs` dagi sintetik
 API bilan ishlaydi (A, B va bo‘sh E tashkilotlari, o‘ylab topilgan tokenlar). Ikki usul:
 
