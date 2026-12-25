@@ -2,8 +2,8 @@
 
 Bu ro‘yxat koddan olingan (menyu: `apps/web/app/workspaces.ts`). Solishtirish asosi: `87a2f60` (GitHub #66).
 
-- Eski sahifalar: 56. Yo‘qolgani: **0**.
-- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 239.
+- Eski sahifalar: 56. Yo‘qolgani: **0**. Hozir: 85.
+- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 319.
 - Menyudagi barcha havolalar (administrator, Professional rejim: 106 ta) brauzerda ochib tekshirildi: 404 yo‘q, JavaScript xatosi yo‘q, har biri o‘z yo‘nalishida qoldi.
 
 ## Eski sahifalar hozir qayerda
@@ -200,3 +200,27 @@ Bu ro‘yxat koddan olingan (menyu: `apps/web/app/workspaces.ts`). Solishtirish 
 | Himoya va audit | AI Integrations | `/connections` |
 | Asosiy | Hisobotlar | `/reports` |
 | Asosiy | Sozlamalar | `/settings` |
+
+## Aqlli tahlil modullari (041-migratsiya)
+
+| Modul | Sahifa | API | Jadval | Ruxsat | Kod |
+|---|---|---|---|---|---|
+| Xavfsizlik pasporti, aktiv identifikatsiyasi | `/passport` | `/passport*` | asset_details, asset_identifiers, identity_decisions, passport_versions | assets | `passport.py`, `intel/assets.tsx` |
+| Qamrov, ko‘r nuqtalar, ma’lumot sifati | `/coverage` | `/coverage` | score_history | monitoring | `coverage.py`, `intel/assets.tsx` |
+| Xavfsizlik ballari | `/scores` | `/coverage/scores` | score_history, score_weights | monitoring | `coverage.py`, `intel/assets.tsx` |
+| Digital Twin, simulyatsiya | `/twin` | `/twin*` | twin_nodes, twin_links | topology | `twin.py`, `intel/twin.tsx` |
+| Bilimlar grafi | `/graph` | `/twin/graph` | mavjud jadvallar | assets | `twin.py`, `intel/twin.tsx` |
+| Tergov | `/investigate` | `/investigations*` | investigations, investigation_notes | incidents | `investigate.py`, `intel/cases.tsx` |
+| Incident Replay | `/replay` | `/replay` | mavjud jadvallar | siem | `investigate.py`, `intel/replay.tsx` |
+| Aniqlash qoidalari | `/detections` | `/detections*` | detection_rules, detection_history | siem, automation | `sigma.py`, `detections.py`, `intel/defence.tsx` |
+| Purple Intelligence | `/purple` | `/purple/red`, `/purple/blue` | mavjud jadvallar | vulnerabilities, siem | `purple.py`, `intel/defence.tsx` |
+| Dalillar markazi | `/evidence` | `/evidence*` | evidence_items, evidence_log | incidents | `casework.py`, `intel/cases.tsx` |
+| Saboqlar, smena, kalendar | `/lessons`, `/handover`, `/calendar` | `/lessons*`, `/handovers*`, `/calendar*` | lessons, shift_handovers, calendar_items | incidents, assets | `casework.py`, `intel/cases.tsx` |
+| Integratsiyalar markazi, pluginlar | `/engine` | `/engine*`, `/ingest/{id}` | connectors, connector_log, org_plugins, org_indicators | datasources | `engine.py`, `plugins/*.json`, `intel/desk.tsx` |
+| Self-Healing | `/healing` | `/healing*` | recovery_policy, recovery_runs | monitoring, approvals | `healing.py`, `intel/defence.tsx` |
+| Proaktiv tahlil, yordamchi, o‘zgarishlar, baseline | `/insight` | `/insight*` | advice_state | overview, ai, monitoring | `insight.py`, `intel/desk.tsx` |
+| Rasmiy hisobotlar | `/briefings` | `/briefings*` | briefings | reports | `briefing.py`, `documents.py`, `intel/desk.tsx` |
+| Ikki bosqichli kirish | `/account/password` | `/auth/mfa*` | account_mfa | shaxsiy | `mfa.py`, `intel/desk.tsx` |
+
+Testlar: `tests/test_intelligence_rules.py` (21), `tests/test_intelligence_live.py` (25), `scripts/intelligence-browser.mjs` (11), `scripts/intel-words.test.mjs` (5).
+

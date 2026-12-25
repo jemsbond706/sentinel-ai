@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Security intelligence: asset passports with explainable risk, blind spots and data quality, security scores, digital twin with
+  failure simulation, knowledge graph, investigations, incident replay, tested detection rules (Sigma), Purple Intelligence, evidence
+  center, lessons learned, shift handover, security calendar, official reports in six formats, controlled self-healing, proactive advice.
+- Integration engine with 19 declarative plugins, webhook, file and scheduled read. A new `intelligence` container runs the schedule.
+- Two-step sign-in with an authenticator app. `accounts reset-mfa` turns it off for a lost phone.
+- Four independent workspaces, new dashboard engine and builder, role matrix. Search answers are bound to their question and session.
+- New settings: `NAZAR_SECRET_KEY`, `DATASOURCE_ALLOWED_CIDRS`. Migrations 037–041 only add tables and columns.
+
 - Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
   you can jump straight to the feed. New signals have a text badge, and opening the new signal count
   focuses the first matching row. Long titles stay readable in the details panel.

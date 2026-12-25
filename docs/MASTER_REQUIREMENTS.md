@@ -1,6 +1,6 @@
 # Talablar holati
 
-Verified: test bilan tasdiqlangan. Implemented: yozilgan, to‘liq sinalmagan. Pending: qilinmagan.
+Verified: test bilan tasdiqlangan. Implemented: yozilgan, to‘liq sinalmagan. Testing: sinov davom etmoqda. In Progress: qisman. Pending: qilinmagan.
 
 | ID | Talab | Ustuvorlik | Holat | Dalil |
 |---|---|---|---|---|
@@ -18,8 +18,39 @@ Verified: test bilan tasdiqlangan. Implemented: yozilgan, to‘liq sinalmagan. P
 | DS-1 | PostgreSQL, MariaDB, Redis, Prometheus | P1 | Verified | DATA_SOURCES |
 | DS-2 | Qolgan 13 manba turi | P2 | Implemented | |
 | ID-1 | Rollar, filial, tasdiqlar, audit | P0 | Verified | test_live, ROLE_MATRIX |
-| ID-2 | MFA, SSO, LDAP | P1 | Pending | |
+| ID-2 | Ikki bosqichli kirish (TOTP) | P1 | Verified | test_intelligence_live |
+| ID-3 | SSO, LDAP, Active Directory | P1 | Pending | |
 | RP-1 | Hisobot (chop etish, Markdown) | P1 | Verified | workspaces-browser 8 |
-| RP-2 | Jadval bo‘yicha PDF | P2 | Pending | |
+| RP-2 | Jadval bo‘yicha avtomatik yuborish | P2 | Pending | |
 | OPS-1 | Docker bilan ishga tushirish | P0 | Implemented | bu muhitda sinalmagan |
 | SAFE-1 | Mavjud funksiyalar saqlangan | P0 | Verified | FEATURE_INVENTORY |
+
+## Uchinchi topshiriq (bo‘lim raqami bo‘yicha)
+
+| ID | Talab | Holat | Izoh |
+|---|---|---|---|
+| 3-02 | Funksiya yo‘qolmasligi, backup | Verified | 0 endpoint va sahifa yo‘qoldi, `backup/before-enterprise` |
+| 3-03 | Ochiq kodli loyihalar tahlili | Implemented | 34 loyiha: litsenziya tekshirilgan, API va faolligi tekshirilmagan |
+| 3-04 | Integration Engine | Testing | 19 plugin, haqiqiy tashqi tizimda sinalmagan |
+| 3-04b | NetFlow, IPFIX, sFlow, MQTT | Pending | |
+| 3-05 | Yagona model, aktiv identifikatsiyasi | Verified | To‘liq OCSF moslik yo‘q |
+| 3-06 | Purple Intelligence | Verified | |
+| 3-07 | Digital Twin, simulyatsiya | Verified | Yonma-yon taqqoslash yo‘q |
+| 3-08 | Investigator | Verified | Qoidalar asosida, til modelisiz |
+| 3-09 | Blind Spot Detector | Verified | DHCP, DNS va katalog manbalari yo‘q |
+| 3-10 | Incident Replay | Verified | |
+| 3-11 | Detection Validator | Verified | Sigma’ning bir qismi |
+| 3-12 | Self-Healing | Verified | 3 ta amal |
+| 3-13 | Executive Briefing | Verified | 12 tur, 6 format, 4 til. Avtomatik yuborish yo‘q |
+| 3-14 | AI Defense | Implemented | Avvaldan bor, bu bosqichda kengaytirilmadi |
+| 3-15 | Security Passport | Verified | |
+| 3-16 | Knowledge Graph | Verified | Ko‘rinishni saqlash yo‘q, JSON eksport bor |
+| 3-17 | Security Score Engine | Verified | |
+| 3-18 | AI Assistant | Implemented | 15 mavzu, til modelisiz |
+| 3-19 | Proactive Intelligence | Verified | Disk prognozi faqat Prometheus bilan |
+| 3-20 | O‘zgarishlar, baseline, sifat, smena, dalil, kalendar, saboqlar | Verified | |
+| 3-21 | Plugin SDK | Implemented | Faqat ma’lumot manbasi turi, do‘kon yo‘q |
+| 3-22 | Resurs profillari | Pending | Mavjud compose profillari ishlaydi |
+| 3-23 | Enterprise talablari | In Progress | SSO, yuqori mavjudlik, oflayn paket yo‘q |
+| 3-26 | 10 000 aktiv, 100 000 hodisa, tiklash | Verified | `PERFORMANCE_REPORT.md` |
+| 3-27 | Codex uchun hujjatlar | Implemented | |

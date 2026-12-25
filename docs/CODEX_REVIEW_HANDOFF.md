@@ -26,4 +26,18 @@ Branch: `nazar-enterprise` (lokal, push qilinmagan). Asos: `87a2f60`. Tiklash nu
 - Dashboardni saqlash uni System yo‘nalishiga ko‘chirib yuborardi.
 - `/logs`, `/threat-map` va `/blue` da React hydration xatosi bor edi.
 
-Umumiy test natijalari: `TEST_REPORT.md`. Qolgan muammolar: `REMAINING_TASKS.md`, `KNOWN_ISSUES.md`. O‘zgargan fayllar: `git diff --stat 87a2f60..nazar-enterprise`.
+## Uchinchi bosqich: Security Intelligence (28 bo‘limli topshiriq)
+
+Kod, sahifa, API, jadval, ruxsat va testlar jadvali: `FEATURE_INVENTORY.md`, oxirgi bo‘lim. Talablar holati: `MASTER_REQUIREMENTS.md`.
+
+**Tekshirishni shu joylardan boshlash foydali:**
+
+1. `engine.py`, `/ingest/{id}`: ochiq endpoint. Token, 1 MB chegara, daqiqasiga 300 so‘rov, XML DOCTYPE taqiqi.
+2. `purple.py: limited()`, `briefing.py: readable()`, `passport.py: build()`: boshqa yo‘nalish ma’lumoti sizib chiqmasligi.
+3. `sigma.py`: regex xavfsizligi (`safe_regex`) va `Glob` tezligi.
+4. `healing.py`: ruxsat etilgan amallar ro‘yxati, ikkinchi odam tasdig‘i, ortga qaytarish.
+5. `mfa.py`, `auth.py: login`: kod bir marta ishlashi, urinishlar limiti.
+6. `passport.py: resolve()`: manzil boshqa qurilmaga o‘tganda aralashib ketmasligi.
+7. `migrations/041_intelligence.sql`: eski bazada qayta bajarilishi.
+
+Test natijalari: `TEST_REPORT.md`. Tezlik: `PERFORMANCE_REPORT.md`. Ma’lum muammolar: `KNOWN_ISSUES.md`. Bajarilmagan ishlar: `REMAINING_TASKS.md`. O‘zgargan fayllar: `git diff --stat 87a2f60..nazar-enterprise`.

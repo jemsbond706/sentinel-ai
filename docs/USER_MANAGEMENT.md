@@ -8,4 +8,6 @@ Sozlamalar › Foydalanuvchilar va ruxsatlar. 24 ta tayyor rol bor (`ROLE_MATRIX
 - Rol o‘zgarsa, sessiyalar darhol tugaydi.
 - Ulanishni o‘chirish va administrator qilish ikkinchi odam tasdig‘ini talab qilishi mumkin.
 
-Yo‘q: MFA, SSO, LDAP, SAML, profil rasmi, ish jadvali.
+- Ikki bosqichli kirish: Sozlamalar › Parol va ikki bosqichli kirish. Telefon yo‘qolsa: `python -m sentinel_api.accounts reset-mfa LOGIN`.
+
+Yo‘q: SSO, LDAP, SAML, profil rasmi, ish jadvali.

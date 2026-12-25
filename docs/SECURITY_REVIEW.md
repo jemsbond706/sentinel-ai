@@ -16,4 +16,17 @@ O‘z kodimizni o‘zimiz ko‘rib chiqdik. Mustaqil pentest o‘tkazilmagan.
 | `npm audit --omit=dev`, `pip-audit` | Ma’lum zaiflik topilmadi (2026-12-25) |
 | `security-smoke.mjs` | 11/11 |
 
-Qolgan xavflar: MFA yo‘q; Prometheus bitta tashkilotga biriktiriladi, tashkilot ichida filial bo‘yicha ajratilmaydi (shuning uchun filial xodimiga yopiq); `NAZAR_SECRET_KEY` yo‘qolsa, saqlangan parollarni qayta kiritish kerak.
+## Yangi modullar
+
+| Tekshiruv | Natija |
+|---|---|
+| `/ingest`: noto‘g‘ri yoki almashtirilgan token | 401 |
+| 1 MB dan katta so‘rov, buzilgan JSON, XML DOCTYPE | 413, 422, rad etiladi |
+| Tashqi server ruxsat etilgan tarmoqda emas | Ulanish ochilmaydi, kalit yuborilmaydi |
+| Token va kalit javobda | Qaytarilmaydi (token faqat yaratilganda bir marta) |
+| O‘z so‘rovini tasdiqlash (self-healing, smena) | 403 |
+| Dalil o‘zgartirilgan | SHA-256 farqi aniqlanadi va tarixga yoziladi |
+| Kirish kodi ikkinchi marta | 401 |
+| Hisobotdagi boshqa yo‘nalish ma’lumoti | Ruxsati yo‘q o‘quvchiga 403 |
+
+Qolgan xavflar: SSO yo‘q; ikki bosqichli kirish ixtiyoriy, majburiy qilish sozlamasi yo‘q; Prometheus bitta tashkilotga biriktiriladi, tashkilot ichida filial bo‘yicha ajratilmaydi (shuning uchun filial xodimiga yopiq); `NAZAR_SECRET_KEY` yo‘qolsa, saqlangan parollarni qayta kiritish kerak.
