@@ -870,11 +870,10 @@ export function alertOrigins(snapshot: Snapshot, openOnly = false): AlertOrigin 
  * roll back an acknowledgement or closure already present in the list. */
 export function auditedAlert(alert: AlertItem, audit: AuditState | null): AlertItem {
   if (audit?.state !== "ok" || audit.id !== alert.id) return alert;
-  const closed = audit.events.find((e) => e.kind === "retired" || e.kind === "recovered");
-  const ack = audit.events.find((e) => e.kind === "acknowledged");
-  const confirmed = (event?: AuditEvent) => event && toUtcMs(event.occurredAt) !== null ? event.occurredAt : null;
-  const resolvedAt = alert.resolvedAt ?? confirmed(closed);
-  const acknowledgedAt = alert.acknowledgedAt ?? confirmed(ack);
+  const closed = audit.events.find((e) => (e.kind === "retired" || e.kind === "recovered") && toUtcMs(e.occurredAt) !== null);
+  const ack = audit.events.find((e) => e.kind === "acknowledged" && toUtcMs(e.occurredAt) !== null);
+  const resolvedAt = alert.resolvedAt ?? closed?.occurredAt ?? null;
+  const acknowledgedAt = alert.acknowledgedAt ?? ack?.occurredAt ?? null;
   return resolvedAt === alert.resolvedAt && acknowledgedAt === alert.acknowledgedAt
     ? alert : { ...alert, resolvedAt, acknowledgedAt };
 }
@@ -900,6 +899,10 @@ export function affectedDevice(signal: Signal, system: SystemData | null, overvi
   }
   const lower = name?.toLowerCase() ?? null;
   if (!assetId && lower) {
+    // A partial live inventory cannot rule out a second device with the same name.
+    if (!system || system.truncated || liveStale || overviewStale) {
+      return { id: null, name: name!, address: null, state: null, latencyMs: null };
+    }
     const matches = [...(system?.devices ?? []), ...(overview?.assets ?? [])].filter((row) => row.name.toLowerCase() === lower);
     if (new Set(matches.map((row) => row.id)).size !== 1) return { id: null, name: name!, address: null, state: null, latencyMs: null };
   }

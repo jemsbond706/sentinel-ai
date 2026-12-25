@@ -1,9 +1,9 @@
 {
 "stage": "NAZAR 1-bosqich — Monitoring va tezkor xavfsizlik hodisalari markazi",
 "generated": "2026-12-25",
-"revision": "Lokal auditdan keyingi sinov nusxasi",
+"revision": "Monitoring xulosasi, yangi signallar va tasdiqlangan audit holati",
 "executedByAgent": true,
-"note": "Claude Code fayllarni tahrirladi. Sinovlar alohida nusxada lokal Node 24, Chrome va faqat sintetik hisoblar bilan bajarildi. Asosiy baza ishlatilmadi. Har bir mezon uchun ko‘rsatilgan sonlar tegishli buyruqlarning jami. Origin sinovlari unit to‘plamida ham bor.",
+"note": "Codex joriy Git versiyasini yangiladi. Sinovlar alohida nusxada lokal Node 24, Chrome va faqat sintetik hisoblar bilan bajarildi. Asosiy baza ishlatilmadi. Har bir mezon uchun ko‘rsatilgan sonlar tegishli buyruqlarning jami. Origin sinovlari unit to‘plamida ham bor.",
 "overall": "Avtomatik sinovlar o‘tdi",
 "commands": [
 {
@@ -32,7 +32,7 @@
 "command": "npm run test:unit",
 "cwd": "apps/web",
 "exitCode": 0,
-"passed": 103,
+"passed": 105,
 "failed": 0,
 "skipped": 0,
 "result": "O‘tdi",
@@ -76,7 +76,7 @@
 "command": "npm run test:browser",
 "cwd": "apps/web",
 "exitCode": 0,
-"passed": 100,
+"passed": 103,
 "failed": 0,
 "skipped": 0,
 "result": "O‘tdi",
@@ -125,7 +125,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 100,
+"passed": 103,
 "failed": 0,
 "skipped": 0
 },
@@ -219,7 +219,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -269,7 +269,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -308,6 +308,14 @@
 {
 "suite": "test:unit",
 "name": "S04 a scheduled observation is fresh only for fifteen minutes"
+},
+{
+"suite": "test:unit",
+"name": "S04 a device name alone cannot resolve against a missing, incomplete or stale inventory"
+},
+{
+"suite": "test:unit",
+"name": "S04 malformed audit entries do not hide later valid transitions"
 },
 {
 "suite": "full",
@@ -360,10 +368,14 @@
 {
 "suite": "full",
 "name": "S04 a selected event keeps its SIEM filter after leaving the feed"
+},
+{
+"suite": "full",
+"name": "S04 detached alert retains acknowledgment on failure and retries an invalid closure"
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -442,10 +454,14 @@
 {
 "suite": "full",
 "name": "S05 opening new signals reveals matching rows even after search and device filtering"
+},
+{
+"suite": "full",
+"name": "S05 the refresh timer cannot race with the post-write server render"
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -499,7 +515,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -626,10 +642,14 @@
 {
 "suite": "full",
 "name": "S07 old Status links do not transfer an alert ID on a new tab or reload"
+},
+{
+"suite": "full",
+"name": "S07 a retained admin summary cannot enable writes after a role downgrade during an outage"
 }
 ],
 "exitCode": 0,
-"passed": 215,
+"passed": 220,
 "failed": 0,
 "skipped": 0
 },
@@ -659,7 +679,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 100,
+"passed": 103,
 "failed": 0,
 "skipped": 0
 },
@@ -721,7 +741,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 203,
+"passed": 208,
 "failed": 0,
 "skipped": 0
 },
@@ -749,7 +769,7 @@
 }
 ],
 "exitCode": 0,
-"passed": 220,
+"passed": 225,
 "failed": 0,
 "skipped": 0
 }
@@ -762,40 +782,40 @@
 "name": "overview.png",
 "size": "1366x768",
 "present": true,
-"sha256": "de4e444e4810f0e88f9a0c02a061eb770cdfc76d10581314b8fa408d207ac392"
+"sha256": "bad22ebf93638f8430ae03832c2e4360a83ae58836776e7e1d50e752051ed94e"
 },
 {
 "name": "details.png",
 "size": "1920x1080",
 "present": true,
-"sha256": "f5fbfecc44d5efc54c292c7dd151abab792813f358f82180df1667a484bf3cb5"
+"sha256": "3341163b6407b9477a046426f8b7e141d3fb054480add3ae0d0e2bda457c142f"
 },
 {
 "name": "mobile.png",
 "size": "320x900",
 "present": true,
-"sha256": "9af0701b9cef66ce602d4def42e60c877d9c14c3d46ac3def628b2bb254df791"
+"sha256": "b8a8bcbfd5f399e3d30dc8b8b1dbc894c99251aea6ff71d7f160e3a5633da0aa"
 },
 {
 "name": "mobile-details.png",
 "size": "390x844",
 "present": true,
-"sha256": "ae186e3dd03e1563c16630e5782a750994177bb64e4e09654bd79941e1ae0b43"
+"sha256": "81608ff41f4b04702a1e83054781457dab665f84fd674775e6fa8ae430aac094"
 },
 {
 "name": "tablet.png",
 "size": "768x1024",
 "present": true,
-"sha256": "0f5e6b3c8ab9546ae92e59f58821032f3ffcc5c75864c6ae97ffffb39b85eb7e"
+"sha256": "d986304b980529f5eba2ee589222e0541a2b27672d60aed05074ba9937e52769"
 },
 {
 "name": "partial-error.png",
 "size": "1366x768",
 "present": true,
-"sha256": "cf1773842ba34b29bf7959113da37eb9daf57242b05fcd348a3c4e484d74843c"
+"sha256": "8c842ab17da2ddadea9d1c3b3675dbe6ce82c7ca1100d55ff15aa2300208b3b5"
 }
 ],
-"reason": "PNG fayllar Studio topshirig‘ining alohida evidence papkasida saqlanadi. Ular matnli kod o‘zgarishlariga qo‘shilmaydi."
+"reason": "Sintetik PNG fayllar mahalliy artifacts/monitoring/screenshots papkasida saqlanadi va Git’ga kiritilmaydi."
 },
 "additionalChecks": {
 "ruff": {
@@ -860,5 +880,5 @@
 "passed": 3
 }
 },
-"priorRun": "Avvalgi versiyaning birinchi brauzer sinovida 59 ta test o‘tdi, birinchi kirish sinovida kutish vaqti tugadi. Alohida qayta sinov o‘tdi. Keyingi versiyada sessiya almashganda menyu erta ko‘rinishi aniqlandi. Tuzatishdan so‘ng S07 alohida muvaffaqiyatli takrorlandi. Ochgan alert ro‘yxatdan chiqqach, fokus qaytishi sinovi ham eski nusxada xato berdi. Yakuniy to‘plam yangi sintetik muhitda smoke sinovlaridan kamida 61 soniya keyin boshlandi. S09 dastlab ochiq alertni faqat sakkizta muhim signal orasidan qidirdi. Test endi alert ro‘yxatini bevosita tekshiradi."
+"priorRun": "Dastlabki mobil sinovda sarlavha topilmadi. Sarlavha tiklanib, testlar yangi sintetik muhitda qayta bajarildi."
 }

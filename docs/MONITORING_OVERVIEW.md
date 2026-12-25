@@ -5,6 +5,11 @@ signalni ko‘rib, bir bosishda manbasi, ta’sirlangan qurilma va mavjud dalill
 
 Bu bosqich `apps/web` bilan cheklangan. Backend, ma’lumotlar bazasi, rollar va xavfsizlik siyosati saqlangan.
 
+Halqa markazidagi son va to‘rtta holat ulushi `/live/system` javobining `totals` maydonidan olinadi.
+Jami nol bo‘lsa yoki ma’lumot kelmasa, halqa chizilmaydi. Yonidagi matnda sonlar va holatlar
+ko‘rsatiladi. Kichik ekranda **Signallarga o‘tish** tugmasi fokusni oqim sarlavhasiga ko‘chiradi.
+Sig‘magan nomning to‘liq matni signalni tanlaganda tafsilot panelida ochiladi.
+
 Inventardan chiqarilgan sintetik qurilma collector siyosatida qolishi mumkin. Collector.py dagi
 192.0.2.1 – 192.0.2.6 nishonlari uchun administrator o‘chirishni alohida tasdiqlaydi. Qolgan nishon
 bo‘lmasa, collectorni ham o‘chirish kerak. Noma’lum yoki buzilgan qatorni avtomatik o‘chirish mumkin emas.
@@ -223,7 +228,9 @@ API yozuvlarni qanday tanlashi (sahifa matni aynan shuni aytadi, «eng yangi» d
   paytdagi nusxani emas). Alert holati o‘zgarsa (qabul qilindi, yopildi) yoki u ro‘yxatdan chiqsa
   (`alertMark` o‘zgaradi), audit jimgina qayta yuklanadi. Yozuv yuklangan ro‘yxatda qolmagan bo‘lsa, panel
   oxirgi tasdiqlangan nusxani «ro‘yxatda yo‘q» izohi bilan saqlaydi va «Qabul qildim» tugmasi hamda incident yaratish havolasini yashiradi.
-  tasdiqlanmagan holat ustidan yozish amali taklif qilinmaydi.
+  Panel ochiq bo‘lsa, ro‘yxatdan chiqqan alert uchun yaroqli yopilish vaqti tasdiqlanguncha
+  keyingi muvaffaqiyatli yangilanishlarda audit so‘raladi. Vaqtinchalik xato avval tasdiqlangan
+  qabul qilish vaqtini bekor qilmaydi.
 - SIEM: nom, vaqt, daraja, kategoriya, manba, vendor, qurilma, mavjud IP/portlar, action, repeats. Xom log
   ochilmaydi; SIEM sahifasiga havola beriladi.
 - Alert: qurilma, manzil, holat, ochilish / qabul qilish / tiklanish vaqtlari va audit hodisalari.
@@ -231,7 +238,7 @@ API yozuvlarni qanday tanlashi (sahifa matni aynan shuni aytadi, «eng yangi» d
   Ro‘yxatda yo‘q ID uchun mavjud audit ko‘rsatiladi; topilmasa (404) «audit yozuvi topilmadi».
 - Bevosita havolada audit sahifa bilan birga keladi. Sahifa ichida tanlanganda `/api/monitoring/alerts/{id}/events`
   dan olinadi; eskirgan (kechikkan) javob yangisini almashtirmaydi.
-- SIEM qurilmaga faqat `device` nomi bitta aktivga mos kelganda bog‘lanadi. Manba nomidan aktiv
+- SIEM qurilmaga faqat jonli ro‘yxat to‘liq va dolzarb bo‘lib, `device` nomi bitta aktivga mos kelganda bog‘lanadi. Manba nomidan aktiv
   aniqlanmaydi. IP manzili berilmasa ham mavjud port ko‘rinadi.
 - Yetishmagan maydon «—». Tanlash hech narsani o‘zgartirmaydi (faqat GET).
 
@@ -252,6 +259,8 @@ holat xavf haqida ogohlantiradi.
 - Bitta `setInterval`. Yashirin tabda so‘rov yuborilmaydi. So‘rov tugamaguncha yangisi boshlanmaydi.
   Sessiya almashganda, forma yuborilganda yoki server sahifani yangilaganda ketayotgan so‘rov `AbortController` bilan bekor qilinadi va
   uning kech kelgan javobi e’tiborga olinmaydi (8-bo‘lim).
+  Forma yuborilgach, server yangilangan sahifani qaytarguncha qo‘lda ham, taymer orqali ham
+  yana so‘rov boshlanmaydi.
 - Yangilanish `GET /api/monitoring/overview` orqali; sahifa qayta yuklanmaydi, shuning uchun ochiq panel va
   tahrirlanayotgan forma saqlanadi. Server sahifani qayta chizganda ham (`router.refresh()`) klient komponenti
   qayta yaratilmaydi: uning `key` i sessiya belgisi (`scope`), yuklangan vaqt emas. Yangi server ma’lumoti
@@ -269,6 +278,7 @@ holat xavf haqida ogohlantiradi.
   `hours=24` qiymati tasdiqlanmagan xulosa ishlatilmaydi. Ochiq alert uchun noto‘g‘ri vaqt belgisi
   kelganda butun ro‘yxat xato hisoblanadi. Yangi signallar tugmasi qidiruv va filtrlarni tozalaydi,
   barcha yangi yozuvlar ko‘rinadigan sahifagacha ro‘yxatni kengaytiradi.
+  Fokus birinchi yangi yozuvga o‘tadi. Shu yozuvlarda keyingi yangilanishgacha «Yangi» belgisi turadi.
 - Uch xil xabar bir-biridan ajratilgan (`failureGroups`): «oxirgi muvaffaqiyatli ma’lumot ko‘rsatilmoqda»
   faqat haqiqatan saqlangan eski ma’lumot bo‘lganda (`stale`); birinchi yuklanishdayoq javob bermagan manba
   uchun «ma’lumot olinmadi»; rad etilgan manba uchun «ruxsat yo‘q».
@@ -290,7 +300,9 @@ holat xavf haqida ogohlantiradi.
   Audit manbasi 401 qaytarsa, server sessiyani alohida tekshiradi. Sessiya amal qilsa faqat ushbu manba
   uchun ruxsat xabari chiqadi. Shu alert uchun takroriy audit so‘rovi yuborilmaydi.
 - Sozlamalarda qurilmalar ro‘yxatiga kirmaydigan manzil, takroriy manzil yoki noto‘g‘ri `enabled` qiymati
-  bo‘lsa, collector sozlamasi to‘liq hisoblanmaydi. Forma yopiq qoladi.
+  bo‘lsa, collector sozlamasi to‘liq hisoblanmaydi. Forma yopiq qoladi. Bitta istisno bor.
+  Inventardan chiqarilgan `192.0.2.1`–`192.0.2.6` sintetik manzillarini olib tashlash uchun
+  administrator alohida tasdiq berishi kerak.
 - Viewer barcha rejimlarda faqat ko‘radi: saqlash, qabul qilish va incident havolasi chiqmaydi.
 - Yangi route’lar faqat o‘qiydi, brauzerdan hech narsa uzatmaydi (yo‘llar qat’iy), javoblari `no-store`.
 - Matnlar React orqali oddiy matn sifatida chiqadi (`dangerouslySetInnerHTML` yo‘q). Havolalar faqat ichki,
@@ -419,8 +431,8 @@ Sinov natijalari `report.json` da saqlanadi.
 Skrinshotlar `artifacts/monitoring/screenshots/` ga (yoki `MONITORING_ARTIFACT_DIR`) yoziladi: `overview.png`
 1366×768, `details.png` 1920×1080, `mobile.png` 320×900, `mobile-details.png` 390×844, `tablet.png` 768×1024,
 `partial-error.png` 1366×768. Natijalar `artifacts/monitoring/report.json` da qayd etiladi.
-Sinov rasmlari ish stansiyasidagi topshiriqning `evidence/artifacts/monitoring/screenshots` papkasida
-saqlanadi. Hisobotdagi SHA-256 qiymatlari rasmlarni solishtirish uchun berilgan. Rasmlarni qayta
+Sinov rasmlari mahalliy kompyuterda saqlanadi va Git’ga kiritilmaydi.
+Hisobotdagi SHA-256 qiymatlari rasmlarni solishtirish uchun berilgan. Rasmlarni qayta
 yaratish uchun yuqoridagi sintetik brauzer sinovini ishga tushiring.
 
 ## Cheklovlar

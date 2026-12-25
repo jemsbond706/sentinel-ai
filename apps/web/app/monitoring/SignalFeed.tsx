@@ -1,7 +1,8 @@
 "use client";
 
+import { Icon } from "../shell/Icon";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../messages";
 import type { MonitoringCopy } from "../monitoring-copy";
 import type { Mode } from "../preferences";
@@ -40,15 +41,22 @@ export const signalTitle = (t: MonitoringCopy, signal: Signal): string =>
 const endpoint = (ip: string | null, port: number | null) => (port !== null ? `${ip ?? "—"}:${port}` : ip ?? null);
 
 /** Critical and newest signals in one list. Filters and search work on the loaded rows only. */
-export function SignalFeed({ initialPages, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
+export function SignalFeed({ fresh, initialPages, t, locale, mode, snapshot, important, latest, tab, onTab, onSelect, severityLabels }: {
   t: MonitoringCopy; locale: Locale; mode: Mode; snapshot: Snapshot; important: Signal[]; latest: Signal[];
-  initialPages: number; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
+  fresh: string[]; initialPages: number; tab: FeedTab; onTab: (tab: FeedTab) => void; onSelect: (signal: Signal) => void; severityLabels: SeverityLabels;
 }) {
   const c = t.center;
   const f = c.feed;
   const [filter, setFilter] = useState<SignalFilter>("all");
   const [query, setQuery] = useState("");
   const [pages, setPages] = useState(initialPages);
+  const firstFresh = useRef<HTMLButtonElement>(null);
+  // The parent remounts this list only when the user requests new signals
+  // or the session changes. A background refresh must never steal focus.
+  useEffect(() => {
+    firstFresh.current?.focus({ preventScroll: true });
+    firstFresh.current?.scrollIntoView({ block: "center" });
+  }, []);
   const technical = mode !== "easy";
   const events = snapshot.events.data;
   const alerts = snapshot.alerts.data;
@@ -56,13 +64,14 @@ export function SignalFeed({ initialPages, t, locale, mode, snapshot, important,
   const pool = tab === "important" ? important : latest;
   const matching = filterSignals(pool, filter, query);
   const rows = matching.slice(0, tab === "important" ? IMPORTANT_ROWS : pages * LATEST_PAGE);
+  const first = rows.find((row) => fresh.includes(row.key));
   const filtered = filter !== "all" || query.trim() !== "";
   const reset = () => { setFilter("all"); setQuery(""); setPages(1); };
 
   return (
     <section className={`panel inventory-panel ${styles.feed}`} aria-labelledby="mon-signals" data-block="signals">
       <div className={styles.feedHead}>
-        <h2 id="mon-signals">{f.title}</h2>
+        <h2 id="mon-signals" tabIndex={-1}><Icon name="activity" size={19} /> {f.title}</h2>
         <div className={styles.segment} role="group" aria-label={f.title}>
           {(["important", "latest"] as const).map((id) => (
             <button key={id} type="button" className={styles.segmentButton} aria-pressed={tab === id} data-tab={id}
@@ -84,8 +93,10 @@ export function SignalFeed({ initialPages, t, locale, mode, snapshot, important,
               onClick={() => { setFilter(id); setPages(1); }}>{f[id]}</button>
           ))}
         </div>
-        <input className={styles.search} type="search" value={query} maxLength={100} aria-label={f.search} placeholder={f.search}
+        <div className={styles.search}><Icon name="search" size={16} />
+          <input type="search" value={query} maxLength={100} aria-label={f.search} placeholder={f.search}
           title={f.searchHint} onChange={(event) => { setQuery(event.target.value); setPages(1); }} />
+        </div>
         <button type="button" className="btn small" onClick={reset} disabled={!filtered}>{f.clear}</button>
       </div>
 
@@ -106,10 +117,13 @@ export function SignalFeed({ initialPages, t, locale, mode, snapshot, important,
             const tech = e && technical ? [from && to ? `${from} → ${to}` : from ?? to, e.action, e.repeats ? `×${e.repeats}` : null].filter(Boolean).join(" · ") : "";
             return (
               <li key={signal.key}>
-                <button type="button" className={styles.row} aria-haspopup="dialog" data-key={signal.key} onClick={() => onSelect(signal)}>
-                  <span className={styles.rowBadge}><SignalBadge t={t} signal={signal} severityLabels={severityLabels} /></span>
+                <button type="button" ref={signal === first ? firstFresh : undefined} className={styles.row} aria-haspopup="dialog" data-key={signal.key} onClick={() => onSelect(signal)}>
+                  <span className={styles.rowBadge}>
+                    <SignalBadge t={t} signal={signal} severityLabels={severityLabels} />
+                    {fresh.includes(signal.key) && <span className={styles.newBadge} data-testid="mon-fresh-row">{c.fresh}</span>}
+                  </span>
                   <span className={styles.rowMain}>
-                    <strong className={styles.rowTitle}>{signalTitle(t, signal)}</strong>
+                    <strong className={styles.rowTitle} title={signalTitle(t, signal)}>{signalTitle(t, signal)}</strong>
                     <span className={`muted small ${styles.rowMeta}`}>
                       {signal.source === "siem" ? f.siem : f.alert}
                       {signal.source === "alert" ? " · " + c[alertOrigin(snapshot, signal.alert)] : ""}
@@ -118,6 +132,7 @@ export function SignalFeed({ initialPages, t, locale, mode, snapshot, important,
                     </span>
                   </span>
                   <time className={`muted small ${styles.rowTime}`} dateTime={signal.at === null ? undefined : new Date(signal.at).toISOString()}>{formatUtc(signal.at)}</time>
+                  <span className={styles.rowArrow}><Icon name="right" size={16} /></span>
                 </button>
               </li>
             );

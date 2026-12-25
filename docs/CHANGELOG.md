@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
+  you can jump straight to the feed. New signals have a text badge, and opening the new signal count
+  focuses the first matching row. Long titles stay readable in the details panel.
+- The monitor pauses refreshes through a write and its server response. An old administrator role
+  cannot keep alert actions visible during an outage. The details panel retains confirmed changes
+  when an alert leaves the list and avoids ambiguous name matches in incomplete device inventories.
+  Existing deployment settings, API endpoints and stored data are unchanged.
+
 - Status, topology and incident pages now open alerts through links bound to the originating session.
   Existing direct links remain supported. Unknown alert identifiers are removed from the browser location.
 

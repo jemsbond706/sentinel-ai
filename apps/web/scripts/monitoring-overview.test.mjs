@@ -1095,3 +1095,23 @@ test("S02 a sample taken during the load counts at response time without changin
   assert.equal(current.at, now);
   assert.equal(centerStatus(current).status.level, "critical");
 });
+
+test("S04 a device name alone cannot resolve against a missing, incomplete or stale inventory", () => {
+  const [signal] = buildSignals(parseEvents({ events: [eventRow(1, { device: "Device 1" })] }).events, null);
+  const system = parseSystem({ totals: totals({ devices: 1, up: 1 }), devices: [device(1)] });
+  const overview = { assets: [{ id: uuid(1), name: "Device 1", address: "192.0.2.1" }] };
+  for (const [live, stale] of [[null, false], [{ ...system, truncated: true }, false], [system, true]]) {
+    assert.deepEqual(affectedDevice(signal, live, overview, 0, stale),
+      { id: null, name: "Device 1", address: null, state: null, latencyMs: null });
+  }
+});
+
+test("S04 malformed audit entries do not hide later valid transitions", () => {
+  const [alert] = parseAlerts([alertRow(1)]);
+  const snapshot = okSnapshot(1000, { alerts: [alertRow(1)] });
+  const time = "2026-12-24T11:30:00Z";
+  const events = ["acknowledged", "recovered"].flatMap((kind) => [{ kind, occurredAt: "bad" }, { kind, occurredAt: time }]);
+  const next = reconcileAudit(snapshot, { id: alert.id, state: "ok", events });
+  assert.equal(next.alerts.data[0].acknowledgedAt, time);
+  assert.equal(next.alerts.data[0].resolvedAt, time);
+});

@@ -17,7 +17,7 @@ import { Overview } from "./Overview";
 import { SignalDetails } from "./SignalDetails";
 import { SignalBadge, SignalFeed, type FeedTab, type SeverityLabels } from "./SignalFeed";
 import {
-  SOURCE_KEYS, LATEST_PAGE, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, blankCenter, bodyScope, buildSignals,
+  SOURCE_KEYS, LATEST_PAGE, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, toUtcMs, blankCenter, bodyScope, buildSignals,
   failureGroups, fill, formatUtc, formatUtcText, importantSignals, isDenied, latestSignals, markSeen, offlineSnapshot,
   parseAuditBody, readSnapshot, signalKey, startCenter,
   type AuditState, type DeviceState, type Signal, type Snapshot, type Source, type SourceKey,
@@ -96,6 +96,9 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   // True between noticing that the session changed and the first answer of the new session.
   const [switching, setSwitching] = useState(false);
   const switchingRef = useRef(false);
+  // All write actions redirect to a new server snapshot. Pause both refresh paths
+  // from the accepted form submission through the commit of that snapshot.
+  const writing = useRef(false);
   // The running refresh, if any. `run` grows whenever a refresh starts or is cancelled, so an answer that comes
   // back for a cancelled run is recognized and thrown away.
   const request = useRef<{ run: number; controller: AbortController | null }>({ run: 0, controller: null });
@@ -105,7 +108,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   const [audit, setAudit] = useState<AuditState | null>(initialAudit);
   const auditRequest = useRef<{ token: number; controller: AbortController | null }>({ token: 0, controller: null });
   const [tab, setTab] = useState<FeedTab | null>(null);
-  const [reveal, setReveal] = useState({ sequence: 0, pages: 1 });
+  const [reveal, setReveal] = useState({ sequence: 0, pages: 1, fresh: [] as string[], at: 0, scope: initial.scope });
   const [alertRows, setAlertRows] = useState(ALERT_PAGE);
   // Suspend settings until the shell and the feed agree on the role and session.
   const initialRole = initial.overview.data?.role ?? null;
@@ -156,7 +159,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   }, [initial, initialAlert]);
 
   // A server action may have committed while a slow refresh was in flight.
-  useLayoutEffect(() => { cancelRefresh(); switchingRef.current = false; }, [initial.at, cancelRefresh]);
+  useLayoutEffect(() => { cancelRefresh(); switchingRef.current = false; writing.current = false; }, [initial.at, cancelRefresh]);
 
   useEffect(() => {
     if (!initialAlert) return;
@@ -202,7 +205,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
 
   // One refresh at a time: a manual click or a timer tick while a request is running does nothing.
   const refresh = useCallback(async () => {
-    if (request.current.controller || switchingRef.current) return;
+    if (request.current.controller || switchingRef.current || writing.current) return;
     const controller = new AbortController();
     const run = request.current.run + 1;
     request.current = { run, controller };
@@ -325,8 +328,18 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
       }
       // A temporary failure must not commit a new state marker: retry on the next successful round.
       pendingMark.current = null;
-      auditMark.current = value.state === "error" || value.state === "offline" ? null : mark;
+      // A detached alert can still be acknowledged or closed. Once a valid
+      // closure arrives, further polling of its history is unnecessary.
+      const unresolved = mark === "absent" && value.state === "ok" && !value.events.some((entry) =>
+        (entry.kind === "retired" || entry.kind === "recovered") && toUtcMs(entry.occurredAt) !== null);
+      auditMark.current = value.state === "error" || value.state === "offline" || unresolved ? null : mark;
       if (value.state === "ok") {
+        setSelected((previous) => {
+          const signal = previous?.signal;
+          if (!signal?.alert || !previous || previous.key !== signalKey("alert", id)) return previous;
+          const alert = auditedAlert(signal.alert, value);
+          return alert === signal.alert ? previous : { ...previous, signal: { ...signal, alert, status: alertStatus(alert) } };
+        });
         setCenter((state) => {
           if (state.snapshot.scope !== scope) return state;
           const snapshot = reconcileAudit(state.snapshot, value);
@@ -369,13 +382,14 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   const close = dropSelection;
 
   // Display only; the API decides every write. Read from the latest answer, so a changed role shows at once.
-  const admin = overview?.role === "admin";
+  const hadAdmin = overview?.role === "admin";
+  const admin = hadAdmin && snapshot.overview.state === "ok" && snapshot.collector?.data?.role !== "viewer";
   // Server-rendered blocks (schedule form, collector) belong to the session and role of the latest server render.
   const transient = initialRole === null;
   const serverBlocks = snapshot.scope === initial.scope && ((overview?.role ?? null) === initialRole || transient || isDenied(snapshot.overview.state));
   const collector = snapshot.collector;
   // A transient failure keeps a disabled draft. A refusal, incomplete config or lost role removes it.
-  const keepCollectorInputs = admin && collector?.data?.role === "admin" && collector.data.complete;
+  const keepCollectorInputs = hadAdmin && collector?.data?.role === "admin" && collector.data.complete;
   const origin = alertOrigins(snapshot);
   const technical = mode !== "easy";
 
@@ -419,7 +433,13 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   ];
 
   return (
-    <div className={styles.center} onSubmitCapture={() => { cancelRefresh(); setBusy(false); }} data-testid="mon-center" data-mode={mode} data-ready={ready}>
+    <div className={styles.center} onSubmit={(event) => {
+      if (event.defaultPrevented) return;
+      if (writing.current) { event.preventDefault(); return; }
+      writing.current = true;
+      cancelRefresh();
+      setBusy(true);
+    }} data-testid="mon-center" data-mode={mode} data-ready={ready}>
       <div className={styles.toolbar} data-block="toolbar">
         <p className={`muted small ${styles.updated}`}>
           {c.updated}: {center.goodAt === null ? <span data-testid="mon-updated">{c.never}</span>
@@ -431,7 +451,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
               onClick={() => {
                 const fresh = new Set(seen.fresh);
                 const lastIndex = latest.reduce((last, row, i) => fresh.has(row.key) ? i : last, 0);
-                setReveal(({ sequence }) => ({ sequence: sequence + 1, pages: 1 + Math.floor(lastIndex / LATEST_PAGE) }));
+                setReveal(({ sequence }) => ({ sequence: sequence + 1, pages: 1 + Math.floor(lastIndex / LATEST_PAGE), fresh: seen.fresh, at: snapshot.at, scope: snapshot.scope }));
                 setCenter((state) => ({ ...state, seen: markSeen(state.seen) }));
                 setTab("latest");
               }}>
@@ -462,7 +482,8 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
       <Overview t={t} mode={mode} snapshot={snapshot} />
 
       {/* The key is the session: filter, search text and paging of one session never reach the next one. */}
-      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} initialPages={reveal.pages} t={t} locale={locale} mode={mode} snapshot={snapshot} important={important} latest={latest}
+      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} initialPages={reveal.scope === snapshot.scope ? reveal.pages : 1}
+        fresh={reveal.at === snapshot.at && reveal.scope === snapshot.scope ? reveal.fresh : seen.fresh} t={t} locale={locale} mode={mode} snapshot={snapshot} important={important} latest={latest}
         tab={activeTab} onTab={setTab} onSelect={select} severityLabels={severityLabels} />
 
       <div className={styles.grid} data-block="activity-devices">
@@ -572,8 +593,8 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
           <p>{overview.schedule?.enabled ? t.enabled : t.paused}</p>
           <p>{t.last} · {formatUtcText(overview.schedule?.lastRun)}</p>
           {overview.schedule?.enabled && <p>{t.next} · {formatUtcText(overview.schedule.nextRun)}</p>}
-          {serverBlocks && admin && (
-            <SettingsGuard locale={locale} version={scheduleVersion(overview)} locked={snapshot.overview.state !== "ok"}>
+          {serverBlocks && hadAdmin && (
+            <SettingsGuard locale={locale} version={scheduleVersion(overview)} locked={!admin}>
               <form className="inventory-form" action={scheduleMonitoring.bind(null, locale, snapshot.scope, scheduleVersion(overview))}>
                 <label className="monitoring-toggle"><input type="checkbox" name="enabled" defaultChecked={overview.schedule?.enabled} /> {t.enabled}</label>
                 <label>{t.interval}<input type="number" name="interval" min={5} max={3600} required defaultValue={overview.schedule?.intervalSeconds ?? 60} /></label>

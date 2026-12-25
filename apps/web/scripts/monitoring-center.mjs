@@ -269,6 +269,7 @@ test("S02 indicators match their sources, period and coverage", async (t) => {
     assert.doesNotMatch(await second.page.locator('[data-testid="mon-center"]').innerText(), /newest/i);
     assert.match(await second.page.locator('[data-testid="mon-truncated"]').innerText(), /3 of 4000/);
     assert.match(await kpi(second.page, "devices-up"), /3990[\s\S]*of 4000/);
+    assert.equal(await second.page.getByTestId("mon-fleet").innerText(), "4000");
     // A missing severity breakdown is "no data", never zero.
     assert.match(await kpi(second.page, "severe"), /No data available/);
     assert.match(await kpi(second.page, "signals"), /No data available/);
@@ -1254,6 +1255,9 @@ test("S08 nine themes, three languages, three modes, five widths, keyboard and 2
       const { context, page } = await open(TOKENS.aAdmin, { locale, mode, width: 320, height: 900 });
       try {
         assert.ok((await overflow(page)) <= 0, `${locale} ${mode} overflows at 320px`);
+        await page.locator('[data-block="overview"] button').click();
+        assert.ok(await page.locator("#mon-signals").evaluate((el) =>
+          document.activeElement === el && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight));
         await rows(page).first().click();
         await dialog(page).waitFor();
         assert.ok((await overflow(page)) <= 0, `${locale} ${mode} panel overflows at 320px`);
@@ -2193,7 +2197,10 @@ test("S05 opening new signals reveals matching rows even after search and device
     mock.org("a").events.unshift(mock.event(701, "critical", "Fresh activity", 0));
     await refreshButton(page).click();
     await page.locator('[data-testid="mon-new"]').click();
-    await page.locator('button[data-key="siem:701"]').waitFor({ timeout: 6500 });
+    const newest = page.locator('button[data-key="siem:701"]');
+    await newest.waitFor({ timeout: 6500 });
+    assert.equal(await newest.getByTestId("mon-fresh-row").innerText(), "New");
+    assert.equal(await newest.evaluate((el) => document.activeElement === el), true);
     assert.equal(await searchBox(page).inputValue(), "");
     assert.equal(await page.locator('[data-filter="all"]').getAttribute("aria-pressed"), "true");
   } finally { await context.close(); }
@@ -2671,4 +2678,70 @@ test("S07 old Status links do not transfer an alert ID on a new tab or reload", 
       }
     } finally { await context.close(); }
   }
+});
+
+test("S04 detached alert retains acknowledgment on failure and retries an invalid closure", async (t) => {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  const { context, page } = await open(TOKENS.aAdmin, { clock: true });
+  try {
+    await interval(page).selectOption("30");
+    await alertLink(page, IDS.aOpen).click();
+    await page.locator('[data-testid="mon-audit"] li').first().waitFor();
+    const a = mock.org("a");
+    const panel = dialog(page);
+    const path = "/monitoring/alerts/" + IDS.aOpen + "/events";
+    a.alerts = a.alerts.filter((alert) => alert.id !== IDS.aOpen);
+    a.audits[IDS.aOpen].push({ kind: "acknowledged", occurred_at: mock.ago(1) }, { kind: "recovered", occurred_at: "bad" });
+    await page.clock.fastForward(30_000);
+    await panel.locator('[data-status="acknowledged"]').waitFor({ timeout: 7000 });
+    mock.behaviour.set(path, { status: 500 });
+    await page.clock.fastForward(30_000);
+    await panel.locator('[data-audit="error"]').waitFor({ timeout: 7000 });
+    assert.ok(await panel.locator('[data-status="acknowledged"]').isVisible());
+    mock.behaviour.clear();
+    a.audits[IDS.aOpen].push({ kind: "recovered", occurred_at: mock.ago(0) });
+    await page.clock.fastForward(30_000);
+    await panel.locator('[data-status="resolved"]').waitFor({ timeout: 7000 });
+    assert.equal(mock.count(path), 4);
+  } finally { await context.close(); }
+});
+
+test("S07 a retained admin summary cannot enable writes after a role downgrade during an outage", async (t) => {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  const { context, page } = await open(TOKENS.aAdmin);
+  try {
+    const field = page.locator('input[name="interval"]');
+    await field.fill("45");
+    mock.behaviour.set("/monitoring", { status: 500 });
+    mock.behaviour.set("/collector", { raw: JSON.stringify({ role: "viewer", enabled: false, targets: [], devices: [] }) });
+    await refreshButton(page).click();
+    await until(() => field.isDisabled(), "schedule still writable");
+    assert.equal(await field.inputValue(), "45");
+    assert.equal(await page.getByRole("button", { name: "Acknowledge", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Open incident", exact: true }).count(), 0);
+    await alertLink(page, IDS.aOpen).click();
+    assert.deepEqual(await writeControlsIn(dialog(page)), []);
+  } finally { await context.close(); }
+});
+
+test("S05 the refresh timer cannot race with the post-write server render", async (t) => {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  const { context, page } = await open(TOKENS.aAdmin, { clock: true });
+  try {
+    await interval(page).selectOption("30");
+    const before = mock.count("/live/system");
+    mock.behaviour.set("/collector", { delayMs: 2200 });
+    await page.locator('[data-alert="' + IDS.aOpen + '"]').getByRole("button", { name: "Acknowledge" }).click();
+    await until(() => mock.count("/live/system") === before + 1, "post-write render did not start");
+    await page.clock.fastForward(30_000);
+    await sleep(400);
+    assert.equal(mock.count("/live/system"), before + 1);
+    await dialog(page).locator('[data-status="acknowledged"]').waitFor({ timeout: 8000 });
+    mock.behaviour.clear();
+    await page.clock.fastForward(30_000);
+    await until(() => mock.count("/live/system") === before + 2, "refresh did not resume");
+  } finally { await context.close(); }
 });
