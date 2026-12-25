@@ -69,6 +69,8 @@ class LoginInput(BaseModel):
 
     username: str = Field(min_length=1, max_length=64)
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
+    # Second factor: an authenticator code or a recovery code, when the account uses one.
+    code: SecretStr | None = Field(None, max_length=20)
 
 
 Mode = Literal["easy", "professional", "expert"]
@@ -169,6 +171,8 @@ def check_password(password: str, salt: bytes, expected: bytes) -> bool:
 
 @router.post("/login", dependencies=[Depends(no_cache)])
 def login(payload: LoginInput) -> Session:
+    from . import mfa
+
     username = normalize_username(payload.username)
     if not valid_username(username):
         raise unauthorized()
@@ -199,6 +203,23 @@ def login(payload: LoginInput) -> Session:
             # A disabled account gets the same answer as a wrong password: no account enumeration.
             log_sign_in(row[0], username, ok=False, disabled=True)
             raise unauthorized()
+
+        # The password was right, so saying that a code is needed tells nothing to a stranger.
+        with connect_postgres() as connection:
+            if mfa.required(connection, row[0]):
+                if not payload.code:
+                    raise HTTPException(
+                        401,
+                        {"code": "mfa_required"},
+                        headers={"Cache-Control": "no-store"},
+                    )
+                if not mfa.verify(connection, row[0], payload.code.get_secret_value()):
+                    log_sign_in(row[0], username, ok=False)
+                    raise HTTPException(
+                        401,
+                        {"code": "mfa_wrong"},
+                        headers={"Cache-Control": "no-store"},
+                    )
 
         # An account may have a shorter (or longer) session than the default, set by its administrator.
         seconds = row[7] * 60 if row[7] else SESSION_SECONDS

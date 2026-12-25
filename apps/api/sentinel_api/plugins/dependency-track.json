@@ -1,0 +1,85 @@
+{
+ "id": "nazar.dependency-track",
+ "name": "Dependency-Track",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "assessment",
+ "docs": "Findings of all projects. API key with VIEW_VULNERABILITY.",
+ "mode": "pull",
+ "format": "json",
+ "items": "",
+ "target": "findings",
+ "permissions": [
+  "findings.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/api/v1/finding",
+  "auth": "header:X-Api-Key",
+  "params": {
+   "pageSize": "500"
+  }
+ },
+ "map": {
+  "title": {
+   "first": [
+    "vulnerability.title",
+    "vulnerability.vulnId"
+   ]
+  },
+  "severity": {
+   "path": "vulnerability.severity",
+   "map": {
+    "CRITICAL": "critical",
+    "HIGH": "high",
+    "MEDIUM": "medium",
+    "LOW": "low"
+   },
+   "default": "information"
+  },
+  "description": {
+   "path": "vulnerability.description"
+  },
+  "cve": {
+   "path": "vulnerability.vulnId"
+  }
+ },
+ "test": {
+  "sample": [
+   {
+    "vulnerability": {
+     "vulnId": "CVE-2021-44228",
+     "severity": "CRITICAL",
+     "description": "log4j"
+    }
+   }
+  ],
+  "expect": {
+   "severity": "critical",
+   "cve": "CVE-2021-44228"
+  }
+ }
+}

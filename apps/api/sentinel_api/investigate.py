@@ -322,7 +322,9 @@ def replay(
     member: Member,
     start: datetime,
     end: datetime,
-    severity: Literal["critical", "high", "medium", "low", "information"] = "information",  # fmt: skip
+    severity: Literal[
+        "critical", "high", "medium", "low", "information"
+    ] = "information",  # fmt: skip
 ) -> dict:
     """Recorded history of a period, oldest first, with the state every device had when the period began."""
     if start.tzinfo is None or end.tzinfo is None or not timedelta(0) < end - start <= timedelta(days=31):  # fmt: skip
@@ -357,5 +359,3 @@ def replay(
         return {"items": out, "nodes": nodes, "total_events": total, "left_out": max(total - len(events), 0), "start": start, "end": end, "made_at": now()}  # fmt: skip
 
     return database(work)
-
-

@@ -330,8 +330,6 @@ def convert(body: str) -> str:
 def as_query(rule_id: UUID, member: Member) -> dict:
     return {
         "query": database(
-            lambda c: convert(
-                one(c, "detection_rules", member.org_id, rule_id)["body"]
-            )
+            lambda c: convert(one(c, "detection_rules", member.org_id, rule_id)["body"])
         )
     }

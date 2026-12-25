@@ -371,3 +371,7 @@ CREATE TABLE IF NOT EXISTS intelligence_status (
     id smallint PRIMARY KEY CHECK (id = 1),
     heartbeat_at timestamptz NOT NULL
 );
+
+-- Findings can also come from a connector (DefectDojo, Dependency-Track).
+ALTER TABLE vulnerabilities DROP CONSTRAINT IF EXISTS vulnerabilities_source_check;
+ALTER TABLE vulnerabilities ADD CONSTRAINT vulnerabilities_source_check CHECK (source IN ('manual', 'pentest', 'import'));

@@ -394,7 +394,7 @@ def build(c, member, asset_id: UUID) -> dict:
     if not member.can("vulnerabilities", "view"):
         r["findings"], r["open_findings"] = [], []
     p = {"o": org, "a": asset_id, "n": r["name"], "ip": r["address"]}
-    many = lambda sql: c.execute(sql, p).fetchall()
+    many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     ids = many(
         "SELECT kind, value, source, first_seen, last_seen FROM asset_identifiers WHERE org_id = %(o)s AND asset_id = %(a)s ORDER BY kind, last_seen DESC LIMIT 60"
     )
@@ -435,9 +435,7 @@ def build(c, member, asset_id: UUID) -> dict:
         "sections": sections,
         "completeness": full,
         "sources": sorted(
-            {
-                i["source"] for i in ids
-            }  # fmt: skip
+            {i["source"] for i in ids}  # fmt: skip
             | {"inventory"}
             | ({"monitoring"} if r["observed_at"] else set())
             | ({"logs"} if r["last_log_at"] else set())

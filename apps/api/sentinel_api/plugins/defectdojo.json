@@ -1,0 +1,89 @@
+{
+ "id": "nazar.defectdojo",
+ "name": "DefectDojo",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "assessment",
+ "docs": "Active findings. API v2 key of a read-only user.",
+ "mode": "pull",
+ "format": "json",
+ "items": "results[]",
+ "target": "findings",
+ "permissions": [
+  "findings.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/api/v2/findings/",
+  "auth": "token",
+  "params": {
+   "active": "true",
+   "duplicate": "false",
+   "limit": "500"
+  }
+ },
+ "map": {
+  "title": {
+   "path": "title"
+  },
+  "severity": {
+   "path": "severity",
+   "map": {
+    "Critical": "critical",
+    "High": "high",
+    "Medium": "medium",
+    "Low": "low"
+   },
+   "default": "information"
+  },
+  "description": {
+   "path": "description"
+  },
+  "remediation": {
+   "path": "mitigation"
+  },
+  "cve": {
+   "path": "cve"
+  }
+ },
+ "test": {
+  "sample": {
+   "results": [
+    {
+     "title": "XSS",
+     "severity": "High",
+     "description": "d",
+     "mitigation": "fix",
+     "cve": null
+    }
+   ]
+  },
+  "expect": {
+   "severity": "high",
+   "title": "XSS"
+  }
+ }
+}

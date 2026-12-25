@@ -62,21 +62,49 @@ def safe_regex(pattern: str) -> re.Pattern:
         raise RuleError("regex", pattern) from error
 
 
-def wildcard(text: str, before: bool, after: bool, cased: bool) -> re.Pattern:
-    out, at = "", 0
-    while at < len(text):
-        ch = text[at]
-        if ch == "\\" and at + 1 < len(text) and text[at + 1] in "*?\\":
-            out += re.escape(text[at + 1])
-            at += 2
-            continue
-        out += ".*" if ch == "*" else "." if ch == "?" else re.escape(ch)
-        at += 1
-    # Two neighbouring stars mean the same as one and would only cost time.
-    out = re.sub(r"(\.\*){2,}", ".*", (".*" if before else "") + out + (".*" if after else ""))  # fmt: skip
-    if out.count(".*") > 8:
-        raise RuleError("regex", text)
-    return re.compile(out + r"\Z", re.S | (0 if cased else re.I))
+class Glob:
+    """Text with `*` and `?`. The parts between stars are looked up from left to right, so the time stays linear."""
+
+    def __init__(self, text: str, before: bool, after: bool, cased: bool):
+        parts, at = [""], 0
+        while at < len(text):
+            ch = text[at]
+            if ch == "\\" and at + 1 < len(text) and text[at + 1] in "*?\\":
+                parts[-1] += re.escape(text[at + 1])
+                at += 2
+                continue
+            if ch == "*":
+                parts.append("")
+            else:
+                parts[-1] += "." if ch == "?" else re.escape(ch)
+            at += 1
+        if before:
+            parts.insert(0, "")
+        if after:
+            parts.append("")
+        self.parts = [re.compile(p, re.S | (0 if cased else re.I)) for p in parts]
+
+    def match(self, text: str) -> bool:
+        first, *rest = self.parts
+        if not rest:
+            return bool(first.fullmatch(text))
+        got = first.match(text)
+        if not got:
+            return False
+        at = got.end()
+        for part in rest[:-1]:
+            got = part.search(text, at)
+            if not got:
+                return False
+            at = got.end()
+        last = rest[-1]
+        # `?` and escaped characters each stand for exactly one character.
+        size = len(re.sub(r"\\(.)", r"\1", last.pattern, flags=re.S))
+        return len(text) - size >= at and bool(last.fullmatch(text, len(text) - size))
+
+
+def wildcard(text: str, before: bool, after: bool, cased: bool) -> Glob:
+    return Glob(text, before, after, cased)
 
 
 def test_value(modifiers: list[str], value):

@@ -48,9 +48,7 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def log(
-    member, category: str, action: str, text: str, level="info", **details
-) -> None:
+def log(member, category: str, action: str, text: str, level="info", **details) -> None:
     write_event(
         member.org_id,
         category,

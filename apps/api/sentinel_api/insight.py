@@ -1,0 +1,350 @@
+"""Proactive intelligence, baselines, change intelligence and the assistant (`/insight`).
+
+Everything here is computed by rules over stored data: no model is asked and nothing leaves Nazar. The assistant turns
+a question into one of the prepared, read-only answers below, within the person's own rights. It never writes SQL or a
+command, and when it does not understand or has no data it says so.
+"""
+
+from __future__ import annotations
+
+import re
+
+from statistics import median
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from . import coverage, detections, metrics, passport, twin
+from .auth import BoundedBodyRoute, no_cache
+from .common import RANK, Strict, Text, database, now, one
+from .inventory import Member
+
+router = APIRouter(prefix="/insight", tags=["insight"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
+NEEDED_SAMPLES = 50
+FS = 'node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}'
+DISK = f"(({FS} / -deriv({FS}[24h])) / 86400 > 0 < 21) and ({FS} offset 12h)"
+
+
+# ---------- baseline ----------
+
+
+def baselines(c, org_id, asset: UUID | None = None) -> list[dict]:
+    """Usual answer time per device over 14 days against the last hour. Under 50 samples there is no baseline."""
+    rows = c.execute(
+        """SELECT a.id, a.name, u.name AS unit,
+                  count(*) FILTER (WHERE s.observed_at < now() - interval '1 hour') AS n,
+                  percentile_cont(0.5) WITHIN GROUP (ORDER BY s.latency_ms) FILTER (WHERE s.observed_at < now() - interval '1 hour') AS usual,
+                  percentile_cont(0.95) WITHIN GROUP (ORDER BY s.latency_ms) FILTER (WHERE s.observed_at < now() - interval '1 hour') AS high,
+                  percentile_cont(0.5) WITHIN GROUP (ORDER BY s.latency_ms) FILTER (WHERE s.observed_at >= now() - interval '1 hour') AS current,
+                  count(*) FILTER (WHERE s.observed_at >= now() - interval '1 hour') AS recent
+           FROM assets a JOIN monitoring_samples s ON s.org_id = a.org_id AND s.asset_id = a.id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id
+           WHERE a.org_id = %(o)s AND s.reachable AND s.latency_ms IS NOT NULL AND s.observed_at > now() - interval '14 days' AND (%(a)s::uuid IS NULL OR a.id = %(a)s)
+           GROUP BY a.id, a.name, u.name ORDER BY a.name""",
+        {"o": org_id, "a": asset},
+    ).fetchall()
+    for r in rows:
+        ready = r["n"] >= NEEDED_SAMPLES
+        r["state"] = "learning" if not ready else "no_recent" if not r["recent"] else "high" if r["current"] > max(r["high"] * 1.5, r["usual"] + 20) else "usual"  # fmt: skip
+    return rows
+
+
+@router.get("/baseline")
+def baseline(member: Member) -> dict:
+    return {"devices": database(lambda c: baselines(c, member.org_id)), "needed": NEEDED_SAMPLES}  # fmt: skip
+
+
+# ---------- change intelligence ----------
+
+
+@router.get("/changes")
+def changes(member: Member, hours: Annotated[int, Query(ge=1, le=72)] = 24, days: Annotated[int, Query(ge=1, le=90)] = 30) -> dict:  # fmt: skip
+    """Changes and what followed on the same device within `hours`. Order in time is not proof of a cause."""
+
+    def work(c):
+        p = {"o": member.org_id, "h": hours, "d": days, "i": member.can("incidents", "view")}  # fmt: skip
+        return c.execute(
+            """WITH made AS (
+                 SELECT 'asset' AS kind, e.asset_id, e.action, e.occurred_at AS at, u.username AS actor FROM asset_events e LEFT JOIN local_accounts u ON u.id = e.actor_id
+                   WHERE e.org_id = %(o)s AND e.occurred_at > now() - make_interval(days => %(d)s)
+                 UNION ALL SELECT 'config', a.asset_id, a.name, a.created_at, u.username FROM control_audits a LEFT JOIN local_accounts u ON u.id = a.created_by
+                   WHERE a.org_id = %(o)s AND a.asset_id IS NOT NULL AND a.created_at > now() - make_interval(days => %(d)s)
+                 UNION ALL SELECT 'dependency', l.source_id, 'linked', l.valid_from, u.username FROM twin_links l LEFT JOIN local_accounts u ON u.id = l.created_by
+                   WHERE l.org_id = %(o)s AND l.valid_from > now() - make_interval(days => %(d)s))
+               SELECT m.kind, m.action, m.at, m.actor, a.id AS asset_id, a.name AS asset,
+                 (SELECT jsonb_agg(jsonb_build_object('kind', 'outage', 'at', x.opened_at, 'minutes', round(extract(epoch FROM x.opened_at - m.at) / 60))) FROM monitoring_alerts x
+                    WHERE x.org_id = %(o)s AND x.asset_id = m.asset_id AND x.opened_at >= m.at AND x.opened_at < m.at + make_interval(hours => %(h)s)) AS outages,
+                 CASE WHEN %(i)s THEN (SELECT jsonb_agg(jsonb_build_object('kind', 'incident', 'id', i.id, 'title', i.title, 'at', i.created_at, 'minutes', round(extract(epoch FROM i.created_at - m.at) / 60))) FROM incidents i
+                    WHERE i.org_id = %(o)s AND i.asset_id = m.asset_id AND i.created_at >= m.at AND i.created_at < m.at + make_interval(hours => %(h)s)) END AS incidents
+               FROM made m JOIN assets a ON a.org_id = %(o)s AND a.id = m.asset_id ORDER BY m.at DESC LIMIT 300""",
+            p,
+        ).fetchall()
+
+    rows = database(work)
+    return {"changes": rows, "followed": sum(bool(r["outages"] or r["incidents"]) for r in rows), "hours": hours}  # fmt: skip
+
+
+# ---------- proactive ----------
+
+
+def signals(c, member) -> list[dict]:
+    org, may, out = member.org_id, member.can, []
+
+    def add(
+        code,
+        subject,
+        priority,
+        confidence,
+        affected,
+        action,
+        link,
+        owner=None,
+        **evidence,
+    ):
+        out.append({"key": f"{code}:{subject}", "code": code, "priority": priority, "confidence": confidence, "affected": affected, "action": action, "link": link, "owner": owner, "evidence": evidence})  # fmt: skip
+
+    rows = passport.live(passport.estate(c, org))
+    if may("monitoring", "view"):
+        try:
+            for x in metrics.query(metrics.available(member), DISK):
+                days = metrics.number(x["value"][1])
+                name = x["metric"].get("name") or x["metric"].get("instance", "?")
+                mount = x["metric"].get("mountpoint", "")
+                add("disk_filling", f"{name}{mount}", 90 if days < 3 else 70, 60, [f"{name} {mount}"], "free_disk", "/dashboards/tpl:storage", days=days)  # fmt: skip
+        except (HTTPException, *metrics.ERRORS):
+            pass  # Prometheus is absent or silent: there is nothing to predict from.
+        quiet = [r for r in rows if r["monitoring"] == "stale"]
+        if quiet:
+            add("quiet_devices", "all", 65, 95, [r["name"] for r in quiet[:10]], "check_collector", "/coverage", n=len(quiet), oldest=min(r["observed_at"] for r in quiet))  # fmt: skip
+        slow = [b for b in baselines(c, org) if b["state"] == "high"]
+        if slow:
+            add("slow_answers", "all", 60 if len(slow) < 3 else 75, 80, [b["name"] for b in slow[:10]], "check_channel", "/insight", n=len(slow), usual=round(median(b["usual"] for b in slow)), current=round(median(b["current"] for b in slow)))  # fmt: skip
+        down = [r for r in rows if r["monitoring"] == "fresh" and r["reachable"] is False]  # fmt: skip
+        for r in down[:20]:
+            add("device_down", r["id"], 85 if (r["criticality"] or 0) >= 3 else 72, 95, [r["name"]], "check_device", f"/passport/{r['id']}", r["owner"], last=r["observed_at"])  # fmt: skip
+    if may("assets", "view"):
+        for r in rows:
+            if r["backup"] is False:
+                add("backup_failed", r["id"], 78, 90 if r["last_backup_at"] else 60, [r["name"]], "check_backup", f"/passport/{r['id']}", r["owner"], last=r["last_backup_at"])  # fmt: skip
+        for i in c.execute("SELECT i.id, i.title, i.kind, i.due_on, u.username AS owner FROM calendar_items i LEFT JOIN local_accounts u ON u.id = i.owner_id WHERE i.org_id = %s AND i.done_at IS NULL AND i.due_on <= current_date + 14", (org,)):  # fmt: skip
+            left = (i["due_on"] - now().date()).days
+            add("due_soon", i["id"], 80 if left <= 2 else 55, 100, [i["title"]], "do_planned", "/calendar", i["owner"], days=left, kind=i["kind"])  # fmt: skip
+    if may("vulnerabilities", "view"):
+        due = c.execute("SELECT v.id, v.title, v.severity, v.due_at, a.name AS asset, u.username AS owner FROM vulnerabilities v LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id LEFT JOIN local_accounts u ON u.id = v.assignee_id WHERE v.org_id = %s AND v.status IN ('open', 'in_progress') AND v.due_at < now() + interval '7 days' ORDER BY v.due_at LIMIT 20", (org,)).fetchall()  # fmt: skip
+        for f in due:
+            late = f["due_at"] < now()
+            add("finding_late" if late else "finding_due", f["id"], min(60 + 8 * RANK[f["severity"]] + (5 if late else 0), 98), 100, [x for x in (f["title"], f["asset"]) if x], "fix_findings", "/vulnerabilities", f["owner"], due=f["due_at"], severity=f["severity"])  # fmt: skip
+    if may("incidents", "view"):
+        for i in c.execute("SELECT id, seq, title, severity, created_at FROM incidents WHERE org_id = %s AND status NOT IN ('resolved', 'closed') AND assignee_id IS NULL AND severity IN ('critical', 'high') ORDER BY created_at LIMIT 10", (org,)):  # fmt: skip
+            add("incident_unowned", i["id"], 95 if i["severity"] == "critical" else 82, 100, [f"#{i['seq']} {i['title']}"], "assign_incident", f"/incidents/{i['id']}", since=i["created_at"], severity=i["severity"])  # fmt: skip
+    if may("siem", "view"):
+        blind = [r for r in detections.inventory(c, org) if r["state"] == "active" and r["status"] == "missing_source"]  # fmt: skip
+        for r in blind[:10]:
+            add("rule_blind", r["id"], 58, 95, [r["title"]], "send_logs", "/detections", r["owner"], fields=", ".join(r["missing_fields"]) or r["category"].get("category", ""))  # fmt: skip
+    if may("datasources", "view"):
+        for r in c.execute("SELECT id, name, last_error, last_ok_at FROM connectors WHERE org_id = %s AND enabled AND failures >= 3", (org,)):  # fmt: skip
+            add("connector_down", r["id"], 62, 95, [r["name"]], "check_connector", "/engine", error=r["last_error"], last=r["last_ok_at"])  # fmt: skip
+    hidden = {r["key"] for r in c.execute("SELECT key FROM advice_state WHERE org_id = %s AND (until IS NULL OR until > now())", (org,))}  # fmt: skip
+    seen: dict[str, dict] = {}
+    for s in out:
+        if s["key"] not in hidden:
+            seen.setdefault(s["key"], s)
+    return sorted(seen.values(), key=lambda s: (-s["priority"], s["key"]))
+
+
+@router.get("/advice")
+def advice(member: Member) -> dict:
+    return {"advice": database(lambda c: signals(c, member)), "engine": "rules", "at": now(), "can_hide": member.can("monitoring", "acknowledge")}  # fmt: skip
+
+
+class Hide(Strict):
+    key: Text(200, 3)
+    days: Annotated[int, Query(ge=1, le=30)] = 1
+
+
+@router.post("/advice/hide", status_code=204)
+def hide(payload: Hide, member: Member) -> None:
+    database(
+        lambda c: c.execute(
+            "INSERT INTO advice_state (org_id, key, state, until, actor_id) VALUES (%s, %s, 'snoozed', now() + make_interval(days => %s), %s) ON CONFLICT (org_id, key) DO UPDATE SET until = EXCLUDED.until, actor_id = EXCLUDED.actor_id, at = now()",
+            (member.org_id, payload.key, payload.days, member.actor_id),
+        )
+    )
+
+
+# ---------- assistant ----------
+
+# intent -> word beginnings in Uzbek (Latin and Cyrillic), Russian and English. Every group of one line must be present.
+INTENTS: dict[str, list[list[str]]] = {
+    "compare": [["taqqos", "solishtir", "таққос", "сравн", "compar", "yesterday", "kecha", "вчера"]],
+    "briefing": [["ma'lumotnoma", "malumotnoma", "hisobot", "маълумотнома", "справк", "отчет", "отчёт", "briefing", "report"]],
+    "charts": [["grafik", "diagramma", "график", "диаграмм", "chart", "graph"]],
+    "impact": [["servis", "xizmat", "сервис", "хизмат", "service"], ["ta'sir", "tasir", "uzil", "таъсир", "влия", "отказ", "impact", "outage", "fail"]],
+    "outages": [["internet", "интернет", "aloqa", "связ", "uzil", "обрыв", "outage", "offline", "disconnect"], ["filial", "филиал", "internet", "интернет", "branch", "qurilma", "устройств", "device"]],
+    "silent": [["log", "лог", "журнал"], ["kelma", "yo'q", "yoq", "bermay", "yubormay", "не ", "нет", "келма", "not ", "missing", "no ", "silent", "stopped"]],
+    "incidents": [["incident", "insident", "инцидент", "ҳодиса"]],
+    "coverage": [["qamrov", "қамров", "покрыт", "охват", "coverage"]],
+    "backup": [["backup", "bekap", "zaxira", "бэкап", "резерв", "захира"]],
+    "score": [["ball", "score", "балл", "оценк", "baho", "posture"]],
+    "findings": [["topilma", "zaiflik", "kamchilik", "уязвим", "находк", "заифлик", "finding", "vulnerab"]],
+    "attackers": [["hujum", "ҳужум", "атак", "attack"]],
+    "advice": [["tavsiya", "nima qil", "совет", "рекоменд", "что делать", "advice", "recommend", "what should"]],
+    "summary": [["24", "sodir", "nima bo'l", "nimalar", "содир", "произош", "случил", "happen", "bugun", "сегодня", "today"]],
+    "devices": [["qurilma", "holat", "server", "устройств", "состоян", "сервер", "қурилма", "device", "status", "fortigate"]],
+}  # fmt: skip
+SAY = {
+    "summary": ("So‘nggi 24 soat: {attacks} ta hujum hodisasi, {incidents} ta yangi incident, {down} ta uzilish. Hozir {offline} ta qurilma javob bermayapti.", "За 24 часа: событий атак {attacks}, новых инцидентов {incidents}, обрывов {down}. Сейчас не отвечают устройств: {offline}.", "Last 24 hours: {attacks} attack events, {incidents} new incidents, {down} outages. {offline} devices do not answer now."),
+    "outages": ("So‘nggi 7 kunda {n} ta uzilish qayd etilgan.", "За 7 дней зафиксировано обрывов: {n}.", "{n} outages were recorded in the last 7 days."),
+    "silent": ("{n} ta qurilmadan so‘nggi 24 soatda log kelmagan.", "Устройств без журналов за 24 часа: {n}.", "{n} devices sent no logs in the last 24 hours."),
+    "devices": ("{total} ta qurilma topildi: {up} tasi ishlayapti, {down} tasi javob bermayapti, {unknown} tasi tekshirilmagan.", "Найдено устройств: {total}. Работают {up}, не отвечают {down}, не проверены {unknown}.", "{total} devices found: {up} up, {down} not answering, {unknown} not checked."),
+    "incidents": ("Yopilmagan incidentlar: {n} ta, shundan kritik: {critical} ta.", "Незакрытых инцидентов: {n}, из них критических: {critical}.", "{n} incidents are open, {critical} of them critical."),
+    "coverage": ("Monitoring qamrovi {percent}%: {assets} ta ma’lum qurilmadan {monitored} tasi kuzatilyapti. Ro‘yxatda yo‘q qurilmalar bu hisobga kirmaydi.", "Покрытие мониторингом {percent}%: под наблюдением {monitored} из {assets} известных устройств. Незарегистрированные устройства не учтены.", "Monitoring coverage is {percent}%: {monitored} of {assets} known devices are watched. Unregistered devices are not counted."),
+    "backup": ("Zaxira nusxasi muvaffaqiyatsiz: {bad} ta. Ma’lumoti yo‘q: {unknown} ta server.", "Неудачное резервное копирование: {bad}. Нет сведений: {unknown}.", "Failed backups: {bad}. Servers without information: {unknown}."),
+    "impact": ("Xizmatlarni to‘xtatib qo‘yadigan yagona nuqtalar: {n} ta.", "Единых точек отказа: {n}.", "{n} single points of failure can stop a service."),
+    "compare": ("So‘nggi 24 soat undan oldingi 24 soat bilan solishtirildi.", "Последние 24 часа сравнены с предыдущими 24 часами.", "The last 24 hours compared with the 24 hours before."),
+    "score": ("Umumiy xavfsizlik bali: {score}. Har bir ball qanday chiqqani Ballar sahifasida yozilgan.", "Общая оценка безопасности: {score}. Как она получена, показано на странице оценок.", "Overall security score: {score}. The scores page shows how each figure is made."),
+    "findings": ("Ochiq topilmalar: {n} ta, muddati o‘tgani: {late} ta.", "Открытых находок: {n}, просрочено: {late}.", "{n} findings are open, {late} are overdue."),
+    "attackers": ("So‘nggi 24 soatda eng faol manbalar. Manzil hujumchining shaxsini bildirmaydi.", "Самые активные источники за 24 часа. Адрес не указывает на личность атакующего.", "Most active sources in 24 hours. An address does not identify a person."),
+    "advice": ("Hozir e’tibor talab qiladigan {n} ta holat bor.", "Требуют внимания: {n}.", "{n} things need attention now."),
+    "briefing": ("Ma’lumotnoma Hisobotlar bo‘limida tuziladi va tasdiqdan o‘tadi. So‘nggi 24 soat raqamlari quyida.", "Справка создаётся в разделе отчётов и проходит утверждение. Ниже цифры за 24 часа.", "The briefing is made and approved under Reports. The figures of the last 24 hours are below."),
+    "charts": ("So‘nggi 7 kun, kunlar bo‘yicha.", "За 7 дней по дням.", "The last 7 days, day by day."),
+    "address": ("{v} manzili bo‘yicha yozuvlar tergov sahifasida ochiladi.", "Записи по адресу {v} открываются на странице расследования.", "Records about {v} open on the investigation page."),
+    "none": ("Bu savolga mos tayyor javob topilmadi. Men faqat Nazar’dagi ma’lumot bo‘yicha quyidagi mavzularga javob beraman.", "Готового ответа на этот вопрос нет. Я отвечаю по данным Nazar на темы ниже.", "There is no prepared answer to this. I answer from the data in Nazar on the subjects below."),
+    "no_right": ("Bu ma’lumotni ko‘rishga ruxsatingiz yo‘q.", "У вас нет права видеть эти данные.", "You do not have the right to see this data."),
+    "no_data": ("Javob berish uchun ma’lumot yetarli emas.", "Для ответа недостаточно данных.", "There is not enough data to answer."),
+}  # fmt: skip
+AT = {"uz": 0, "ru": 1, "en": 2}
+NEEDS = {"summary": "monitoring", "outages": "monitoring", "silent": "assets", "devices": "assets", "incidents": "incidents", "coverage": "monitoring", "backup": "assets", "impact": "topology", "compare": "monitoring", "score": "monitoring", "findings": "vulnerabilities", "attackers": "siem", "advice": "overview", "briefing": "overview", "charts": "monitoring"}  # fmt: skip
+
+
+def intent(question: str) -> str:
+    text = " " + re.sub(r"[‘’ʻʼ`´]", "'", question.lower()) + " "
+    if re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", text):
+        return "address"
+    for name, groups in INTENTS.items():
+        if all(any(w in text for w in group) for group in groups):
+            return name
+    return "none"
+
+
+class Question(Strict):
+    question: Text(500, 2)
+    language: Literal["uz", "ru", "en"] = "uz"
+
+
+def period(c, org_id, start: int, end: int) -> dict:
+    """Counts between `start` and `end` hours ago."""
+    return c.execute(
+        """SELECT (SELECT count(*) FROM security_events WHERE org_id = %(o)s AND family = 'attack' AND occurred_at >= now() - make_interval(hours => %(a)s) AND occurred_at < now() - make_interval(hours => %(z)s)) AS attacks,
+                  (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND created_at >= now() - make_interval(hours => %(a)s) AND created_at < now() - make_interval(hours => %(z)s)) AS incidents,
+                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND opened_at >= now() - make_interval(hours => %(a)s) AND opened_at < now() - make_interval(hours => %(z)s)) AS down,
+                  (SELECT count(*) FROM vulnerabilities WHERE org_id = %(o)s AND first_seen >= now() - make_interval(hours => %(a)s) AND first_seen < now() - make_interval(hours => %(z)s)) AS findings""",
+        {"o": org_id, "a": start, "z": end},
+    ).fetchone()
+
+
+def visible(member, counts: dict) -> dict:
+    need = {"attacks": "siem", "incidents": "incidents", "down": "monitoring", "findings": "vulnerabilities"}  # fmt: skip
+    return {k: v if member.can(need[k], "view") else None for k, v in counts.items()}
+
+
+def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
+    """(values for the sentence, blocks, page to open)."""
+    org = member.org_id
+    many = lambda sql, *a: c.execute(sql, (org, *a)).fetchall()  # noqa: E731
+    table = lambda rows, *cols: {"kind": "table", "columns": list(cols), "rows": [{k: r[k] for k in cols} for r in rows[:20]], "total": len(rows)}  # noqa: E731  # fmt: skip
+    if name in ("summary", "briefing", "compare"):
+        a, b = visible(member, period(c, org, 24, 0)), visible(member, period(c, org, 48, 24))  # fmt: skip
+        off = sum(r["reachable"] is False for r in passport.live(passport.estate(c, org)))  # fmt: skip
+        rows = [{"figure": k, "now": a[k], "before": b[k]} for k in a if a[k] is not None]  # fmt: skip
+        return {**{k: "—" if v is None else v for k, v in a.items()}, "offline": off}, [table(rows, "figure", "now", "before")], "/briefings" if name == "briefing" else "/insight"  # fmt: skip
+    if name == "outages":
+        rows = many("SELECT coalesce(u.name, '—') AS unit, m.device_name AS device, count(*) AS count, max(m.opened_at) AS last FROM monitoring_alerts m LEFT JOIN assets a ON a.org_id = m.org_id AND a.id = m.asset_id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id WHERE m.org_id = %s AND m.opened_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 3 DESC")  # fmt: skip
+        return {"n": sum(r["count"] for r in rows)}, [table(rows, "unit", "device", "count", "last")], "/alerts"  # fmt: skip
+    if name in ("silent", "devices", "backup", "coverage"):
+        rows = passport.live(passport.estate(c, org))
+        if name == "coverage":
+            seen = sum(r["monitoring"] == "fresh" for r in rows)
+            if not rows:
+                raise LookupError
+            missing = [r for r in rows if r["monitoring"] != "fresh"]
+            return {"percent": round(100 * seen / len(rows)), "assets": len(rows), "monitored": seen}, [table(missing, "name", "address", "monitoring")], "/coverage"  # fmt: skip
+        if name == "silent":
+            quiet = [{**r, "last": r["last_log_at"]} for r in rows if r["logging"] != "fresh"]  # fmt: skip
+            return {"n": len(quiet)}, [table(quiet, "name", "address", "last")], "/coverage"  # fmt: skip
+        if name == "backup":
+            servers = [r for r in rows if r["kind"] in coverage.ENDPOINT_KINDS and r["backup_required"] is not False]  # fmt: skip
+            bad, unknown = [r for r in servers if r["backup"] is False], [r for r in servers if r["backup"] is None]  # fmt: skip
+            listed = [{"name": r["name"], "address": r["address"], "backup": "failed" if r["backup"] is False else "unknown"} for r in bad + unknown]  # fmt: skip
+            return {"bad": len(bad), "unknown": len(unknown)}, [table(listed, "name", "address", "backup")], "/coverage"  # fmt: skip
+        words = [w for w in re.findall(r"[a-z0-9][\w-]{3,}", question.lower())]
+        hit = [r for r in rows if any(w.startswith(r["name"].lower().split("-")[0]) and len(r["name"].split("-")[0]) > 3 for w in words)]  # fmt: skip
+        rows = hit or rows
+        status = {True: "online", False: "offline", None: "unknown"}
+        listed = [{"name": r["name"], "address": r["address"], "status": status[r["reachable"]], "last": r["observed_at"]} for r in rows]  # fmt: skip
+        listed.sort(key=lambda r: ("offline", "unknown", "online").index(r["status"]))
+        count = lambda v: sum(r["status"] == v for r in listed)  # noqa: E731
+        return {"total": len(rows), "up": count("online"), "down": count("offline"), "unknown": count("unknown")}, [table(listed, "name", "address", "status", "last")], "/passport"  # fmt: skip
+    if name == "incidents":
+        rows = many("SELECT '#' || seq AS id, title, severity, status, created_at AS since FROM incidents WHERE org_id = %s AND status NOT IN ('resolved', 'closed') ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at")  # fmt: skip
+        return {"n": len(rows), "critical": sum(r["severity"] == "critical" for r in rows)}, [table(rows, "id", "title", "severity", "status", "since")], "/incidents"  # fmt: skip
+    if name == "findings":
+        rows = many("SELECT title, severity, status, due_at AS due, due_at < now() AS late FROM vulnerabilities WHERE org_id = %s AND status IN ('open', 'in_progress') ORDER BY due_at")  # fmt: skip
+        return {"n": len(rows), "late": sum(r["late"] for r in rows)}, [table(rows, "title", "severity", "status", "due")], "/vulnerabilities"  # fmt: skip
+    if name == "attackers":
+        rows = many("SELECT host(src_ip) AS address, max(src_country) AS country, count(*) AS count, max(occurred_at) AS last FROM security_events WHERE org_id = %s AND family = 'attack' AND src_ip IS NOT NULL AND occurred_at > now() - interval '24 hours' GROUP BY 1 ORDER BY 3 DESC LIMIT 10")  # fmt: skip
+        if not rows:
+            raise LookupError
+        return {}, [table(rows, "address", "country", "count", "last")], "/siem"
+    if name == "impact":
+        m = twin.model(c, org)
+        rows = [{"name": s["name"], "kind": s["kind"], "services": ", ".join(s["services"])} for s in twin.single_points(m)]  # fmt: skip
+        if not any(n["kind"] in twin.BUSINESS for n in m["nodes"].values()):
+            raise LookupError
+        return {"n": len(rows)}, [table(rows, "name", "kind", "services")], "/twin"
+    if name == "score":
+        _, every = coverage.everything(c, org)
+        rows = [{"score": k, "value": v["score"], "confidence": v["confidence"]} for k, v in every.items()]  # fmt: skip
+        return {"score": every["overall"]["score"] if every["overall"]["score"] is not None else "—"}, [table(rows, "score", "value", "confidence")], "/scores"  # fmt: skip
+    if name == "advice":
+        rows = signals(c, member)
+        listed = [{"priority": r["priority"], "code": r["code"], "affected": ", ".join(r["affected"])} for r in rows]  # fmt: skip
+        return {"n": len(rows)}, [table(listed, "priority", "code", "affected")], "/insight"  # fmt: skip
+    # charts
+    blocks = []
+    for key, module, sql in (
+        ("attacks", "siem", "SELECT count(*) FROM security_events e WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.occurred_at >= d AND e.occurred_at < d + interval '1 day'"),
+        ("down", "monitoring", "SELECT count(*) FROM monitoring_alerts e WHERE e.org_id = %(o)s AND e.opened_at >= d AND e.opened_at < d + interval '1 day'"),
+        ("incidents", "incidents", "SELECT count(*) FROM incidents e WHERE e.org_id = %(o)s AND e.created_at >= d AND e.created_at < d + interval '1 day'"),
+    ):  # fmt: skip
+        if member.can(module, "view"):
+            rows = c.execute(f"SELECT d::date AS day, ({sql}) AS value FROM generate_series(date_trunc('day', now()) - interval '6 days', date_trunc('day', now()), interval '1 day') d", {"o": org}).fetchall()  # fmt: skip
+            blocks.append({"kind": "chart", "figure": key, "points": rows})
+    return {}, blocks, "/insight"
+
+
+@router.post("/ask")
+def ask(payload: Question, member: Member) -> dict:
+    name, at = intent(payload.question), AT[payload.language]
+    base = {"intent": name, "engine": "rules", "at": now(), "blocks": [], "link": None}
+    if name == "address":
+        value = re.search(r"\d{1,3}(\.\d{1,3}){3}", payload.question)[0]
+        return {**base, "text": SAY["address"][at].format(v=value), "link": f"/investigate?kind=ip&value={value}"}  # fmt: skip
+    if name == "none":
+        return {**base, "text": SAY["none"][at], "subjects": [k for k in INTENTS if member.can(NEEDS[k], "view")]}  # fmt: skip
+    if not member.can(NEEDS[name], "view"):
+        return {**base, "text": SAY["no_right"][at]}
+    try:
+        values, blocks, link = database(lambda c: answer(c, member, name, payload.question))  # fmt: skip
+    except LookupError:
+        return {**base, "text": SAY["no_data"][at]}
+    return {**base, "text": SAY[name][at].format(**values), "blocks": blocks, "link": link}  # fmt: skip
+
+
+@router.get("/device/{asset_id}")
+def device(asset_id: UUID, member: Member) -> dict:
+    def work(c):
+        one(c, "assets", member.org_id, asset_id)
+        return {"baseline": next(iter(baselines(c, member.org_id, asset_id)), None)}
+
+    return database(work)

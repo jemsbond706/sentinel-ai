@@ -57,6 +57,20 @@ from .intel_api import router as intel_router
 from .kb_api import router as kb_router
 from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
+from . import (
+    briefing,
+    casework,
+    coverage,
+    detections,
+    engine,
+    healing,
+    insight,
+    investigate,
+    mfa,
+    passport,
+    purple,
+    twin,
+)
 from .storage import connect_postgres, connect_redis
 
 app = FastAPI(title="Nazar", lifespan=lifespan)
@@ -127,6 +141,9 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
+for module in (passport, coverage, twin, detections, purple, investigate, casework, engine, healing, insight, briefing, mfa):  # fmt: skip
+    app.include_router(module.router)
+app.include_router(engine.ingest_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -167,6 +184,21 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/datasources",
             "/iam",
             "/approvals",
+            "/passport",
+            "/coverage",
+            "/twin",
+            "/detections",
+            "/investigations",
+            "/evidence",
+            "/lessons",
+            "/handovers",
+            "/calendar",
+            "/engine",
+            "/ingest",
+            "/healing",
+            "/insight",
+            "/briefings",
+            "/auth/mfa",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

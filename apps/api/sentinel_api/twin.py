@@ -147,9 +147,7 @@ def single_points(m: dict) -> list[dict]:
         hit = [
             n
             for n, s in spread(need, users, {node: "down"}).items()
-            if n != node
-            and s["state"] == "down"
-            and m["nodes"][n]["kind"] in BUSINESS
+            if n != node and s["state"] == "down" and m["nodes"][n]["kind"] in BUSINESS
         ]
         if hit:
             out.append({"id": node, "name": m["nodes"][node]["name"], "kind": m["nodes"][node]["kind"],
@@ -450,16 +448,52 @@ def neighbours(c, member, kind: str, value: str, hours: int) -> dict:
         if a["owner_id"]:
             link(me, add("user", a["owner"], a["owner"]), "managed_by", "passport", a["updated_at"])  # fmt: skip
         if may("incidents", "view"):
-            for r in many("SELECT id, seq, title, severity, status, created_at FROM incidents WHERE org_id = %(o)s AND asset_id = %(v)s ORDER BY created_at DESC LIMIT %(l)s"):
-                link(add("incident", r["id"], f"#{r['seq']} {r['title']}", severity=r["severity"], sub=r["status"]), me, "affected_by", "incidents", r["created_at"])
+            for r in many(
+                "SELECT id, seq, title, severity, status, created_at FROM incidents WHERE org_id = %(o)s AND asset_id = %(v)s ORDER BY created_at DESC LIMIT %(l)s"
+            ):
+                link(
+                    add(
+                        "incident",
+                        r["id"],
+                        f"#{r['seq']} {r['title']}",
+                        severity=r["severity"],
+                        sub=r["status"],
+                    ),
+                    me,
+                    "affected_by",
+                    "incidents",
+                    r["created_at"],
+                )
         if may("vulnerabilities", "view"):
-            for r in many("SELECT id, title, severity, status, first_seen FROM vulnerabilities WHERE org_id = %(o)s AND asset_id = %(v)s ORDER BY first_seen DESC LIMIT %(l)s"):
-                link(add("finding", r["id"], r["title"], severity=r["severity"], sub=r["status"]), me, "observed_on", "vulnerabilities", r["first_seen"])
+            for r in many(
+                "SELECT id, title, severity, status, first_seen FROM vulnerabilities WHERE org_id = %(o)s AND asset_id = %(v)s ORDER BY first_seen DESC LIMIT %(l)s"
+            ):
+                link(
+                    add(
+                        "finding",
+                        r["id"],
+                        r["title"],
+                        severity=r["severity"],
+                        sub=r["status"],
+                    ),
+                    me,
+                    "observed_on",
+                    "vulnerabilities",
+                    r["first_seen"],
+                )
         if may("siem", "view"):
             p["n"] = a["name"]
             for r in many("""SELECT host(src_ip) AS ip, count(*) AS n, max(occurred_at) AS last, max(name) AS name FROM security_events
                 WHERE org_id = %(o)s AND src_ip IS NOT NULL AND occurred_at > now() - make_interval(hours => %(h)s) AND lower(device) = lower(%(n)s) GROUP BY 1 ORDER BY 2 DESC LIMIT 15"""):
-                link(add("ip", r["ip"], r["ip"]), me, "observed_on", "security events", r["last"], 90, f"{r['n']} × {r['name']}")
+                link(
+                    add("ip", r["ip"], r["ip"]),
+                    me,
+                    "observed_on",
+                    "security events",
+                    r["last"],
+                    90,
+                    f"{r['n']} × {r['name']}",
+                )
     if kind in ("asset", "service"):
         for r in many("""SELECT l.source_id = %(v)s AS mine, l.confidence, l.evidence, l.valid_from, n.id AS part, n.name AS part_name, n.kind AS part_kind, a.id AS asset, a.name AS asset_name, a.kind AS asset_kind
             FROM twin_links l LEFT JOIN twin_nodes n ON n.org_id = l.org_id AND n.id = CASE WHEN l.source_id = %(v)s THEN l.target_id ELSE l.source_id END
@@ -471,7 +505,9 @@ def neighbours(c, member, kind: str, value: str, hours: int) -> dict:
             here = f"{kind}:{p['v']}"
             link(*((here, them) if r["mine"] else (them, here)), "depends_on", "digital twin", r["valid_from"], r["confidence"], r["evidence"])  # fmt: skip
     if kind == "service":
-        rows = many("SELECT n.id, n.name, n.kind, o.username AS owner, n.updated_at FROM twin_nodes n LEFT JOIN local_accounts o ON o.id = n.owner_id WHERE n.org_id = %(o)s AND n.id = %(v)s")
+        rows = many(
+            "SELECT n.id, n.name, n.kind, o.username AS owner, n.updated_at FROM twin_nodes n LEFT JOIN local_accounts o ON o.id = n.owner_id WHERE n.org_id = %(o)s AND n.id = %(v)s"
+        )
         if not rows:
             raise fail(404, "not_found")
         me = add("service", rows[0]["id"], rows[0]["name"], sub=rows[0]["kind"])
@@ -480,21 +516,53 @@ def neighbours(c, member, kind: str, value: str, hours: int) -> dict:
     if kind == "ip":
         me = add("ip", value, value)
         try:
-            for r in many("SELECT id, name, kind FROM assets WHERE org_id = %(o)s AND address = %(v)s::inet"):
-                link(add("asset", r["id"], r["name"], sub=r["kind"]), me, "has_address", "inventory")
+            for r in many(
+                "SELECT id, name, kind FROM assets WHERE org_id = %(o)s AND address = %(v)s::inet"
+            ):
+                link(
+                    add("asset", r["id"], r["name"], sub=r["kind"]),
+                    me,
+                    "has_address",
+                    "inventory",
+                )
         except Exception as error:  # a text that is not an address
             raise fail(422, "invalid") from error
-        for r in many("SELECT kind, label, confidence, last_seen FROM org_indicators WHERE org_id = %(o)s AND kind = 'ip' AND value = %(v)s"):
-            link(me, add("indicator", value, r["label"] or value), "related_to", "threat intelligence", r["last_seen"], r["confidence"] or 50)
+        for r in many(
+            "SELECT kind, label, confidence, last_seen FROM org_indicators WHERE org_id = %(o)s AND kind = 'ip' AND value = %(v)s"
+        ):
+            link(
+                me,
+                add("indicator", value, r["label"] or value),
+                "related_to",
+                "threat intelligence",
+                r["last_seen"],
+                r["confidence"] or 50,
+            )
         if may("siem", "view"):
             for r in many("""SELECT e.device, a.id, max(a.name) AS name, max(a.kind) AS kind, count(*) AS n, max(e.occurred_at) AS last, max(e.name) AS what FROM security_events e
                 LEFT JOIN assets a ON a.org_id = e.org_id AND lower(a.name) = lower(e.device)
                 WHERE e.org_id = %(o)s AND e.src_ip = %(v)s::inet AND e.occurred_at > now() - make_interval(hours => %(h)s) AND e.device IS NOT NULL GROUP BY 1, 2 ORDER BY 5 DESC LIMIT %(l)s"""):
                 if r["id"]:
-                    link(me, add("asset", r["id"], r["name"], sub=r["kind"]), "observed_on", "security events", r["last"], 90, f"{r['n']} × {r['what']}")
+                    link(
+                        me,
+                        add("asset", r["id"], r["name"], sub=r["kind"]),
+                        "observed_on",
+                        "security events",
+                        r["last"],
+                        90,
+                        f"{r['n']} × {r['what']}",
+                    )
             for r in many("""SELECT host(dst_ip) AS ip, count(*) AS n, max(occurred_at) AS last FROM security_events WHERE org_id = %(o)s AND src_ip = %(v)s::inet AND dst_ip IS NOT NULL
                 AND occurred_at > now() - make_interval(hours => %(h)s) GROUP BY 1 ORDER BY 2 DESC LIMIT 15"""):
-                link(me, add("ip", r["ip"], r["ip"]), "connected_to", "security events", r["last"], 90, str(r["n"]))
+                link(
+                    me,
+                    add("ip", r["ip"], r["ip"]),
+                    "connected_to",
+                    "security events",
+                    r["last"],
+                    90,
+                    str(r["n"]),
+                )
     if kind == "incident":
         if not may("incidents", "view"):
             raise fail(403, "permission_denied")
@@ -503,11 +571,29 @@ def neighbours(c, member, kind: str, value: str, hours: int) -> dict:
         if not rows:
             raise fail(404, "not_found")
         r = rows[0]
-        me = add("incident", r["id"], f"#{r['seq']} {r['title']}", severity=r["severity"], sub=r["status"])
+        me = add(
+            "incident",
+            r["id"],
+            f"#{r['seq']} {r['title']}",
+            severity=r["severity"],
+            sub=r["status"],
+        )
         if r["asset"]:
-            link(me, add("asset", r["asset"], r["asset_name"], sub=r["asset_kind"]), "affected_by", "incidents", r["created_at"])
+            link(
+                me,
+                add("asset", r["asset"], r["asset_name"], sub=r["asset_kind"]),
+                "affected_by",
+                "incidents",
+                r["created_at"],
+            )
         if r["who"]:
-            link(me, add("user", r["who"], r["who"]), "assigned_to", "incidents", r["created_at"])
+            link(
+                me,
+                add("user", r["who"], r["who"]),
+                "assigned_to",
+                "incidents",
+                r["created_at"],
+            )
         for t in r["techniques"]:
             link(me, add("technique", t, t), "related_to", "analyst", r["created_at"])
     if kind == "finding":
@@ -518,23 +604,68 @@ def neighbours(c, member, kind: str, value: str, hours: int) -> dict:
         if not rows:
             raise fail(404, "not_found")
         r = rows[0]
-        me = add("finding", r["id"], r["title"], severity=r["severity"], sub=r["status"])
+        me = add(
+            "finding", r["id"], r["title"], severity=r["severity"], sub=r["status"]
+        )
         if r["asset"]:
-            link(me, add("asset", r["asset"], r["asset_name"], sub=r["asset_kind"]), "observed_on", "vulnerabilities", r["first_seen"])
+            link(
+                me,
+                add("asset", r["asset"], r["asset_name"], sub=r["asset_kind"]),
+                "observed_on",
+                "vulnerabilities",
+                r["first_seen"],
+            )
         if r["who"]:
-            link(me, add("user", r["who"], r["who"]), "assigned_to", "vulnerabilities", r["first_seen"])
+            link(
+                me,
+                add("user", r["who"], r["who"]),
+                "assigned_to",
+                "vulnerabilities",
+                r["first_seen"],
+            )
     if kind == "user":
         me = add("user", value, value)
-        for r in many("SELECT a.id, a.name, a.kind, d.updated_at FROM asset_details d JOIN local_accounts u ON u.id = d.owner_id JOIN assets a ON a.org_id = d.org_id AND a.id = d.asset_id WHERE d.org_id = %(o)s AND u.username = %(v)s LIMIT %(l)s"):
-            link(add("asset", r["id"], r["name"], sub=r["kind"]), me, "managed_by", "passport", r["updated_at"])
+        for r in many(
+            "SELECT a.id, a.name, a.kind, d.updated_at FROM asset_details d JOIN local_accounts u ON u.id = d.owner_id JOIN assets a ON a.org_id = d.org_id AND a.id = d.asset_id WHERE d.org_id = %(o)s AND u.username = %(v)s LIMIT %(l)s"
+        ):
+            link(
+                add("asset", r["id"], r["name"], sub=r["kind"]),
+                me,
+                "managed_by",
+                "passport",
+                r["updated_at"],
+            )
         if may("incidents", "view"):
-            for r in many("SELECT i.id, i.seq, i.title, i.severity, i.status, i.created_at FROM incidents i JOIN local_accounts u ON u.id = i.assignee_id WHERE i.org_id = %(o)s AND u.username = %(v)s ORDER BY i.created_at DESC LIMIT %(l)s"):
-                link(add("incident", r["id"], f"#{r['seq']} {r['title']}", severity=r["severity"], sub=r["status"]), me, "assigned_to", "incidents", r["created_at"])
+            for r in many(
+                "SELECT i.id, i.seq, i.title, i.severity, i.status, i.created_at FROM incidents i JOIN local_accounts u ON u.id = i.assignee_id WHERE i.org_id = %(o)s AND u.username = %(v)s ORDER BY i.created_at DESC LIMIT %(l)s"
+            ):
+                link(
+                    add(
+                        "incident",
+                        r["id"],
+                        f"#{r['seq']} {r['title']}",
+                        severity=r["severity"],
+                        sub=r["status"],
+                    ),
+                    me,
+                    "assigned_to",
+                    "incidents",
+                    r["created_at"],
+                )
     if kind == "unit":
-        rows = many("SELECT id, name FROM org_units WHERE org_id = %(o)s AND id = %(v)s")
+        rows = many(
+            "SELECT id, name FROM org_units WHERE org_id = %(o)s AND id = %(v)s"
+        )
         if not rows:
             raise fail(404, "not_found")
         me = add("unit", rows[0]["id"], rows[0]["name"])
-        for r in many("SELECT id, name, kind FROM assets WHERE org_id = %(o)s AND unit_id = %(v)s ORDER BY name LIMIT %(l)s"):
-            link(add("asset", r["id"], r["name"], sub=r["kind"]), me, "belongs_to", "inventory")
+        for r in many(
+            "SELECT id, name, kind FROM assets WHERE org_id = %(o)s AND unit_id = %(v)s ORDER BY name LIMIT %(l)s"
+        ):
+            link(
+                add("asset", r["id"], r["name"], sub=r["kind"]),
+                me,
+                "belongs_to",
+                "inventory",
+            )
     return {"nodes": list(nodes.values()), "edges": edges, "limit": GRAPH_LIMIT}

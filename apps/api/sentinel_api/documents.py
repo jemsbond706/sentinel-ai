@@ -93,9 +93,7 @@ def pdf(doc: dict) -> bytes:
     head = ParagraphStyle(
         "head", parent=body, fontName="Nazar-Bold", fontSize=13, leading=17, spaceBefore=10, keepWithNext=1,
     )  # fmt: skip
-    title = ParagraphStyle(
-        "title", parent=head, fontSize=18, leading=23, spaceBefore=0
-    )
+    title = ParagraphStyle("title", parent=head, fontSize=18, leading=23, spaceBefore=0)
 
     def words(value, style):
         return Paragraph(escape(cell(value)).replace("\n", "<br/>"), style)

@@ -1,0 +1,90 @@
+{
+ "id": "nazar.suricata-eve",
+ "name": "Suricata EVE",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "ids",
+ "docs": "Forward the lines of eve.json; only event_type alert is kept.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "only": {
+  "path": "event_type",
+  "is": "alert"
+ },
+ "map": {
+  "time": {
+   "path": "timestamp"
+  },
+  "severity": {
+   "path": "alert.severity",
+   "map": {
+    "1": "high",
+    "2": "medium",
+    "3": "low"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "alert.signature"
+  },
+  "category": {
+   "value": "ids"
+  },
+  "device": {
+   "path": "host"
+  },
+  "src_ip": {
+   "path": "src_ip"
+  },
+  "dst_ip": {
+   "path": "dest_ip"
+  },
+  "src_port": {
+   "path": "src_port"
+  },
+  "dst_port": {
+   "path": "dest_port"
+  },
+  "action": {
+   "path": "alert.action"
+  },
+  "message": {
+   "path": "alert.category"
+  },
+  "vendor": {
+   "value": "Suricata"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "timestamp": "2026-01-02T03:04:05.123456+0000",
+   "event_type": "alert",
+   "src_ip": "203.0.113.9",
+   "src_port": 4000,
+   "dest_ip": "192.0.2.10",
+   "dest_port": 443,
+   "alert": {
+    "severity": 1,
+    "signature": "ET TEST",
+    "action": "allowed",
+    "category": "Test"
+   }
+  },
+  "expect": {
+   "severity": "high",
+   "dst_port": 443,
+   "action": "allowed"
+  }
+ }
+}

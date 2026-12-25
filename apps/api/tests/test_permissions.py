@@ -51,6 +51,7 @@ class Coverage(unittest.TestCase):
                 "/auth/logout",
                 "/health",
                 "/health/ready",
+                "/ingest/{connector_id}",
                 "/collector-agent/enroll",
                 "/collector-agent/tasks",
                 "/collector-agent/results",

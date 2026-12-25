@@ -1,0 +1,114 @@
+{
+ "id": "nazar.cef",
+ "name": "CEF",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "One CEF record per line (ArcSight and most firewalls).",
+ "mode": "webhook",
+ "format": "cef",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "externalId"
+  },
+  "time": {
+   "first": [
+    "rt",
+    "end",
+    "start"
+   ]
+  },
+  "severity": {
+   "path": "_severity",
+   "map": {
+    "Low": "low",
+    "Medium": "medium",
+    "High": "high",
+    "Very-High": "critical",
+    "Unknown": "information"
+   },
+   "ranges": [
+    [
+     9,
+     "critical"
+    ],
+    [
+     7,
+     "high"
+    ],
+    [
+     4,
+     "medium"
+    ],
+    [
+     1,
+     "low"
+    ],
+    [
+     0,
+     "information"
+    ]
+   ]
+  },
+  "name": {
+   "path": "_name"
+  },
+  "category": {
+   "path": "cat",
+   "default": "cef"
+  },
+  "device": {
+   "first": [
+    "dvchost",
+    "dvc"
+   ]
+  },
+  "src_ip": {
+   "path": "src"
+  },
+  "dst_ip": {
+   "path": "dst"
+  },
+  "src_port": {
+   "path": "spt"
+  },
+  "dst_port": {
+   "path": "dpt"
+  },
+  "subject": {
+   "first": [
+    "suser",
+    "duser"
+   ]
+  },
+  "action": {
+   "path": "act"
+  },
+  "message": {
+   "path": "msg"
+  },
+  "vendor": {
+   "path": "_vendor"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": "CEF:0|Acme|FW|1.0|100|Port scan \\| test|8|src=203.0.113.9 dst=192.0.2.10 dpt=22 act=blocked msg=many ports seen",
+  "expect": {
+   "severity": "high",
+   "name": "Port scan | test",
+   "dst_port": 22,
+   "message": "many ports seen"
+  }
+ }
+}

@@ -126,7 +126,9 @@ def board(c, member) -> dict:
         units.setdefault((f["asset"] or {}).get("unit") or "", []).append(f)
     total = sum(WEIGHT[f["severity"]] for f in every if f["status"] != "false_positive")
     # Accepting a risk does not remove it.
-    left = sum(WEIGHT[f["severity"]] for f in every if f["status"] in (*OPEN, "accepted"))
+    left = sum(
+        WEIGHT[f["severity"]] for f in every if f["status"] in (*OPEN, "accepted")
+    )
     audits = c.execute(
         "SELECT name, control_kind, verdict, score, created_at FROM control_audits WHERE org_id = %s ORDER BY created_at DESC LIMIT 20",
         (member.org_id,),

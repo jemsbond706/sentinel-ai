@@ -370,5 +370,3 @@ def set_weights(payload: WeightsInput, member: Member) -> None:
         )
     )
     log(member, "security", "scores.weights", "Score weights changed", level="security")
-
-
