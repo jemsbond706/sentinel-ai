@@ -70,6 +70,23 @@ class PanelTests(unittest.TestCase):
         )
 
 
+class ExportedNameTests(unittest.TestCase):
+    def test_a_service_keeps_its_name_when_the_target_has_one_too(self):
+        rows = [
+            ({"instance": "a:9100", "name": "db", "exported_name": n}, "1")
+            for n in ("ssh.service", "tmp.mount")
+        ]
+        with (
+            mock.patch.object(metrics, "available", return_value="http://prom"),
+            mock.patch.object(metrics, "query", return_value=vector(rows)),
+        ):
+            got = metrics.table(None, "services", 10)[1]
+        self.assertEqual(
+            [(r["server.name"], r["service.name"]) for r in got],
+            [("db", "ssh.service")],
+        )
+
+
 def fake_query(url, promql):
     for key, text in metrics.QUERIES.items():
         if text == promql:

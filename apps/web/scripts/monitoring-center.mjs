@@ -1967,7 +1967,8 @@ test("S07 switching sessions unmounts asset search and removes the previous quer
     await page.clock.fastForward(30_000);
     await input.waitFor({ state: "detached" });
     await until(async () => (await page.locator('[data-block="collector"]').getAttribute("data-current")) === "true", "new session not loaded");
-    await page.keyboard.press("Control+k");
+    // The shell of the new person has just been drawn; the shortcut answers once it is interactive.
+    await until(async () => { await page.keyboard.press("Control+k"); await sleep(150); return await input.count() > 0; }, "the palette of the new session did not open");
     assert.equal(await input.inputValue(), "");
     assert.doesNotMatch(await page.locator("#palette-list").innerText(), /Build VM/);
   } finally { await context.close(); }

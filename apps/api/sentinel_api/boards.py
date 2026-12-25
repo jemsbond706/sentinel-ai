@@ -360,6 +360,15 @@ def metric_panel(member: Membership, panel: Panel, view: View) -> dict:
             "kind": "chart", "rows": rows, "total": None, "records": len(rows), "from": start, "to": end,
             "ignored": skipped, "took_ms": 0, "latest": end if rows else None,
         }  # fmt: skip
+    if panel.viz in ("stat", "gauge") and panel.series in metrics.RANGES:
+        now = metrics.series(
+            member, panel.series, end.timestamp() - 600, end.timestamp(), 60
+        )
+        value = next((r["v"] for r in reversed(now) if r["v"] is not None), None)
+        return {
+            "kind": "chart", "rows": [], "total": value, "records": len(now), "from": start, "to": end,
+            "bucket": None, "ignored": skipped, "took_ms": 0,
+        }  # fmt: skip
     if panel.series == "resources" and panel.viz in ("hbar", "progress"):
         # The latest value of each resource, in a fixed order; what nobody exports is simply not listed.
         latest = {

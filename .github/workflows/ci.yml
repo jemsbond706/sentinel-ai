@@ -146,6 +146,10 @@ jobs:
           # Its own account, so the mode and theme it saves never reach the other suites' sign-ins.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-prefs --password-stdin
           node --test apps/web/scripts/preferences-smoke.mjs
+          # Synthetic events, incidents and findings (documentation addresses only) for the dashboard suites.
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < apps/web/scripts/fixtures/boards-seed.sql
+          sleep 61
+          BOARDS_USER=smoke-approver BOARDS_PASSWORD="$SMOKE_PASSWORD" BROWSER_BIN="$(command -v google-chrome)" UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" npm --prefix apps/web run test:boards
           # Real UDP/TCP to the receiver on 127.0.0.1:5514. Through the published port the receiver sees the
           # gateway of the compose ingest network as the sender, so that is the address the test registers.
           syslog_container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q syslog)"

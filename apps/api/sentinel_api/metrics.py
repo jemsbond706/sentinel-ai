@@ -131,13 +131,13 @@ TABLES: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     ),
     "services": (
         {"server.name": "instance", "service.name": "name"},
-        {"service.up": 'node_systemd_unit_state{state="active", name=~".+[.]service"}'},
+        {"service.up": 'node_systemd_unit_state{state="active"}'},
     ),
     "containers": (
         {"server.name": "instance", "container.name": "name"},
         {
-            "container.cpu": '100 * sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[2m]))',
-            "container.memory": 'sum by (instance, name) (container_memory_working_set_bytes{name!=""})',
+            "container.cpu": '100 * sum by (instance, name, exported_name) (rate(container_cpu_usage_seconds_total{name!=""}[2m]))',
+            "container.memory": 'sum by (instance, name, exported_name) (container_memory_working_set_bytes{name!=""})',
         },
     ),
     "gpus": (
@@ -197,11 +197,19 @@ def table(member, name: str, limit: int) -> tuple[list[str], list[dict]]:
         for column, promql in queries.items():
             for item in query(url, promql):
                 metric = item["metric"]
-                key = tuple(metric.get(label, "") for label in labels.values())
+                # A target with a `name` label of its own pushes the exporter's `name` to `exported_name`.
+                key = tuple(
+                    metric.get(f"exported_{label}", metric.get(label, ""))
+                    for label in labels.values()
+                )
+                if name == "services" and not key[-1].endswith(".service"):
+                    continue
                 row = rows.setdefault(
                     key, {"_id": "|".join(key), **dict(zip(labels, key, strict=True))}
                 )
-                if metric.get("name") and name not in ("services", "containers"):
+                if metric.get("name") and (
+                    name not in ("services", "containers") or "exported_name" in metric
+                ):
                     row["server.name"] = metric["name"]
                 row[column] = number(item["value"][1])
     except ERRORS as error:

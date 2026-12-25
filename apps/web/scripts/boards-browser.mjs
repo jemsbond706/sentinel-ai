@@ -162,7 +162,7 @@ test("command palette finds an address in every data set", { skip }, async () =>
   const { page, context } = await open("/uz/blue");
   await drawn(page);
   await page.keyboard.press("Control+k");
-  await page.getByRole("combobox", { name: "Buyruqlar paneli" }).fill("192.0.2.10");
+  await page.getByRole("combobox", { name: "Buyruqlar paneli" }).fill("203.0.113.3");
   await page.getByRole("option", { name: /Xavfsizlik hodisalari/ }).click();
   await page.waitForURL(/discover\?ds=events/);
   await page.locator(".nz-table tbody tr").first().waitFor();
