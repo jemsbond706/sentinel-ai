@@ -18,6 +18,8 @@ import { zonesCopy } from "./zones-copy";
 import { CoveragePanel, type CoverageFeed } from "./coverage-panel";
 import { liveCopy } from "./live-copy";
 import { loadLive } from "./live-data";
+import { DashboardBrief } from "./dashboard-brief";
+import type { Brief } from "./dashboard-brief-copy";
 
 type Stat = { label: string; value: number | null; warn?: boolean };
 
@@ -26,11 +28,12 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources, coverage] = await Promise.all([
+  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources, coverage, brief] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
     loadAiOverview(), loadAiStatus(), loadAgent(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
     loadLive<CoverageFeed>("/live/coverage"),
+    loadLive<Brief>(`/dashboard/brief?locale=${locale}`),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
   const nextSource = sources?.find((r) => r.state === "missing");
@@ -70,6 +73,7 @@ export async function NazarHome({ locale }: { locale: Locale }) {
         <h1>{z.homeTitle}</h1>
         <p className="muted">{z.homeTagline}</p>
       </header>
+      <DashboardBrief locale={locale} brief={brief} />
       {sources && nextSource && (
         // A new team sees how far setup is and the one next thing to connect; Expert mode skips this.
         <p className="setup-strip">

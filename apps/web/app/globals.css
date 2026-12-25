@@ -795,6 +795,25 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .home-head { margin: .25rem 0 1.25rem; }
 .home-head h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: .12em; margin: 0; }
 .home-head p { margin: .35rem 0 0; max-width: 48rem; }
+/* ---------- AI situation brief ---------- */
+.brief { --tone: var(--c-medium); border: 1px solid var(--border); border-left: 4px solid var(--tone);
+  border-radius: 12px; padding: 1rem 1.2rem; margin: 0 0 1.25rem; background: color-mix(in srgb, var(--tone) 7%, var(--bg-1)); }
+.brief-good { --tone: var(--c-healthy); } .brief-attention { --tone: var(--c-medium); } .brief-critical { --tone: var(--c-critical); }
+.brief-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.brief-posture { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--tone); border: 1px solid var(--tone); border-radius: 999px; padding: .1rem .55rem; margin-bottom: .35rem; }
+.brief-headline { margin: 0; font-size: clamp(1.15rem, 2.4vw, 1.5rem); line-height: 1.2; }
+.brief-sub { margin: .1rem 0 .6rem; font-size: .85rem; }
+.brief-refresh { flex: none; }
+.brief-refresh .button.ghost { background: transparent; color: var(--text-1); border: 1px solid var(--border-strong);
+  font-size: .82rem; padding: .35rem .7rem; }
+.brief-refresh .button.ghost:hover { border-color: var(--tone); color: var(--tone); }
+.brief-points { margin: .3rem 0 .6rem; padding-left: 1.15rem; display: grid; gap: .3rem; }
+.brief-points li { font-size: .95rem; line-height: 1.4; }
+.brief-action { margin: .2rem 0 .7rem; padding: .5rem .7rem; border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent); font-size: .95rem; }
+.brief-meta { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0; font-size: .78rem; }
+.brief-stale { color: var(--c-high); font-weight: 600; }
 /* ---------- three zones: System status, Blue Team, Red Team ---------- */
 .zone-system { --zone: #2dd4bf; } .zone-blue { --zone: #3b82f6; } .zone-red { --zone: #e0707e; } .zone-ai { --zone: #a78bfa; }
 html[data-theme="enterprise-light"] .zone-system { --zone: #0f766e; }

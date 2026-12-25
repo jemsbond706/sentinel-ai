@@ -17,6 +17,7 @@ from .collectors import agent_router as collector_agent_router
 from .collectors import router as collectors_router
 from .custom_dashboards import router as custom_dashboards_router
 from .dashboard_api import router as dashboard_router
+from .dashboard_brief import router as dashboard_brief_router
 from .pentest import import_router as pentest_import_router
 from .topology import router as topology_router
 from .pentest import router as pentest_router
@@ -81,6 +82,7 @@ app.include_router(collectors_router)
 app.include_router(collector_agent_router)
 app.include_router(dashboard_router)
 app.include_router(custom_dashboards_router)
+app.include_router(dashboard_brief_router)
 app.include_router(pentest_router)
 app.include_router(topology_router)
 app.include_router(pentest_import_router)

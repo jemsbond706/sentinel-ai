@@ -361,3 +361,22 @@ test("dashboard studio: a user builds, fills, saves and reopens their own dashbo
     assert.equal(await page.locator(".studio-widget").count(), 2, "reopened with its widgets");
   } finally { await context.close(); }
 });
+
+test("home dashboard opens with a plain-language situation brief", { skip }, async () => {
+  const { context, page, problems } = await session("smoke-user");
+  try {
+    await page.goto(web + "/uz");
+    const brief = page.locator(".brief");
+    await brief.waitFor();
+    // A posture, a headline and at least one plain highlight — the brief is never empty.
+    assert.ok((await brief.locator(".brief-posture").innerText()).trim().length > 0);
+    assert.ok((await brief.locator(".brief-headline").innerText()).trim().length > 0);
+    assert.ok((await brief.locator(".brief-points li").count()) >= 1, "brief has highlights");
+    // The brief carries its origin: AI or computed.
+    assert.ok((await brief.locator(".brief-meta .chip").count()) >= 1);
+    // The AI rewrite control is offered.
+    await brief.locator("form.brief-refresh button").waitFor();
+    assert.ok((await overflow(page)) <= 0, "brief must not overflow");
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
