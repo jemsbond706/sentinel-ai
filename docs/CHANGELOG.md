@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Device search clears previous matches immediately and distinguishes unavailable or forbidden inventory from empty results.
+
 - Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
   you can jump straight to the feed. New signals have a text badge, and opening the new signal count
   focuses the first matching row. Long titles stay readable in the details panel.
