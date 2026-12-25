@@ -188,6 +188,7 @@ export async function startMockApi(port = 0) {
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         return send(response, 200, org.assets.filter((row) => row.name.toLowerCase().includes(q) || row.address.includes(q)));
       }
+      if (path === "/discover/universal") return send(response, 200, { groups: [] });
       if (path === "/monitoring" && method === "GET") {
         return send(response, 200, { synthetic: true, role: account.role, schedule: org.schedule, assets: org.assets });
       }

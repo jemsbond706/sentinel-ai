@@ -2778,3 +2778,115 @@ test("S05 the refresh timer cannot race with the post-write server render", asyn
     await until(() => mock.count("/live/system") === before + 2, "refresh did not resume");
   } finally { await context.close(); }
 });
+
+// ---------- Command palette search (Codex QA review 02) ----------
+
+async function palette(t, run) {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  const { context, page, problems } = await open(TOKENS.aAdmin);
+  try {
+    const input = page.locator("dialog.palette input");
+    await until(async () => { await page.keyboard.press("Control+k"); await sleep(150); return await input.count() > 0; }, "the palette did not open");
+    const devices = page.locator('#palette-list [id^="palette-asset-"]'), state = page.locator(".palette-state");
+    await run({ context, page, input, devices, state, problems });
+  } finally { await context.close(); }
+}
+/** Answers the asset search from the test: per text a delay and a list or a failure. */
+const answer = (page, rules) => page.route("**/api/search?*", async (route) => {
+  const rule = rules[new URL(route.request().url()).searchParams.get("q")] ?? {};
+  if (rule.gate) await rule.gate;
+  if (rule.abort) return route.abort("internetdisconnected").catch(() => undefined);
+  const response = await route.fetch();
+  return route.fulfill({ response, status: rule.status ?? response.status(), ...(rule.json ? { json: rule.json } : {}) }).catch(() => undefined);
+});
+
+test("Q02 while B is on its way, nothing of A is shown and Enter opens nothing", async (t) => palette(t, async ({ page, input, devices, state }) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await answer(page, { "Core switch": { gate } });
+  await input.fill("Build VM");
+  await devices.filter({ hasText: "Build VM" }).waitFor();
+  const before = page.url();
+  await input.fill("Core switch");
+  assert.equal(await devices.count(), 0, "A is gone with the first changed letter");
+  await page.keyboard.press("Enter");
+  assert.equal(await state.getAttribute("data-state"), "searching");
+  await sleep(500);
+  await page.keyboard.press("Enter");
+  await sleep(300);
+  assert.equal(page.url(), before, "Enter opened something that was not asked for");
+  release();
+  await devices.filter({ hasText: "Core switch" }).waitFor();
+  assert.deepEqual(await devices.allInnerTexts().then((all) => all.filter((text) => /Build VM/.test(text))), []);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/assets\?asset=/);
+  assert.match(page.url(), new RegExp(mock.org("a").assets.find((row) => row.name === "Core switch").id));
+}));
+
+test("Q02 the request of an abandoned text is cancelled and its late answer is ignored", async (t) => palette(t, async ({ page, input, devices }) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await answer(page, { "Build VM": { gate } });
+  const cancelled = page.waitForEvent("requestfailed", (request) => request.url().includes("q=Build%20VM") && request.url().includes("/api/search"));
+  await input.fill("Build VM");
+  await page.waitForRequest((request) => request.url().includes("/api/search?q=Build"));
+  await input.fill("Core switch");
+  await cancelled;
+  await devices.filter({ hasText: "Core switch" }).waitFor();
+  release();
+  await sleep(500);
+  assert.equal(await devices.filter({ hasText: "Build VM" }).count(), 0);
+  assert.equal(await devices.count(), 1);
+}));
+
+test("Q02 a lost connection clears the list, says so, and Retry asks again", async (t) => palette(t, async ({ page, input, devices, state }) => {
+  const rules = { "Core switch": { abort: true } };
+  await answer(page, rules);
+  await input.fill("Build VM");
+  await devices.first().waitFor();
+  await input.fill("Core switch");
+  await page.locator('.palette-state[data-state="network"]').waitFor();
+  assert.equal(await devices.count(), 0);
+  assert.doesNotMatch(await page.locator("#palette-list").innerText(), /No results/);
+  const before = page.url();
+  await page.keyboard.press("Enter");
+  assert.equal(page.url(), before);
+  delete rules["Core switch"];
+  await state.getByRole("button", { name: "Retry" }).click();
+  await devices.filter({ hasText: "Core switch" }).waitFor();
+  assert.equal(await state.count(), 0);
+}));
+
+test("Q02 every API failure has its own status and words, never 'No results' and never the API's text", async (t) => palette(t, async ({ page, input, devices }) => {
+  const cases = [[{ status: 403 }, 403, "forbidden"], [{ status: 401 }, 401, "signed_out"], [{ status: 503 }, 503, "unavailable"], [{ status: 500 }, 503, "unavailable"], [{ raw: "<html>" }, 502, "invalid"], [{ raw: "{}" }, 502, "invalid"], [{ delayMs: 5600 }, 504, "timeout"]];
+  for (const [index, [rule, status, words]] of cases.entries()) {
+    mock.behaviour.set("/assets", rule);
+    const pending = page.waitForResponse((response) => response.url().includes("/api/search?"));
+    await input.fill(`Core switch${index}`);
+    const response = await pending;
+    assert.equal(response.status(), status, words);
+    await page.locator(`.palette-state[data-state="${words}"]`).waitFor();
+    const body = await page.evaluate(async () => (await fetch("/api/search?q=Core")).text());
+    assert.match(body, /^\{"error":"[a-z_]+"\}$/, "a code only, nothing of the API's own answer");
+    assert.equal(await devices.count(), 0);
+    assert.doesNotMatch(await page.locator("dialog.palette").innerText(), /No results|mock failure/);
+  }
+  mock.behaviour.delete("/assets");
+}));
+
+test("Q02 a real empty answer is 'No results', without an error", async (t) => palette(t, async ({ page, input, state }) => {
+  await input.fill("zzqqxx");
+  await page.locator("#palette-list").getByText("No results.").waitFor();
+  assert.equal(await state.count(), 0);
+}));
+
+test("Q02 the data-set search is bound to the session as well", async (t) => palette(t, async ({ context, page, input }) => {
+  await context.addCookies([{ name: "sentinel_session", value: TOKENS.bViewer, url: web, httpOnly: true, sameSite: "Lax" }]);
+  mock.behaviour.set("/assets", { delayMs: 1500 });
+  const pending = page.waitForResponse((response) => response.url().includes("/api/nz/discover/universal"));
+  await input.fill("Build VM");
+  assert.equal((await pending).status(), 409);
+  await until(async () => (await page.locator("dialog.palette").count()) === 0, "the palette of the old session stayed open");
+  assert.equal(mock.count("/discover/universal"), 0);
+}));

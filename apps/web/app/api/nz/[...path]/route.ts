@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { inventoryRequest, requestOrigin } from "../../../session";
+import { inventoryRequest, requestOrigin, sessionScope } from "../../../session";
 
 // Same-origin bridge to the API for the interactive pages (dashboards, discover, connections, access). The
 // browser never holds the session token, only the prefixes below are reachable, and every rule about who may
@@ -11,6 +11,11 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   const { path } = await params;
   if (!PREFIXES.has(path[0]) || path.some((part) => part === "." || part === "..")) {
     return NextResponse.json({ detail: { code: "not_found" } }, { status: 404, headers: NO_STORE });
+  }
+  // A question typed into a previous account's screen must not be answered as the new account.
+  const expected = request.headers.get("X-Session-Scope");
+  if (expected !== null && expected !== (await sessionScope() ?? "anonymous")) {
+    return NextResponse.json({ detail: { code: "session_changed" } }, { status: 409, headers: NO_STORE });
   }
   const write = request.method !== "GET";
   if (write && !(await requestOrigin())) {

@@ -7,6 +7,8 @@ import { LanguageSwitch, NazarMark } from "../chrome";
 import { say, workspaceCookie, workspaceOf, workspaces, wsHref, type WorkspaceId } from "../workspaces";
 import { activeItem, shellWords, Sidebar } from "./Sidebar";
 import { personalKey, WorkspaceContext } from "./workspace-context";
+import { worst, type SearchFailure } from "./search-state";
+import { useSearch } from "./use-search";
 import { WorkspaceBell } from "./WorkspaceBell";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
@@ -14,7 +16,6 @@ import { savePreferences } from "../preferences-actions";
 import { Submit } from "../submit";
 import { copy } from "../ui-copy";
 import { boardCopy } from "../boards/copy";
-import { nz } from "../nz";
 import { formatDuration } from "../metrics";
 import { ScopedLink } from "../monitoring/ScopedLink";
 import { announceShellAlerts, onShellAlerts, onAlertsUpdated, onAlertsRevoked, onSessionChanged } from "./alert-access";
@@ -412,6 +413,11 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
   );
 }
 
+const searchWords: Record<Locale, Record<SearchFailure | "retry", string>> = {
+  uz: { network: "Server bilan aloqa yo‘q. Internetni tekshiring.", timeout: "Javob kechikdi.", signed_out: "Sessiya tugagan. Qayta kiring.", forbidden: "Bu qidiruvga ruxsatingiz yo‘q.", unavailable: "Qidiruv xizmati hozir ishlamayapti.", invalid: "Qidiruvdan noto‘g‘ri javob keldi.", retry: "Qayta urinish" },
+  ru: { network: "Нет связи с сервером. Проверьте интернет.", timeout: "Ответ не пришёл вовремя.", signed_out: "Сессия завершена. Войдите снова.", forbidden: "У вас нет прав на этот поиск.", unavailable: "Служба поиска сейчас недоступна.", invalid: "Поиск вернул некорректный ответ.", retry: "Повторить" },
+  en: { network: "No connection to the server. Check your network.", timeout: "The answer took too long.", signed_out: "Your session has ended. Sign in again.", forbidden: "You are not allowed to run this search.", unavailable: "The search service is not available right now.", invalid: "The search returned an unusable answer.", retry: "Retry" },
+};
 const discoverTitle: Record<Locale, string> = { uz: "Ma’lumotlar (30 kun)", ru: "Данные (30 дней)", en: "Data (30 days)" };
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
@@ -424,49 +430,18 @@ function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items,
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [assets, setAssets] = useState<{ id: string; name: string; address: string }[]>([]);
-  const [searching, setSearching] = useState(false);
-
   useEffect(() => { dialog.current?.showModal(); }, []);
 
-  // Debounced, cancellable asset search through the same-origin proxy (the session cookie is httpOnly).
-  useEffect(() => {
-    const text = query.trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (text.length < 2 || ws === "ai") { setAssets([]); setSearching(false); return; }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, {
-          headers: { "X-Session-Scope": scope }, signal: controller.signal, cache: "no-store",
-        });
-        if (controller.signal.aborted) return;
-        const received = response.headers.get("X-Session-Scope");
-        if (response.status === 409 || (received && received !== scope)) {
-          dialog.current?.close();
-          document.body.hidden = true;
-          window.location.replace(window.location.pathname);
-          return;
-        }
-        const results = response.ok && received === scope ? await response.json() : [];
-        if (!controller.signal.aborted) setAssets(results);
-      } catch { /* aborted or offline: keep the last result */ }
-      if (!controller.signal.aborted) setSearching(false);
-    }, 220);
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query, scope, ws]);
-
-  const [found, setFound] = useState<{ dataset: string; total: number | null }[]>([]);
-  useEffect(() => {
-    const text = query.trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (text.length < 2) { setFound([]); return; }
-    const stop = new AbortController();
-    const timer = window.setTimeout(() => nz<{ groups: { dataset: string; total: number | null }[] }>(`/discover/universal?q=${encodeURIComponent(text)}${ws ? `&workspace=${ws}` : ""}`, { signal: stop.signal })
-      .then((r) => setFound(r.groups.filter((g) => g.total)), () => undefined), 300);
-    return () => { stop.abort(); window.clearTimeout(timer); };
-  }, [query, ws]);
+  // The browser is signed in as someone else now: close at once and start over with nothing of the old screen.
+  const leave = useCallback(() => {
+    dialog.current?.close();
+    document.body.hidden = true;
+    window.location.replace(window.location.pathname);
+  }, []);
+  const search = useSearch(scope, ws, query, leave);
+  const assets = search.assets.rows, found = search.data.rows;
+  const searching = search.assets.status === "searching" || search.data.status === "searching";
+  const failure = worst([search.assets, search.data]);
 
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   const commands = useMemo<Command[]>(() => {
@@ -527,8 +502,13 @@ function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items,
               </li>
             );
           })}
-          {shown.length === 0 && <li role="presentation" className="muted small palette-empty">{searching ? t.palette.searching : t.palette.empty}</li>}
+          {shown.length === 0 && !searching && !failure && <li role="presentation" className="muted small palette-empty">{t.palette.empty}</li>}
         </ul>
+        {(searching || failure) && <div className={`palette-state${failure && !searching ? " failed" : ""}`} role="status" data-state={searching ? "searching" : failure}>
+          <span>{searching ? t.palette.searching : searchWords[locale][failure!]}</span>
+          {!searching && failure === "signed_out" && <Link href={`/${locale}/sign-in`}>{t.shell.signIn}</Link>}
+          {!searching && failure !== "signed_out" && failure !== "forbidden" && <button type="button" className="btn small" onClick={search.retry}>{searchWords[locale].retry}</button>}
+        </div>}
         <p className="palette-foot muted small">{t.palette.footer}</p>
       </div>
     </dialog>

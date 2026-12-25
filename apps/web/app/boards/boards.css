@@ -283,3 +283,4 @@ html[data-theme="enterprise-light"] .app .sidebar .nav-link[aria-current="page"]
 .nz-ready .nz-pop-box { width: 22rem; } .nz-pager a { color: var(--accent); }
 .topbar .topbar-actions { margin-left: auto; }
 .app.is-collapsed .sidebar .nav-item .star { display: none; }
+.palette-state { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .5rem .9rem; border-top: 1px solid var(--border); font-size: .8rem; color: var(--text-2); } .palette-state.failed { color: var(--c-high); }

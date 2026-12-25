@@ -18,17 +18,22 @@ function request(path: string, options: RequestInit = {}) {
   }).catch(() => null);
 }
 
-export async function inventoryRequest(path: string, options: RequestInit = {}, timeout = 5000) {
+/** Calls the API as the signed-in person. Null: nobody is signed in. Throws when the API cannot be reached in time. */
+export async function inventoryFetch(path: string, options: RequestInit = {}, timeout = 5000): Promise<Response | null> {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
-  const response = await fetch(api + path, {
+  return fetch(api + path, {
     ...options,
     headers: { ...options.headers, ...authorization(token) },
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(timeout),
-  }).catch(() => null);
+  });
+}
+
+export async function inventoryRequest(path: string, options: RequestInit = {}, timeout = 5000) {
+  const response = await inventoryFetch(path, options, timeout).catch(() => null);
   // The browser keeps visited pages for some seconds (next.config.ts). After a write every kept page may be wrong.
   if (options.method && options.method !== "GET") {
     try { revalidatePath("/", "layout"); } catch { /* called while a page renders: nothing to drop */ }

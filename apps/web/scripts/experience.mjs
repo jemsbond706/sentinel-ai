@@ -189,7 +189,7 @@ test("viewer role stays read-only in Expert mode and API proxies reject anonymou
   const anonymousReport = await fetch(web + "/api/report?locale=en", { redirect: "manual" });
   assert.equal(anonymousReport.status, 401);
   const anonymousSearch = await fetch(web + "/api/search?q=core");
-  assert.deepEqual(await anonymousSearch.json(), []);
+  assert.equal(anonymousSearch.status, 401, "no session is not the same as nothing found");
 });
 
 test("one-click report downloads live data for the signed-in organization only", { skip }, async () => {
