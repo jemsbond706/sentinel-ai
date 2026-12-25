@@ -84,7 +84,12 @@ test("a mains failure becomes one group with one investigation; its report downl
   await row.getByRole("button", { name: "Hozir bajarish" }).click();
   await page.waitForTimeout(1500);
   await page.goto(`${web}/uz/alert-groups?ws=system`);
+  // The plant of the fixture is a simulator: it is not among the real groups, and its own tab says what it is.
   const line = page.locator("tbody tr").filter({ hasText: /Shahar elektri|UPS-A/ });
+  await page.getByRole("tab", { name: /Sintetik sinov \(\d+\)/ }).waitFor();
+  assert.equal(await line.count(), 0, "a simulator is not a real alert");
+  await page.getByRole("tab", { name: /Sintetik sinov/ }).click();
+  await page.locator(".in-trial").first().waitFor();
   await line.first().waitFor();
   assert.equal(await line.count(), 1, "one cause, one group");
   await line.locator(".nz-cell").first().click();
@@ -96,6 +101,12 @@ test("a mains failure becomes one group with one investigation; its report downl
   await dialog.getByRole("link", { name: /tergov/i }).first().click();
   await page.waitForURL(/investigate\?case=/);
   await page.getByRole("button", { name: "To‘xtatib turish" }).or(page.getByRole("link", { name: "PDF" })).first().waitFor();
+  await page.locator(".in-trial").first().waitFor();
+  await page.getByRole("button", { name: "Lokal modeldan ikkinchi fikr" }).click();
+  const look = page.locator("section").filter({ hasText: "Tayangan dalillar" }).last();
+  for (const word of ["Kim yozgan", "Ishonchlilik", "Zaxira sababi", "Dalil raqami", "Manba", "Vaqt"]) await look.getByText(word).first().waitFor();
+  assert.match(await look.locator("tbody .mono").first().textContent(), /^[0-9a-f-]{36}$|^\d+$/, "the whole number of the record");
+  await shot(page, "look");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF" }).first().click()]);
   assert.match(file.suggestedFilename(), /\.pdf$/);
   assert.deepEqual(problems, []);
@@ -155,6 +166,29 @@ test("moving between pages: no white frame, the menu stays, every page answers w
   assert.ok(seen.frames > 50); assert.equal(seen.white, 0); assert.equal(seen.bare, 0);
   assert.ok(times[Math.floor(times.length * .95)] < 1000 * (process.env.CI ? 3 : 1));
   assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("the first dashboards say what they cover and how old their newest record is", { skip }, async () => {
+  for (const [path, word] of [["/uz/status", "kuzatilgan qurilmalar"], ["/uz/blue", "log yuborgan qurilmalar"], ["/uz/red", "baholangan qurilmalar"], ["/uz/ai", "AI aktivlari"]]) {
+    const { page, context, problems } = await open(path);
+    const line = page.locator(".nz-pulse");
+    await line.getByText(word).waitFor(); await line.getByText("Eng yangi yozuv").waitFor();
+    assert.match(await line.textContent(), /\d+% \(\d+\/\d+\)|hali yo‘q/, path);
+    assert.equal(await page.locator(".nz-pages").count(), 0, `${path} is still one screen`);
+    await shot(page, `pulse-${path.slice(4)}`);
+    assert.deepEqual(problems, [], path);
+    await context.close();
+  }
+});
+
+test("figures of a simulator are named and never shown as real", { skip }, async () => {
+  const { page, context } = await open("/uz/datacenter?ws=system");
+  const pue = page.locator(".in-figures > div").filter({ hasText: "PUE" }).locator("dd");
+  await page.locator(".in-trial").getByText("Real ko‘rsatkichlarga qo‘shilmaydi").waitFor();
+  assert.match(await pue.textContent(), /^\d/);
+  await page.getByRole("button", { name: "Real o‘lchov" }).click();
+  assert.match(await pue.textContent(), /Real o‘lchov yo‘q/);
   await context.close();
 });
 

@@ -27,6 +27,6 @@ BEGIN
     INSERT INTO dc_rack_items (org_id, rack_id, asset_id, position, height)
       SELECT o, r.id, a.id, 1 + 3 * ((a.n - 1) / 4), 2 FROM dc_racks r WHERE r.org_id = o AND r.name = 'R' || (1 + (a.n - 1) % 4);
   END LOOP;
-  INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at) VALUES
-    (o, gen_random_uuid(), mains, 'mains_present', 'critical', 0, now() - interval '9 minutes'), (o, gen_random_uuid(), feed[1], 'on_battery', 'critical', 1, now() - interval '8 minutes');
+  INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at, origin) VALUES
+    (o, gen_random_uuid(), mains, 'mains_present', 'critical', 0, now() - interval '9 minutes', 'synthetic'), (o, gen_random_uuid(), feed[1], 'on_battery', 'critical', 1, now() - interval '8 minutes', 'synthetic');
 END $$;

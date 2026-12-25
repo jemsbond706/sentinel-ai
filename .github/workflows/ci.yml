@@ -53,7 +53,7 @@ jobs:
           docker run -d --name pg -e POSTGRES_DB=nazar_test -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=ci-only -p 127.0.0.1:5432:5432 sentinel-postgres-local
           docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7.4.12-alpine
           for i in $(seq 60); do docker exec pg pg_isready -h 127.0.0.1 -U sentinel -d nazar_test && break; sleep 1; done
-      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live
+      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live tests.test_origin_live
         working-directory: apps/api
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway

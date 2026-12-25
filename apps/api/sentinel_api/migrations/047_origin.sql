@@ -25,11 +25,12 @@ UPDATE alert_members m SET origin = CASE
     ELSE 'production' END WHERE origin IS NULL;
 UPDATE alert_groups g SET origin = coalesce((SELECT CASE WHEN count(DISTINCT m.origin) = 1 THEN min(m.origin) ELSE 'unknown' END FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id), 'unknown') WHERE origin IS NULL;
 ALTER TABLE dc_readings ALTER COLUMN received_at SET DEFAULT now();
+-- What does not say where it comes from is not counted as real.
 DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['dc_readings', 'dc_alarms', 'forecasts', 'alert_members', 'alert_groups'] LOOP
-    EXECUTE format('ALTER TABLE %I ALTER COLUMN origin SET NOT NULL, ALTER COLUMN origin SET DEFAULT ''production''', t);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN origin SET NOT NULL, ALTER COLUMN origin SET DEFAULT ''unknown''', t);
   END LOOP;
   FOREACH t IN ARRAY ARRAY['dc_readings', 'dc_points', 'dc_alarms', 'forecasts', 'alert_members', 'alert_groups'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = t || '_origin') THEN

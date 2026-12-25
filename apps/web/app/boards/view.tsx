@@ -14,6 +14,7 @@ import { rootScale } from "./options";
 import { GAP, paginate, rowsOf } from "./fit";
 import { when } from "./format";
 import { PanelFrame } from "./panel";
+import { PulseLine } from "./pulse";
 import { BranchFilter, FilterBar, TimeControl } from "./toolbar";
 import { words, type Board, type Datasets, type Panel, type PanelData } from "./types";
 import { readView, useView, view } from "./view-state";
@@ -149,6 +150,7 @@ export function BoardView({ locale, board, datasets, heading = "h2", tabs, start
         {(board.can_edit || board.can_create) && <button type="button" className="btn small nz-add" title={t.addPanel} onClick={() => { if (board.can_edit) { setFresh(true); setEditing(true); } else void copy(true); }}>+ {t.panel}</button>}
       </div>
       {error && <p className="error" role="alert">{errorText(locale, error)}</p>}
+      {ws && board.id === `tpl:${ws}-main` && <PulseLine workspace={ws} locale={locale} now={at ? new Date(at).getTime() : failed ? 0 : null} />}
       <div ref={ref} className={`nz-grid${narrow ? " is-narrow" : ""}${stale ? " is-stale" : ""}`}
         style={room && !narrow ? { height: Math.max(room.height, rows * MIN_VISIBLE), gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`, gap: GAP } : undefined}>
         {room && shown.map((panel) => <div key={panel.id} className="nz-slot" data-viz={panel.viz} style={narrow ? undefined : place(panel)}>

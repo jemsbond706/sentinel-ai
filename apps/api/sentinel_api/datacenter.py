@@ -487,9 +487,12 @@ def equipment(equipment_id: UUID, member: Member, hours: Annotated[int, Query(ge
         points = c.execute("SELECT p.metric, p.source_id, s.name AS source, p.address, p.scale, p.shift, p.states, p.low_critical, p.low_warning, p.high_warning, p.high_critical, p.value, p.at, p.received_at, p.origin FROM dc_points p LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %(o)s AND p.equipment_id = %(e)s ORDER BY p.metric", p).fetchall()  # fmt: skip
         alarms = c.execute("SELECT id, metric, severity, value, origin, opened_at, cleared_at, acknowledged_at FROM dc_alarms WHERE org_id = %(o)s AND equipment_id = %(e)s ORDER BY opened_at DESC LIMIT 50", p).fetchall()  # fmt: skip
         feeds = c.execute("SELECT id, target_id, alternative FROM twin_links WHERE org_id = %(o)s AND source_id = %(e)s AND valid_to IS NULL", p).fetchall()  # fmt: skip
+        # One line, one origin: that of the value shown now.
+        side = {x["metric"]: x["origin"] for x in points}
         out: dict = {}
         for r in series:
-            out.setdefault(r.pop("metric"), []).append(r)
+            if r.pop("origin") == side.get(r["metric"]):
+                out.setdefault(r.pop("metric"), []).append(r)
         return {
             **row,
             "points": points,

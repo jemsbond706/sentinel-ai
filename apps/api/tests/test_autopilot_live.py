@@ -69,7 +69,7 @@ class Autopilot(unittest.TestCase):
 
     def alarm(self, equipment, metric="on_battery", ago=10, severity="critical"):
         with connect_postgres() as c:
-            c.execute("INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at) VALUES (%s, %s, %s, %s, %s, 1, now() - make_interval(secs => %s))", (self.org, uuid4(), equipment, metric, severity, ago * 60))  # fmt: skip
+            c.execute("INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at, origin) VALUES (%s, %s, %s, %s, %s, 1, now() - make_interval(secs => %s), 'production')", (self.org, uuid4(), equipment, metric, severity, ago * 60))  # fmt: skip
 
     def groups(self, who=None, **query):
         path = "/alert-groups?" + "&".join(f"{k}={v}" for k, v in query.items())
@@ -634,7 +634,7 @@ class Autopilot(unittest.TestCase):
             source = uuid4()
             c.execute("INSERT INTO dc_sources (org_id, id, name, protocol) VALUES (%s, %s, 'h', 'webhook')", (self.org, source))  # fmt: skip
             c.execute("INSERT INTO dc_points (org_id, equipment_id, metric, source_id, address, high_warning, high_critical, value, at, origin) VALUES (%s, %s, 'battery_temperature', %s, '{\"key\": \"a\"}', 30, 40, 28, now(), 'production')", (self.org, self.ups, source))  # fmt: skip
-            c.execute("INSERT INTO dc_readings SELECT %s, %s, 'battery_temperature', now() - make_interval(hours => h), 28 - h * 0.02 + (h %% 3) * 0.05 FROM generate_series(0, 239) h", (self.org, self.ups))  # fmt: skip
+            c.execute("INSERT INTO dc_readings (org_id, equipment_id, metric, at, value, origin) SELECT %s, %s, 'battery_temperature', now() - make_interval(hours => h), 28 - h * 0.02 + (h %% 3) * 0.05, 'production' FROM generate_series(0, 239) h", (self.org, self.ups))  # fmt: skip
         self.assertEqual(self.call(self.admin, "POST", "/schedule/forecast/run").json(), {"state": "done"})  # fmt: skip
         f = self.call(self.admin, "GET", "/forecasts", expect=200).json()["items"][0]
         self.assertEqual((f["state"], f["limit"]["key"], f["name"]), ("trend", "high_warning", "UPS-1"))  # fmt: skip

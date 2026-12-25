@@ -120,7 +120,7 @@ class Isolation(unittest.TestCase):
                 ("control_audits", "id, name, control_kind, format, asset_id, verdict, score, report", f"'{uuid4()}', '{n('redteam')}', 'firewall', 'x', '{fw}', 'weak', 40, '{{}}'"),
             ):  # fmt: skip
                 c.execute(f"INSERT INTO {table} (org_id, {columns}) VALUES (%s, {values})", (self.org,))  # fmt: skip
-            c.execute("INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at) VALUES (%s, %s, %s, 'load', 'critical', 99, now())", (self.org, uuid4(), ups))  # fmt: skip
+            c.execute("INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at, origin) VALUES (%s, %s, %s, 'load', 'critical', 99, now(), 'production')", (self.org, uuid4(), ups))  # fmt: skip
         # The marked signals above become alert groups with an automatic investigation, as the timetable would do it.
         autopilot.correlate(self.org)
 

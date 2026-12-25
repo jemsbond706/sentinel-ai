@@ -11,3 +11,4 @@
 @media (hover: none) { .nz-body .sp-tools { opacity: 1; } .sp-tools button { min-width: 2.4rem; height: 2.4rem; } }
 .topo-stage .sp { height: clamp(24rem, calc(100dvh - 24rem), 50rem); border: 0; border-radius: 0; }
 .sp.is-hall { height: clamp(20rem, calc(100dvh - 22.4rem), 48rem); }
+.in:has(.in-trial) .sp.is-hall { height: clamp(16rem, calc(100dvh - 26.2rem), 48rem); }
