@@ -147,6 +147,44 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
   } finally { await context.close(); }
 });
 
+test("workspace menus, recent links and Ctrl+K stay scoped until returning home", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await page.evaluate(() => {
+      localStorage.setItem("sentinel.favorites", JSON.stringify(["assets", "siem"]));
+      localStorage.setItem("sentinel.recent", JSON.stringify(["assets", "siem"]));
+    });
+    await page.goto(web + "/en/blue");
+    const sidebar = page.locator(".sidebar");
+    await sidebar.locator('.nav-recent a[href="/en/siem"]').waitFor({ state: "attached" });
+    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
+    const filter = sidebar.locator(".nav-search input");
+    await filter.fill("Asset inventory");
+    await sidebar.locator(".nav-empty").waitFor();
+    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
+    await filter.fill("");
+    const requests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/api/search") requests.push("inventory");
+    });
+    await page.keyboard.press("Control+k");
+    const palette = page.locator("dialog.palette");
+    await palette.getByRole("combobox").fill("Asset inventory");
+    await palette.locator(".palette-empty").waitFor();
+    assert.equal(await palette.getByRole("option").count(), 0);
+    // Keep the search open beyond the device debounce interval.
+    await page.waitForTimeout(450);
+    assert.deepEqual(requests, []);
+    await page.keyboard.press("Escape");
+    await page.locator(".crumb-home").click();
+    await page.locator(".zone-tiles").waitFor();
+    await page.keyboard.press("Control+k");
+    await palette.getByRole("combobox").fill("core");
+    await palette.getByRole("option", { name: /Core switch/ }).waitFor();
+    assert.ok(requests.length > 0);
+  } finally { await context.close(); }
+});
+
 test("command palette: Ctrl+K, search, keyboard navigation, Esc", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
@@ -333,43 +371,5 @@ test("Nazar home: four zones, each opens its sections and leads back home", { sk
       assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "tile inside the viewport");
     }
     assert.deepEqual(problems, []);
-  } finally { await context.close(); }
-});
-
-test("workspace menus, recent links and Ctrl+K stay scoped until returning home", { skip }, async () => {
-  const { context, page } = await session("smoke-user");
-  try {
-    await page.evaluate(() => {
-      localStorage.setItem("sentinel.favorites", JSON.stringify(["assets", "siem"]));
-      localStorage.setItem("sentinel.recent", JSON.stringify(["assets", "siem"]));
-    });
-    await page.goto(web + "/en/blue");
-    const sidebar = page.locator(".sidebar");
-    await sidebar.locator('.nav-recent a[href="/en/siem"]').waitFor({ state: "attached" });
-    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
-    const filter = sidebar.locator(".nav-search input");
-    await filter.fill("Asset inventory");
-    await sidebar.locator(".nav-empty").waitFor();
-    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
-    await filter.fill("");
-    const requests = [];
-    page.on("request", request => {
-      if (new URL(request.url()).pathname === "/api/search") requests.push("inventory");
-    });
-    await page.keyboard.press("Control+k");
-    const palette = page.locator("dialog.palette");
-    await palette.getByRole("combobox").fill("Asset inventory");
-    await palette.locator(".palette-empty").waitFor();
-    assert.equal(await palette.getByRole("option").count(), 0);
-    // Keep the search open beyond the device debounce interval.
-    await page.waitForTimeout(450);
-    assert.deepEqual(requests, []);
-    await page.keyboard.press("Escape");
-    await page.locator(".crumb-home").click();
-    await page.locator(".zone-tiles").waitFor();
-    await page.keyboard.press("Control+k");
-    await palette.getByRole("combobox").fill("core");
-    await palette.getByRole("option", { name: /Core switch/ }).waitFor();
-    assert.ok(requests.length > 0);
   } finally { await context.close(); }
 });
