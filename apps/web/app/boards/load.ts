@@ -9,7 +9,12 @@ export type Me = {
   scope: "organization" | "units"; session_minutes: number | null; expires_at: string | null; role_key: string | null; role_name: string | null; home_dashboard: string;
   permissions: Record<string, string[]>; workspaces: string[]; simulated: boolean; home_workspace: string | null;
 };
-export const loadMe = cache(() => loadLive<Me>("/iam/me"));
+export const loadMe = cache(async () => {
+  const me = await loadLive<Me>("/iam/me");
+  if (!me || !Array.isArray(me.workspaces) || !me.permissions || typeof me.permissions !== "object"
+      || Array.isArray(me.permissions) || !Object.values(me.permissions).every(Array.isArray)) return null;
+  return me;
+});
 export const loadBoard = (id: string) => (/^(tpl:[a-z-]+|[0-9a-f-]{36})$/.test(id) ? loadLive<Board>(`/dashboards/${id}`) : Promise.resolve(null));
 export const loadDatasets = async (): Promise<Datasets> => (await loadLive<Datasets>("/discover/datasets")) ?? { datasets: [], aliases: {}, can_export: false, can_ask: false };
 /** Workspace named by the address, otherwise the last one used; only one this person may enter. */

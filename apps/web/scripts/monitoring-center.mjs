@@ -2890,3 +2890,34 @@ test("Q02 the data-set search is bound to the session as well", async (t) => pal
   await until(async () => (await page.locator("dialog.palette").count()) === 0, "the palette of the old session stayed open");
   assert.equal(mock.count("/discover/universal"), 0);
 }));
+
+test("workspace launcher: an unavailable or malformed profile never offers all zones", async (t) => {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  for (const rule of [{ status: 503 }, { raw: "{}" }]) {
+    mock.behaviour.set("/iam/me", rule);
+    const { context, page, problems } = await open(TOKENS.aViewer, { path: "", wait: false });
+    try {
+      await page.getByTestId("workspace-unavailable").waitFor();
+      assert.equal(await page.locator(".ws-card, .zone-tile, .sidebar .nav-link").count(), 0);
+      assert.deepEqual(problems, []);
+    } finally { await context.close(); }
+  }
+});
+
+test("workspace launcher: a restricted member sees only the assigned workspace, including the legacy URL", async (t) => {
+  if (unavailable) return t.skip(unavailable);
+  mock.reset();
+  mock.behaviour.set("/iam/me", { raw: JSON.stringify({
+    username: "viewer", role_key: "viewer", workspaces: ["blue"], permissions: { siem: ["view"] },
+  }) });
+  const { context, page, problems } = await open(TOKENS.bViewer, { path: "", wait: false });
+  try {
+    for (const path of ["/en", "/en?view=zones"]) {
+      await page.goto(web + path);
+      await page.locator(".ws-card.ws-blue").waitFor();
+      assert.equal(await page.locator(".ws-card, .zone-tile").count(), 1);
+    }
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});

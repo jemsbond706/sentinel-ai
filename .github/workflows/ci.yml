@@ -80,6 +80,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
+      - name: Verify the workspace launcher, search and monitoring against a loopback mock
+        timeout-minutes: 10
+        run: |
+          test -s .next/BUILD_ID
+          test -f node_modules/next/dist/bin/next
+          export BROWSER_BIN="$(command -v google-chrome)"
+          test -x "$BROWSER_BIN"
+          node --test scripts/monitoring-center.mjs
 
   compose:
     runs-on: ubuntu-latest

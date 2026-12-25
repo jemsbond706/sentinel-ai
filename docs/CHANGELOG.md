@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,
+  the launcher reports an error instead of offering every workspace. The legacy map requires all four.
+  The web CI job runs the synthetic workspace and monitoring checks immediately after building Next.
+
 - Security intelligence: asset passports with explainable risk, blind spots and data quality, security scores, digital twin with
   failure simulation, knowledge graph, investigations, incident replay, tested detection rules (Sigma), Purple Intelligence, evidence
   center, lessons learned, shift handover, security calendar, official reports in six formats, controlled self-healing, proactive advice.

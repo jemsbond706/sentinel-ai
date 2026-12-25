@@ -7,7 +7,7 @@ import { NazarHome } from "../../nazar-home";
 import { currentSession } from "../../session";
 import { WorkspaceSelect } from "../../select";
 import { copy } from "../../ui-copy";
-import { isWorkspace, workspaceIds } from "../../workspaces";
+import { workspaceIds } from "../../workspaces";
 
 /** Home of a signed-in person: choose a workspace. `?view=zones` is the older map of all sections. */
 export default async function Home({ params, searchParams }: {
@@ -22,9 +22,12 @@ export default async function Home({ params, searchParams }: {
   const access = await loadAccess();
   if (access.state === "forbidden") {
     const t = copy[locale];
-    return <><p className="banner forbidden" role="alert"><strong>{t.dash.noOrgTitle}.</strong> {t.states.forbidden}<br />{t.dash.noOrg}</p><NazarHome locale={locale} /></>;
+    return <p className="banner forbidden" role="alert"><strong>{t.dash.noOrgTitle}.</strong> {t.states.forbidden}<br />{t.dash.noOrg}</p>;
   }
-  if (view === "zones") return <NazarHome locale={locale} />;
   const me = await loadMe();
-  return <WorkspaceSelect locale={locale} ids={me ? me.workspaces.filter(isWorkspace) : workspaceIds} user={account.username} home={me?.home_workspace ? { id: me.home_workspace, board: me.home_dashboard } : null} />;
+  if (!me) return <p className="banner" role="alert" data-testid="workspace-unavailable">{copy[locale].states.error}</p>;
+  const ids = workspaceIds.filter((id) => me.workspaces.includes(id));
+  // The legacy map combines summaries from all four workspaces.
+  if (view === "zones" && ids.length === workspaceIds.length) return <NazarHome locale={locale} />;
+  return <WorkspaceSelect locale={locale} ids={ids} user={account.username} home={me?.home_workspace ? { id: me.home_workspace, board: me.home_dashboard } : null} />;
 }
