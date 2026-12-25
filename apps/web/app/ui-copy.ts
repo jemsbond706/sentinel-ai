@@ -29,7 +29,7 @@ const en = {
   nav: {
     overview: { easy: "Home", professional: "Overview", expert: "Command center" },
     problems: "Problems", devices: "My devices",
-    siem: "SIEM events", defense: "Defence coverage", incidents: "Incidents", hunting: "Threat hunting", mitre: "MITRE ATT&CK", kb: "Security knowledge", logs: "Activity log",
+    siem: "SIEM events", socConsole: "SOC console", defense: "Defence coverage", incidents: "Incidents", hunting: "Threat hunting", mitre: "MITRE ATT&CK", kb: "Security knowledge", logs: "Activity log",
     vulns: "Vulnerabilities", playbooks: "Response playbooks", dashboards: "Custom dashboards", syslog: "Syslog", configs: "Configuration history",
     knowledge: "AI Knowledge Center", aiModels: "AI Model Manager", pentest: "Pentest Center", aiShield: "AI Firewall", aiDefense: "AI Defense overview", aiEvents: "AI threats", aiAssets: "AI assets and shadow AI", threatMap: "Attack map", soar: "SOAR automation", malware: "File analysis", assessment: "Continuous assessment", controlAudit: "Firewall & control audit", redteamAi: "AI red-team planner",
     learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager", webscan: "Web checks", integrations: "Integrations", systems: "Systems", platform: "Platform administration", collectors: "Collectors",
@@ -203,7 +203,7 @@ const uz: Copy = {
   nav: {
     overview: { easy: "Bosh sahifa", professional: "Umumiy ko‘rinish", expert: "Boshqaruv markazi" },
     problems: "Muammolar", devices: "Qurilmalarim",
-    siem: "SIEM hodisalari", defense: "Himoya qamrovi", incidents: "Insidentlar", hunting: "Tahdid ovi", mitre: "MITRE ATT&CK", kb: "Bilimlar bazasi", logs: "Faoliyat logi",
+    siem: "SIEM hodisalari", socConsole: "SOC konsoli", defense: "Himoya qamrovi", incidents: "Insidentlar", hunting: "Tahdid ovi", mitre: "MITRE ATT&CK", kb: "Bilimlar bazasi", logs: "Faoliyat logi",
     vulns: "Zaifliklar", playbooks: "Javob ssenariylari", dashboards: "Maxsus panellar", syslog: "Syslog", configs: "Konfiguratsiya tarixi",
     knowledge: "AI bilimlar markazi", aiModels: "AI modellar boshqaruvi", pentest: "Pentest markazi", aiShield: "AI Firewall", aiDefense: "AI Defense umumiy ko‘rinish", aiEvents: "AI tahdidlari", aiAssets: "AI aktivlari va shadow AI", threatMap: "Hujumlar xaritasi", soar: "SOAR avtomatlashtirish", malware: "Fayl tahlili (virus)", assessment: "Doimiy tekshiruv", controlAudit: "Firewall ekspertizasi", redteamAi: "AI red-team rejasi",
     learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv", integrations: "Integratsiyalar", systems: "Tizimlar", platform: "Platforma boshqaruvi", collectors: "Kollektorlar",
@@ -375,7 +375,7 @@ const ru: Copy = {
   nav: {
     overview: { easy: "Главная", professional: "Обзор", expert: "Командный центр" },
     problems: "Проблемы", devices: "Мои устройства",
-    siem: "События SIEM", defense: "Охват защиты", incidents: "Инциденты", hunting: "Поиск угроз", mitre: "MITRE ATT&CK", kb: "База знаний", logs: "Журнал действий",
+    siem: "События SIEM", socConsole: "SOC-консоль", defense: "Охват защиты", incidents: "Инциденты", hunting: "Поиск угроз", mitre: "MITRE ATT&CK", kb: "База знаний", logs: "Журнал действий",
     vulns: "Уязвимости", playbooks: "Сценарии реагирования", dashboards: "Свои панели", syslog: "Syslog", configs: "История конфигураций",
     knowledge: "Центр знаний AI", aiModels: "Управление моделями AI", pentest: "Центр пентеста", aiShield: "AI Firewall", aiDefense: "Обзор AI Defense", aiEvents: "AI-угрозы", aiAssets: "AI-активы и теневой AI", threatMap: "Карта атак", soar: "SOAR-автоматизация", malware: "Анализ файлов", assessment: "Непрерывная оценка", controlAudit: "Аудит межсетевого экрана", redteamAi: "ИИ-планировщик red-team",
     learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений", webscan: "Веб-проверки", integrations: "Интеграции", systems: "Системы", platform: "Администрирование платформы", collectors: "Коллекторы",
