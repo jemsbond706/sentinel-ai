@@ -17,25 +17,22 @@ async function viaMenu(page, locator) {
   return locator;
 }
 
-// Since the three-zone home, the sidebar lists only the current zone's sections. System sections (inventory,
-// monitoring, alerts, topology) live in the System status zone, so enter it first when the link is not listed.
-const systemZone = /^(System status|Tizim holati|Состояние систем)$/;
+// Everything these tests visit belongs to the System Monitoring workspace. Signed in, the home page is the
+// workspace selection, so enter through its card first; sections below the everyday list are folded.
 async function nav(page, name, options = {}) {
   await page.locator(".topbar").waitFor();
-  const openMenu = async () => {
-    const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
-    if (await menu.isVisible()) await menu.click();
-  };
-  const sidebar = page.locator(".sidebar");
-  const link = sidebar.getByRole("link", { name, exact: true, ...options });
-  // A closed drawer hides its links from the accessibility tree, so open it and let it settle before looking.
-  await openMenu();
-  if (!(await link.waitFor({ timeout: 3000 }).then(() => true, () => false))) {
-    await sidebar.getByRole("link", { name: systemZone }).first().click();
+  const card = page.locator(".ws-card.ws-system");
+  if (await card.or(page.locator(".sidebar")).first().waitFor({ state: "attached" }).then(() => card.isVisible())) {
+    await card.click();
     await page.waitForURL(/\/(uz|ru|en)\/status$/);
-    await page.locator(".topbar").waitFor();
-    await openMenu();
+    await page.locator(".sidebar").waitFor({ state: "attached" });
   }
+  const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
+  if (await menu.isVisible()) await menu.click();
+  const entry = page.getByRole("link", { name, exact: true, includeHidden: true, ...options });
+  const link = page.locator(".sidebar").locator(entry).first();
+  const fold = page.locator(".sidebar details.nav-fold", { has: entry }).last();
+  if (await fold.count() && !(await fold.evaluate((element) => element.open))) await fold.locator("summary").click();
   await link.click();
 }
 
@@ -73,7 +70,7 @@ for (const width of [320, 375, 768, 1440]) {
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
       // Zone pages need a session; signed-out visitors are sent to sign in.
-      await nav(page, "System status");
+      await nav(page, "Dashboards");
       await page.waitForURL(/\/en\/sign-in$/);
     } finally {
       await page.close();
@@ -103,15 +100,16 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await (await viaMenu(page, page.getByRole("link", { name: "Русский" }))).click();
     await page.waitForURL(/\/ru$/);
     assert.equal(await page.locator("html").getAttribute("lang"), "ru");
-    // Signed in, the home page is the Nazar launcher with the three zones.
-    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    await page.getByRole("heading", { level: 2, name: "Требует внимания сейчас" }).waitFor();
-    await page.locator(".zone-tile").filter({ hasText: "Состояние систем" }).waitFor();
+    // Signed in, the home page asks for a workspace.
+    await page.getByRole("heading", { level: 1, name: "Выберите направление" }).waitFor();
+    assert.equal(await page.locator(".ws-card").count(), 4);
     await accountButton(page).click();
     assert.ok(await page.getByRole("button", { name: "Выйти" }).isVisible());
     await page.keyboard.press("Escape");
 
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
+    await page.waitForURL(/\/uz$/);
+    await page.getByRole("heading", { level: 1, name: "Yo‘nalishni tanlang" }).waitFor();
     await accountButton(page).click();
     await page.getByRole("button", { name: "Chiqish" }).click();
     // "Kirish" is also the "Enter" label on zone tiles, so wait for the signed-out state itself:
@@ -131,13 +129,13 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await nav(page, "Asset inventory");
+    await nav(page, "Devices");
     await page.getByRole("heading", { name: "Asset inventory" }).waitFor();
     await page.getByRole("link", { name: "Core switch" }).click();
     await page.getByRole("heading", { name: "Monitoring history" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     // The live network map: each device is a focusable node named "<name> <address>: <health>".
-    await nav(page, "Network topology");
+    await nav(page, "Topology");
     await page.getByRole("heading", { level: 1, name: "Network map" }).waitFor();
     await page.getByRole("button", { name: /^Core switch 192\.0\.2\.3:/ }).click();
     await page.getByRole("heading", { level: 2, name: "Core switch" }).waitFor();
@@ -158,23 +156,38 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await nav(page, "Monitoring", { exact: true });
+    await nav(page, "Checks");
     await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
-    await page.getByText("Discovery, topology and monitoring results are simulated.").waitFor();
+    await page.getByText("Simulated data is marked separately.").waitFor();
     await page.getByRole("heading", { name: "Synthetic devices" }).waitFor();
+    // The monitoring centre leads with the overall status and its six indicators, then the signal feed.
+    await page.getByRole("heading", { name: /^Overall status:/ }).waitFor();
+    assert.equal(await page.locator("[data-kpi]").count(), 6);
+    await page.getByRole("heading", { name: "Signals", exact: true }).waitFor();
+    assert.equal(await page.locator(".refresh-controls").count(), 1, "one refresh control");
     await page.getByRole("button", { name: "Refresh" }).click();
     const alert = page.getByRole("heading", { name: "Alerts", exact: true }).locator("..")
       .getByRole("listitem").filter({ hasText: "Build VM" });
     await alert.getByRole("link", { name: "Audit events" }).click();
     await page.getByRole("heading", { name: "Audit events" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    // On a phone the details panel takes the whole screen and shows the alert's audit trail.
+    const panel = page.locator('[data-testid="mon-details"]');
+    await panel.locator('[data-testid="mon-audit"] li').first().waitFor();
+    const panelBox = await panel.boundingBox();
+    assert.ok(panelBox && Math.round(panelBox.x) === 0 && Math.round(panelBox.width) === 320, "full-screen details on a phone");
+    assert.match(page.url(), /[?&]ref=[a-zA-Z0-9_-]{39,460}/);
     const preview = process.env.MONITORING_SCREENSHOT_DIR;
     if (preview) {
       await mkdir(preview, { recursive: true });
       await page.screenshot({ path: join(preview, "monitoring-en.png"), fullPage: true });
     }
+    // Escape closes the panel; the page underneath is usable again.
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await page.getByRole("heading", { name: "Kuzatuv jadvali" }).waitFor();
+    await page.getByRole("heading", { name: /^Umumiy holat:/ }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     if (preview) await page.screenshot({ path: join(preview, "monitoring-uz.png"), fullPage: true });
   } finally {
@@ -189,7 +202,7 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await nav(page, "Monitoring", { exact: true });
+    await nav(page, "Checks");
     const section = page.getByRole("heading", { name: "Collector · Simulation" }).locator("..");
     const vm = section.getByRole("listitem").filter({ hasText: "Build VM" });
     await vm.locator("span").filter({ hasText: /SNMPV3/ }).waitFor();

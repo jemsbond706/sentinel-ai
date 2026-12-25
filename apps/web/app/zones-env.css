@@ -1,88 +1,16 @@
 /*
- * Zone environments. Entering Red Team turns the whole shell into an operator's terminal; Blue Team into a
- * security operations centre. Only tokens and decoration change, never layout, so every page keeps working.
- * The light theme keeps its own look (a person chose it for readability), and reduced motion stops every effect.
+ * Zone environments. Red Team and Blue Team keep the chosen theme's calm palette and typography so long
+ * shifts stay comfortable: no monospace body text, scanlines, glow, glitch, blinking cursors or grid
+ * backgrounds. A zone is recognised by one thin colour cue (sidebar marker, title bar, top edge) only.
+ * Red is reserved for severity, so the Red Team cue is a muted rose, never the critical red.
  */
-
-/* ---------- Red Team: offensive operations ---------- */
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] {
-  --bg: #050203; --bg-2: #0a0405; --surface: #110709; --surface-2: #1a0b0e;
-  --border: #3a1219; --border-strong: #6b1d2a; --text: #f3e4e6; --text-2: #b88f95;
-  --accent: #ff2d55; --accent-2: #39ff88; --accent-contrast: #140205; --focus: #ff7a93;
-  --zone: #ff2d55;
-  --font: "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, monospace;
-  background:
-    radial-gradient(ellipse at 70% -10%, #ff2d5522, transparent 55%),
-    repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px),
-    var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"]::after {
-  /* CRT scanlines and a soft vignette over everything, never catching the pointer. */
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
-  background: repeating-linear-gradient(0deg, #0000 0 2px, #0000002e 2px 3px), radial-gradient(ellipse at center, #0000 60%, #000a 100%);
-  mix-blend-mode: multiply;
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .sidebar { background: #070203; border-right-color: #ff2d5533; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .nav-title::before { content: "$ "; color: var(--accent-2); }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .nav-link[aria-current="page"] {
-  color: var(--accent-2); background: linear-gradient(90deg, #39ff8818, transparent); border-left-color: var(--accent-2);
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .nav-link[aria-current="page"] .icon { color: var(--accent-2); }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .nav-link[aria-current="page"] .nav-label::after { content: " _"; animation: ops-blink 1s steps(1) infinite; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .topbar { background: #070203e6; border-bottom-color: #ff2d5540; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .crumbs::before { content: "root@nazar:~/red# "; color: var(--accent-2); font-family: var(--font); font-size: .72rem; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] h1 {
-  text-transform: uppercase; letter-spacing: .08em; color: #fff; text-shadow: 0 0 .5rem #ff2d5599, 2px 0 #39ff8840, -2px 0 #ff2d5560;
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] h1:hover { animation: ops-glitch .45s steps(2) 2; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] h2 { letter-spacing: .05em; }
-/* Only the top/right/bottom edges: the left edge of a KPI tile carries its severity colour. */
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] :is(.panel, .widget, .sec-kpi, .zone-hero) {
-  border-top-color: #ff2d5533; border-right-color: #ff2d5533; border-bottom-color: #ff2d5533;
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] :is(.panel, .widget, .sec-kpi) { background-color: #0d0507; background-image: none; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="red"] .sec-kpi dd { text-shadow: 0 0 .4rem #ff2d5566; }
-
-/* ---------- Blue Team: security operations centre ---------- */
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] {
-  --bg: #030915; --bg-2: #051022; --surface: #081830; --surface-2: #0c2140;
-  --border: #12345e; --border-strong: #1f5594; --text: #e2f0ff; --text-2: #8fb0d6;
-  --accent: #2ee6ff; --accent-2: #4d8bff; --accent-contrast: #02121a; --focus: #7deeff;
-  --zone: #2ee6ff;
-  background:
-    radial-gradient(ellipse at 20% -10%, #2ee6ff1c, transparent 55%),
-    linear-gradient(#2ee6ff08 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(90deg, #2ee6ff08 1px, transparent 1px) 0 0 / 32px 32px,
-    var(--bg);
-  color: var(--text);
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .sidebar { background: #040c1b; border-right-color: #2ee6ff2e; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .nav-title { color: var(--accent); }
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .nav-link[aria-current="page"] {
-  color: var(--accent); background: linear-gradient(90deg, #2ee6ff1c, transparent); border-left-color: var(--accent);
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .topbar { background: #040c1be6; border-bottom-color: #2ee6ff33; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .topbar::after {
-  /* A radar sweep along the top edge: the SOC is watching. */
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 30% 100% no-repeat;
-  animation: soc-sweep 4s linear infinite;
-}
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] .crumbs::before { content: "SOC ▸ "; color: var(--accent); font-weight: 700; letter-spacing: .1em; font-size: .72rem; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] h1 { text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 0 .6rem #2ee6ff66; }
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] :is(.panel, .widget, .sec-kpi, .zone-hero) {
-  position: relative; border-top-color: #2ee6ff2e; border-right-color: #2ee6ff2e; border-bottom-color: #2ee6ff2e;
-}
-/* HUD corner brackets, drawn above the element's own background so severity tints stay. */
-html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] :is(.panel, .zone-hero)::before {
-  content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
-  background:
-    linear-gradient(var(--accent), var(--accent)) 0 0 / 12px 2px, linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 12px,
-    linear-gradient(var(--accent), var(--accent)) 100% 100% / 12px 2px, linear-gradient(var(--accent), var(--accent)) 100% 100% / 2px 12px;
-  background-repeat: no-repeat;
-}
+html:not([data-theme="enterprise-light"]) .app[data-zone="red"] { --zone: #e0707e; }
+html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] { --zone: #5b9cf0; }
+html[data-theme="enterprise-light"] .app[data-zone="red"] { --zone: #9f1239; }
+html[data-theme="enterprise-light"] .app[data-zone="blue"] { --zone: #1d4ed8; }
+.app[data-zone] .topbar { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--zone) 45%, transparent); }
+.app[data-zone] .nav-link[aria-current="page"] { border-left-color: var(--zone); }
+.app[data-zone] .nav-link[aria-current="page"] .icon { color: var(--zone); }
 
 /* ---------- Operator consoles ---------- */
 .ops-console {
@@ -136,26 +64,10 @@ html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] :is(.panel, .zo
 .threatcon .tc-text { color: var(--ops-fg); letter-spacing: 0; text-transform: none; font-family: var(--font, system-ui); }
 .tc-bars { display: inline-flex; gap: 2px; }
 .tc-bars i { width: 5px; height: 14px; border-radius: 1px; background: #ffffff1a; }
-.tc-bars i.on { background: var(--tc); box-shadow: 0 0 6px var(--tc); }
-.tc-1 { --tc: #ff2d55; animation: tc-pulse 1.2s ease-in-out infinite; } .tc-2 { --tc: #ff7a1a; } .tc-3 { --tc: #ffd23f; } .tc-4 { --tc: #2ee6ff; } .tc-5 { --tc: #39ff88; }
-
-/* Zone entry */
-.zone-boot { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; cursor: pointer;
-  font-family: "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, monospace; animation: boot-out .4s ease 1.6s forwards; }
-.boot-red { background: radial-gradient(ellipse at center, #1a0408f2, #000 75%); color: #ffb3c0; }
-.boot-blue { background: radial-gradient(ellipse at center, #041a30f2, #000 75%); color: #b5ecff; }
-.boot-box { min-width: min(36rem, 90vw); padding: 1.5rem; font-size: .9rem; line-height: 1.8; }
-.boot-box p { margin: 0; }
-.boot-box .ok { color: #39ff88; }
-.boot-blue .boot-box .ok { color: #2ee6ff; }
-.boot-cursor { animation: ops-blink .7s steps(1) infinite; }
-.boot-skip { margin-top: 1rem !important; opacity: .5; font-size: .72rem; }
+.tc-bars i.on { background: var(--tc); }
+.tc-1 { --tc: var(--c-critical); } .tc-2 { --tc: var(--c-high); } .tc-3 { --tc: var(--c-medium); } .tc-4 { --tc: var(--c-info); } .tc-5 { --tc: var(--c-healthy); }
 
 @keyframes ops-blink { 50% { opacity: 0; } }
-@keyframes ops-glitch { 0% { transform: translate(0); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(1px, -1px); } }
-@keyframes soc-sweep { from { background-position: -30% 0; } to { background-position: 130% 0; } }
-@keyframes tc-pulse { 50% { box-shadow: 0 0 14px var(--tc); } }
-@keyframes boot-out { to { opacity: .94; } }
 
 @media (max-width: 40rem) {
   .ops-screen { max-height: 22rem; font-size: .74rem; }
@@ -163,8 +75,7 @@ html:not([data-theme="enterprise-light"]) .app[data-zone="blue"] :is(.panel, .zo
   .threatcon .tc-text { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app[data-zone] *, .app[data-zone]::after, .ops-console *, .threatcon, .zone-boot { animation: none !important; }
-  .app[data-zone="blue"] .topbar::after { display: none; }
+  .app[data-zone] *, .ops-console *, .threatcon { animation: none !important; }
 }
 
 /* ---------- SOAR automation centre ---------- */
@@ -225,10 +136,11 @@ html[data-theme="enterprise-light"] .hourly { --seg-medium: #ca8a04; }
 .hourly-stack .seg { display: block; min-height: 3px; flex-basis: 0; }
 .hourly-stack .seg:last-child { border-radius: 4px 4px 0 0; }
 .hourly-tip { position: absolute; bottom: calc(100% + .3rem); transform: translateX(-50%); z-index: 5; display: grid; gap: .1rem;
-  padding: .4rem .6rem; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); font-size: .75rem; white-space: nowrap;
+  padding: .4rem .6rem; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); font-size: .75rem; width: min(14rem, 100%); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere;
   box-shadow: 0 6px 18px #0007; pointer-events: none; }
 .hourly-axis { display: flex; gap: 2px; padding-left: 1.8rem; font-size: .66rem; color: var(--text-2); }
 .hourly-axis span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; }
+.hourly-range { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .6rem; padding-left: 1.8rem; font-size: .66rem; color: var(--text-2); }
 .hourly-table { margin-top: .5rem; font-size: .8rem; }
 .hourly-table summary { cursor: pointer; color: var(--text-2); }
 .event-timeline { list-style: none; margin: .5rem 0 0; padding: 0 0 0 .9rem; border-left: 2px solid var(--border-strong); display: grid; gap: .55rem; }
@@ -240,6 +152,9 @@ html[data-theme="enterprise-light"] .hourly { --seg-medium: #ca8a04; }
 .event-timeline li.tone-healthy::before { background: var(--c-healthy); }
 .event-timeline time { font-size: .72rem; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .event-timeline a, .event-timeline li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* Feed entries read as text; the link affordance appears on hover and focus, not as a wall of underlines. */
+.event-timeline a { color: var(--text); text-decoration: none; }
+.event-timeline a:hover, .event-timeline a:focus-visible { color: var(--accent); text-decoration: underline; }
 /* In a narrow panel the text gets its own full-width line under the time and the tag. */
 .event-timeline { container-type: inline-size; }
 @container (max-width: 34rem) { .event-timeline li { grid-template-columns: auto 1fr; } .event-timeline li > :last-child { grid-column: 1 / -1; } }
@@ -297,9 +212,14 @@ details.panel > summary h2 { display: inline; }
 .as-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .7rem 0 .3rem; }
 .as-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .as-legend i { width: .7rem; height: .7rem; }
-.sev-critical { background: var(--c-critical); } .sev-high { background: var(--c-high); }
-.sev-medium { background: var(--c-medium); } .sev-low { background: var(--c-info); }
+/* Severity fills only for the bars, legend swatches and solid severity chips; a bare .sev-* elsewhere (incident
+   chips, table rows) keeps its own outline style instead of turning into a filled block. */
+:is(.as-bar, .as-legend) .sev-critical, .chip.sev-chip.sev-critical { background: var(--c-critical); }
+:is(.as-bar, .as-legend) .sev-high, .chip.sev-chip.sev-high { background: var(--c-high); }
+:is(.as-bar, .as-legend) .sev-medium, .chip.sev-chip.sev-medium { background: var(--c-medium); }
+:is(.as-bar, .as-legend) .sev-low, .chip.sev-chip.sev-low { background: var(--c-info); }
 .sev-text-critical { color: var(--c-critical); font-weight: 700; } .sev-text-high { color: var(--c-high); font-weight: 700; }
+.attention-row .chip.sev, section[aria-labelledby="alerts-list"] .chip.sev { background: transparent; color: var(--text); }
 .chip.sev-chip { color: #fff; border-color: transparent; }
 .chip.sev-chip.sev-medium { color: #111; }
 .as-risk { display: inline-flex; align-items: center; gap: .4rem; font-variant-numeric: tabular-nums; }

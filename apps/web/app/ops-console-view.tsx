@@ -1,16 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import type { Locale } from "./messages";
 import { useFullscreen } from "./live-hooks";
 import { runConsoleCommand } from "./ops-console-actions";
-import { ASK, QUICK, complete, consoleCopy, fillText, helpLines, type ConsoleZone, type Line } from "./ops-console";
+import { ASK, QUICK, complete, consoleCopy, helpLines, type ConsoleZone, type Line } from "./ops-console";
 
 type Entry = { id: number; input?: string; lines: Line[] };
 const HISTORY = 50;
-const noSubscription = () => () => {};
-const remember = (key: string) => { try { sessionStorage.setItem(key, "1"); } catch { /* storage blocked */ } };
 
 /**
  * The zone's operator console: a terminal for those who like to type, one-click buttons and small forms for
@@ -148,45 +146,5 @@ export function OpsConsole({ zone, locale, level, fullscreenLabels }: {
         </form>
       </div>
     </section>
-  );
-}
-
-/**
- * The few seconds of "entering the zone": real figures typed out once per browser session. Skipped with any key
- * or click, and never shown when the person prefers reduced motion.
- */
-export function ZoneBoot({ zone, locale, values }: { zone: ConsoleZone; locale: Locale; values: Record<string, number> }) {
-  const t = consoleCopy[locale];
-  const key = `nazar-boot-${zone}`;
-  // Storage can be blocked by the browser: then the sequence is simply not shown.
-  const fresh = useSyncExternalStore(noSubscription,
-    () => { try { return !sessionStorage.getItem(key) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } },
-    () => false);
-  const [shown, setShown] = useState(0);
-  const [done, setDone] = useState(false);
-  const lines = t.boot[zone].map((line) => fillText(line, values));
-  // Remembered only when it ends, so the snapshot above stays "fresh" while the lines are being typed.
-  const finish = () => { remember(key); setDone(true); };
-
-  useEffect(() => {
-    if (!fresh || done) return;
-    const end = () => { remember(key); setDone(true); };
-    const timers = lines.map((_, i) => window.setTimeout(() => setShown(i + 1), 260 * (i + 1)));
-    timers.push(window.setTimeout(end, 260 * lines.length + 650));
-    window.addEventListener("keydown", end);
-    return () => { timers.forEach(window.clearTimeout); window.removeEventListener("keydown", end); };
-    // lines are derived from props that do not change while the overlay is up
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fresh, done, key]);
-
-  if (!fresh || done) return null;
-  return (
-    <div className={`zone-boot boot-${zone}`} role="status" aria-live="polite" onClick={finish}>
-      <div className="boot-box">
-        {lines.slice(0, shown).map((line) => <p key={line} className={line.startsWith("[+]") ? "ok" : ""}>{line}</p>)}
-        <p className="boot-cursor" aria-hidden="true">▮</p>
-        <p className="boot-skip">{t.boot.skip}</p>
-      </div>
-    </div>
   );
 }

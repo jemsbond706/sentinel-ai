@@ -1,0 +1,93 @@
+{
+ "id": "nazar.taxii",
+ "name": "TAXII 2.1",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "threat-intel",
+ "docs": "One collection, for example of OpenCTI or MISP. Path: /taxii2/root/collections/<id>/objects/",
+ "mode": "pull",
+ "format": "stix",
+ "items": "objects[]",
+ "target": "indicators",
+ "permissions": [
+  "indicators.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  },
+  {
+   "key": "path",
+   "type": "path",
+   "required": true
+  },
+  {
+   "key": "username",
+   "type": "text",
+   "required": false
+  }
+ ],
+ "only": {
+  "path": "type",
+  "is": "indicator"
+ },
+ "request": {
+  "path": "{path}",
+  "auth": "basic",
+  "params": {
+   "limit": "1000"
+  },
+  "accept": "application/taxii+json;version=2.1"
+ },
+ "map": {
+  "value": {
+   "path": "_value"
+  },
+  "kind": {
+   "path": "_kind"
+  },
+  "label": {
+   "path": "name"
+  },
+  "confidence": {
+   "path": "confidence"
+  },
+  "valid_until": {
+   "path": "valid_until"
+  }
+ },
+ "test": {
+  "sample": {
+   "objects": [
+    {
+     "type": "indicator",
+     "name": "c2",
+     "pattern": "[domain-name:value = 'bad.example']"
+    }
+   ]
+  },
+  "expect": {
+   "kind": "domain",
+   "value": "bad.example"
+  }
+ }
+}

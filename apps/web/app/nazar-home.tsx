@@ -1,6 +1,8 @@
+import { AlertLink } from "./monitoring/AlertLink";
 import Link from "next/link";
+import { openAlerts } from "./alert-rows";
 import { cookies } from "next/headers";
-import { isOk, loadAlerts, loadAssets } from "./api";
+import { isOk, loadAlerts, loadAssets, type AlertRow } from "./api";
 import { loadConnect } from "./connect-panel";
 import { modeCookie, parseMode } from "./preferences";
 import { fill } from "./zone-hero";
@@ -16,6 +18,8 @@ import { zonesCopy } from "./zones-copy";
 import { CoveragePanel, type CoverageFeed } from "./coverage-panel";
 import { liveCopy } from "./live-copy";
 import { loadLive } from "./live-data";
+import { DashboardBrief } from "./dashboard-brief";
+import type { Brief } from "./dashboard-brief-copy";
 
 type Stat = { label: string; value: number | null; warn?: boolean };
 
@@ -24,22 +28,23 @@ export async function NazarHome({ locale }: { locale: Locale }) {
   const z = zonesCopy[locale];
   const labels = navLabels(locale, "professional");
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources, coverage] = await Promise.all([
+  const [alerts, assets, systems, incidents, siem, scope, vulns, ai, aiStatus, agent, sources, coverage, brief] = await Promise.all([
     loadAlerts(), loadAssets(), loadSystems(), loadActiveIncidents(), loadSiem(), loadScope(), loadVulns(),
     loadAiOverview(), loadAiStatus(), loadAgent(),
     mode === "expert" ? Promise.resolve(null) : loadConnect(),
     loadLive<CoverageFeed>("/live/coverage"),
+    loadLive<Brief>(`/dashboard/brief?locale=${locale}`),
   ]);
   const done = sources?.filter((r) => r.state === "done").length ?? 0;
   const nextSource = sources?.find((r) => r.state === "missing");
   const ok = <T,>(got: { state: string; data?: T }) => (got.state === "ok" ? (got.data as T) : null);
-  const openAlerts = isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at).length : null;
+  const currentAlerts = isOk(alerts) ? openAlerts(alerts.data) : null;
   const inc = ok(incidents)?.stats ?? null;
   const attacks = ok(siem) ? Object.values(ok(siem)!.counts.attack).reduce((a, b) => a + b, 0) : null;
   const auths = ok(scope)?.authorizations ?? null;
   const stats: Record<ZoneId, Stat[]> = {
     system: [
-      { label: z.stats.alerts, value: openAlerts, warn: Boolean(openAlerts) },
+      { label: z.stats.alerts, value: currentAlerts?.length ?? null, warn: Boolean(currentAlerts?.length) },
       { label: z.stats.assets, value: isOk(assets) ? assets.data.length : null },
       { label: z.stats.systems, value: ok(systems)?.systems.length ?? null },
     ],
@@ -68,6 +73,7 @@ export async function NazarHome({ locale }: { locale: Locale }) {
         <h1>{z.homeTitle}</h1>
         <p className="muted">{z.homeTagline}</p>
       </header>
+      <DashboardBrief locale={locale} brief={brief} />
       {sources && nextSource && (
         // A new team sees how far setup is and the one next thing to connect; Expert mode skips this.
         <p className="setup-strip">
@@ -108,16 +114,14 @@ export async function NazarHome({ locale }: { locale: Locale }) {
         })}
       </ul>
       {coverage && <CoveragePanel locale={locale} initial={coverage} t={liveCopy[locale].coverage} />}
-      <AttentionFeed locale={locale} alerts={isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at) : []}
+      <AttentionFeed locale={locale} alerts={currentAlerts ?? []}
         incidents={ok(incidents)?.incidents ?? []} />
     </div>
   );
 }
 
-type OpenAlert = { id: string; device_name: string; opened_at: string; asset_id: string; acknowledged_at: string | null };
-
 /** What needs a person now: the most severe open incidents and the devices that stopped answering. */
-function AttentionFeed({ locale, alerts, incidents }: { locale: Locale; alerts: OpenAlert[]; incidents: Incident[] }) {
+function AttentionFeed({ locale, alerts, incidents }: { locale: Locale; alerts: AlertRow[]; incidents: Incident[] }) {
   const z = zonesCopy[locale];
   const sec = secopsCopy[locale];
   const when = formatWhen(locale);
@@ -139,10 +143,10 @@ function AttentionFeed({ locale, alerts, incidents }: { locale: Locale; alerts: 
           <div className="attention-col zone-system">
             <h3>{z.feed.alerts} <Link href={`/${locale}/alerts`}>{z.feed.all} →</Link></h3>
             {shownAlerts.length ? <ul role="list">{shownAlerts.map((a) => (
-              <li key={a.id}><Link href={`/${locale}/assets?asset=${a.asset_id}`} className="attention-row">
+              <li key={a.id}><AlertLink locale={locale} row={a} className="attention-row">
                 <span className="chip sev sev-high">{z.feed.down}</span>
                 <span className="attention-text"><b>{a.device_name}</b><small>{when(a.opened_at)}</small></span>
-              </Link></li>
+              </AlertLink></li>
             ))}</ul> : <p className="muted small">{z.feed.empty}</p>}
           </div>
         </div>

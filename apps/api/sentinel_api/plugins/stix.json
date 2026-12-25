@@ -1,0 +1,56 @@
+{
+ "id": "nazar.stix",
+ "name": "STIX 2.1 bundle",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "threat-intel",
+ "docs": "A bundle exported from OpenCTI, MISP or a TAXII client.",
+ "mode": "file",
+ "format": "stix",
+ "items": "objects[]",
+ "target": "indicators",
+ "permissions": [
+  "indicators.write"
+ ],
+ "settings": [],
+ "only": {
+  "path": "type",
+  "is": "indicator"
+ },
+ "map": {
+  "value": {
+   "path": "_value"
+  },
+  "kind": {
+   "path": "_kind"
+  },
+  "label": {
+   "path": "name"
+  },
+  "confidence": {
+   "path": "confidence"
+  },
+  "valid_until": {
+   "path": "valid_until"
+  }
+ },
+ "test": {
+  "sample": {
+   "type": "bundle",
+   "objects": [
+    {
+     "type": "indicator",
+     "name": "bad",
+     "pattern": "[ipv4-addr:value = '203.0.113.50']",
+     "confidence": 80
+    }
+   ]
+  },
+  "expect": {
+   "kind": "ip",
+   "value": "203.0.113.50"
+  }
+ }
+}

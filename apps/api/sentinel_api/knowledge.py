@@ -544,6 +544,11 @@ def limit_questions(org_id: UUID) -> None:
 
 @router.post("/ask")
 def ask(payload: SearchInput, member: Member):
+    if not member.can("knowledge", "view"):  # the answer quotes the documents
+        raise HTTPException(
+            403,
+            {"code": "permission_denied", "module": "knowledge", "action": "view"},
+        )
     limit_questions(member.org_id)
     candidates, terms, vectors, ai_error = retrieve(member, payload)
     relevant = [c for c in candidates if rag.has_evidence(c, terms, MIN_SIMILARITY)]

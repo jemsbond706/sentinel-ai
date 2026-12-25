@@ -104,7 +104,7 @@ test("vulnerability register and playbook library render; viewer is read-only", 
 test("every planned module opens an honest roadmap page; nothing overflows on a phone", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
   try {
-    for (const path of ["dashboards", "learning", "lab"]) {
+    for (const path of ["learning", "lab"]) {
       const response = await page.goto(`${web}/uz/${path}`);
       assert.equal(response.status(), 200, path);
       await page.getByText("Hali ishlamaydi").waitFor();
@@ -115,7 +115,7 @@ test("every planned module opens an honest roadmap page; nothing overflows on a 
     await page.goto(`${web}/uz/not-a-module`);
     await page.getByText("This page could not be found").waitFor();
     // Modules that used to be roadmap pages and now run on real data.
-    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield", "pentest", "threat-map", "threat-map?demo=1"]) {
+    for (const path of ["dashboards", "soc", "reports", "settings", "topics/ups", "incidents", "vulnerabilities", "playbooks", "mitre", "syslog", "siem", "hunting", "agents", "configs", "ai-shield", "pentest", "threat-map", "threat-map?demo=1"]) {
       await page.goto(`${web}/uz/${path}`);
       await page.locator("main h1").first().waitFor();
       assert.ok(await overflow(page) <= 1, `${path} overflows`);
@@ -130,7 +130,7 @@ test("each zone has its own live map, coverage on the home page; nothing overflo
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     try {
-      for (const [path, selector] of [["/uz/status", ".system-map canvas"], ["/uz/blue", ".blue-map canvas"], ["/uz/red", ".red-radar canvas"], ["/uz", ".coverage"]]) {
+      for (const [path, selector] of [["/uz/status?view=details", ".system-map canvas"], ["/uz/blue?view=details", ".blue-map canvas"], ["/uz/red?view=details", ".red-radar canvas"], ["/uz?view=zones", ".coverage"]]) {
         await page.goto(web + path);
         const element = page.locator(selector).first();
         await element.waitFor();
@@ -141,7 +141,7 @@ test("each zone has its own live map, coverage on the home page; nothing overflo
         assert.ok(await overflow(page) <= 1, `${path} at ${viewport.width}px`);
         await shot(page, `live-${path.replace(/\W/g, "-")}-${viewport.width}.png`);
       }
-      await page.goto(web + "/uz/status");
+      await page.goto(web + "/uz/status?view=details");
       await page.getByRole("button", { name: "To‘liq ekran" }).first().waitFor();
       assert.deepEqual(errors, []);
     } finally {
@@ -197,9 +197,8 @@ test("Red and Blue zones: their own environment and an operator console that ans
     for (const viewport of [{ width: 1440, height: 1000 }, { width: 375, height: 800 }]) {
       await page.setViewportSize(viewport);
       for (const zone of ["red", "blue"]) {
-        await page.goto(`${web}/en/${zone}`);
+        await page.goto(`${web}/en/${zone}?view=details`);
         assert.equal(await page.locator(".app").getAttribute("data-zone"), zone);
-        await page.locator(".zone-boot").click({ timeout: 2000 }).catch(() => {}); // the entry animation, once per session
         const input = page.locator(`#ops-${zone}-input`);
         // One click: the overview, ending with a plain next step.
         await page.locator(`.ops-${zone} .ops-chip`).first().click();

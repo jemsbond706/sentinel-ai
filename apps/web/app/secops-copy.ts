@@ -26,7 +26,7 @@ export type Vulnerability = {
   id: string; ref: string; title: string; description: string; remediation: string; severity: Severity; cvss: number | null;
   cvss_vector: string | null; cve: string[]; kev?: string[]; kev_ransomware?: boolean | null; epss?: number | null; epss_percentile?: number | null; cwe: string | null; asset_id: string | null; asset_name: string | null; asset_address: string | null;
   status: VulnStatus; accepted_until: string | null; due_at: string; occurrences: number; first_seen: string; last_seen: string;
-  resolved_at: string | null; overdue: boolean; acceptance_expired: boolean; created_by: string | null;
+  resolved_at: string | null; overdue: boolean; acceptance_expired: boolean; assignee: string | null; created_by: string | null;
 };
 export type VulnStats = { active: number; critical: number; high: number; medium: number; low: number; overdue: number; accepted: number; fixed_30d: number };
 export type Playbook = {

@@ -35,9 +35,9 @@ class InputTests(unittest.TestCase):
             with self.assertRaises(ValidationError, msg=body):
                 preferences.PreferencesInput(**body)
 
-    def test_nine_themes(self):
-        self.assertEqual(len(preferences.THEMES), 9)
-        self.assertEqual(len(set(preferences.THEMES)), 9)
+    def test_ten_themes(self):
+        self.assertEqual(len(preferences.THEMES), 10)
+        self.assertEqual(len(set(preferences.THEMES)), 10)
 
 
 class EffectiveTests(unittest.TestCase):
@@ -112,7 +112,7 @@ class LoginTests(unittest.TestCase):
     """Sign-in returns the saved theme and the effective mode (own choice over the assigned one)."""
 
     def sign_in(self, saved_mode, theme):
-        from sentinel_api import auth
+        from sentinel_api import auth, mfa
 
         assigned = "easy"
         row = (
@@ -123,7 +123,7 @@ class LoginTests(unittest.TestCase):
             False,
             False,
             theme,
-            saved_mode is not None,
+            None,
         )
         connection = mock.MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = (
@@ -131,6 +131,8 @@ class LoginTests(unittest.TestCase):
         )
         with (
             mock.patch.object(auth, "limit_attempts"),
+            # This account has no second factor (test_intelligence_live covers accounts that do).
+            mock.patch.object(mfa, "required", return_value=False),
             mock.patch.object(auth, "check_password", return_value=True),
             mock.patch.object(auth, "connect_postgres", return_value=connection),
             mock.patch.object(auth, "connect_redis"),
@@ -147,7 +149,7 @@ class LoginTests(unittest.TestCase):
     def test_nothing_saved_falls_back_to_the_assigned_mode(self):
         body = self.sign_in(None, None)
         self.assertEqual(
-            (body["mode"], body["mode_saved"], body["theme"]), ("easy", False, None)
+            (body["mode"], body["mode_saved"], body["theme"]), ("easy", True, None)
         )
 
     def test_saved_mode_and_theme_come_back(self):

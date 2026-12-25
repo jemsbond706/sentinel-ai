@@ -2,9 +2,10 @@ import type { IconName } from "./Icon";
 
 export type NavId =
   | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
-  | "siem" | "defense" | "redteamAi" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
+  | "siem" | "socConsole" | "defense" | "redteamAi" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
-  | "scope" | "webscan" | "systems" | "platform" | "collectors"
+  | "discover" | "connections" | "access"
+  | "scope" | "webscan" | "systems" | "platform" | "collectors" | "features"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
   | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar" | "malware" | "assessment" | "controlAudit";
 
@@ -37,10 +38,15 @@ const entries = {
   vulns: { id: "vulns", icon: "bug", path: "/vulnerabilities" },
   playbooks: { id: "playbooks", icon: "book", path: "/playbooks" },
   mitre: { id: "mitre", icon: "target", path: "/mitre" },
-  dashboards: { id: "dashboards", icon: "grid", path: "/dashboards", planned: true },
+  dashboards: { id: "dashboards", icon: "grid", path: "/dashboards" },
+  discover: { id: "discover", icon: "search", path: "/discover" },
+  connections: { id: "connections", icon: "network", path: "/connections" },
+  access: { id: "access", icon: "user", path: "/settings/access" },
+  features: { id: "features", icon: "layers", path: "/features" },
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
   configs: { id: "configs", icon: "file", path: "/configs" },
   siem: { id: "siem", icon: "shield", path: "/siem" },
+  socConsole: { id: "socConsole", icon: "activity", path: "/soc" },
   defense: { id: "defense", icon: "layers", path: "/defense" },
   threatMap: { id: "threatMap", icon: "globe", path: "/threat-map" },
   hunting: { id: "hunting", icon: "search", path: "/hunting" },

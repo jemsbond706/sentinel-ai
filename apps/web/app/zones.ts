@@ -16,7 +16,7 @@ export const zones: Record<ZoneId, Zone> = {
   system: {
     hub: "status", path: "/status", icon: "server",
     groups: [
-      { id: "overview", items: ["status", "alerts", "monitoring", "dashboards"] },
+      { id: "overview", items: ["status", "alerts", "monitoring"] },
       { id: "infra", items: ["assets", "systems", "topology", "collectors"] },
       { id: "manage", items: ["operations", "configs", "syslog", "logs"] },
     ],
@@ -24,7 +24,7 @@ export const zones: Record<ZoneId, Zone> = {
   blue: {
     hub: "blue", path: "/blue", icon: "shield",
     groups: [
-      { id: "detect", items: ["blue", "defense", "siem", "threatMap", "malware", "hunting", "integrations"] },
+      { id: "detect", items: ["blue", "socConsole", "defense", "siem", "threatMap", "malware", "hunting", "integrations"] },
       { id: "respond", items: ["soar", "incidents", "playbooks"] },
       { id: "learn", items: ["mitre", "kb", "learning"] },
     ],
@@ -50,7 +50,7 @@ export const zones: Record<ZoneId, Zone> = {
 };
 
 /** Sections outside the zones: platform settings, shown at the bottom of the sidebar. */
-export const settingsItems: NavId[] = ["platform"];
+export const settingsItems: NavId[] = ["connections", "access", "features", "platform"];
 export const operatorOnlyItems: NavId[] = ["platform"];
 
 /** Simple mode keeps the everyday sections; Expert also lists modules that are still planned. */
@@ -64,9 +64,9 @@ export const visibleIn = (mode: Mode, id: NavId, planned: boolean) =>
 
 /** URL segment → zone, for the sidebar and the breadcrumbs. Settings and account pages have no zone. */
 const segmentZone: Record<string, ZoneId> = {
-  status: "system", alerts: "system", monitoring: "system", dashboards: "system", assets: "system", systems: "system",
+  status: "system", alerts: "system", monitoring: "system", assets: "system", systems: "system",
   topology: "system", collectors: "system", operations: "system", configs: "system", syslog: "system", logs: "system",
-  blue: "blue", security: "blue", siem: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
+  blue: "blue", security: "blue", siem: "blue", soc: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
   playbooks: "blue", automation: "blue", malware: "blue", mitre: "blue", kb: "blue", learning: "blue", defense: "blue",
   "ai-defense": "ai",
   red: "red", assessment: "red", "control-audit": "red", "redteam-ai": "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",

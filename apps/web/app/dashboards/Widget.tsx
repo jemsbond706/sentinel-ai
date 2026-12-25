@@ -24,26 +24,30 @@ export function StateNote({ locale, state }: { locale: Locale; state: WidgetStat
   );
 }
 
-/** A dashboard panel. Every panel states what its data is (kind), where it came from (source) and when. */
+/**
+ * A dashboard panel. Every panel states what its data is (kind), where it came from (source) and when. Live data
+ * is the normal case and carries no badge; synthetic, demo, planned and unavailable data are always badged. The
+ * source and update time sit in the badge's or title's tooltip rather than a footer line under every panel.
+ */
 export function Widget({ locale, title, kind, source, at, span = 4, state = "ok", id, note, actions, children }: {
   locale: Locale; title: string; kind: DataKind; source?: string; at?: number | string | null;
   span?: 3 | 4 | 5 | 6 | 8 | 12; state?: WidgetState; id?: string; note?: string; actions?: ReactNode; children?: ReactNode;
 }) {
   const t = copy[locale].states;
   const showBody = state === "ok" || state === "partial" || state === "stale";
+  const origin = kind !== "unavailable" && kind !== "planned"
+    ? [source && `${t.source}: ${source}`, at ? `${t.updated} ${formatTime(at, locale)}` : ""].filter(Boolean).join(" · ")
+    : "";
   return (
     <section className={`widget span-${span} kind-${kind}`} id={id} aria-labelledby={id ? `${id}-title` : undefined}>
       <header>
-        <h2 id={id ? `${id}-title` : undefined}>{title}</h2>
-        <span className={`chip ${kind}`}>{t.kind[kind]}</span>
+        <h2 id={id ? `${id}-title` : undefined} title={origin || undefined}>{title}</h2>
+        {kind !== "live" && <span className={`chip ${kind}`} title={origin || undefined}>{t.kind[kind]}</span>}
         {actions}
       </header>
       {state !== "ok" && <StateNote locale={locale} state={state} />}
       {showBody && children}
       {note && <p className="muted small">{note}</p>}
-      {(source || at) && kind !== "unavailable" && kind !== "planned" && (
-        <footer>{source && <span>{t.source}: {source}</span>}{at ? <span>{t.updated} {formatTime(at, locale)}</span> : null}</footer>
-      )}
     </section>
   );
 }

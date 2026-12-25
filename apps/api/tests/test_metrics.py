@@ -37,6 +37,56 @@ ANSWERS = {
 }
 
 
+class PanelTests(unittest.TestCase):
+    """Panels over Prometheus: whole steps, joined tables and an honest answer when nobody exports a figure."""
+
+    def setUp(self):
+        self.enterContext(
+            mock.patch.object(metrics, "available", return_value="http://prom")
+        )
+
+    def test_a_missing_exporter_is_not_a_zero(self):
+        with (
+            mock.patch.object(metrics, "query", return_value=[]),
+            self.assertRaises(metrics.HTTPException) as caught,
+        ):
+            metrics.table(None, "hardware", 10)
+        self.assertEqual(caught.exception.detail, {"code": "metrics_missing"})
+
+    def test_columns_of_one_interface_become_one_row(self):
+        def answer(_, promql):
+            value = "1" if "network_up" in promql else "2048"
+            return vector(
+                [({"instance": "a:9100", "device": "eth0", "name": "db"}, value)]
+            )
+
+        with mock.patch.object(metrics, "query", answer):
+            columns, rows = metrics.table(None, "interfaces", 10)
+        self.assertEqual(columns[:3], ["server.name", "interface.name", "interface.up"])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            (rows[0]["server.name"], rows[0]["interface.up"], rows[0]["interface.in"]),
+            ("db", 1.0, 2048.0),
+        )
+
+
+class ExportedNameTests(unittest.TestCase):
+    def test_a_service_keeps_its_name_when_the_target_has_one_too(self):
+        rows = [
+            ({"instance": "a:9100", "name": "db", "exported_name": n}, "1")
+            for n in ("ssh.service", "tmp.mount")
+        ]
+        with (
+            mock.patch.object(metrics, "available", return_value="http://prom"),
+            mock.patch.object(metrics, "query", return_value=vector(rows)),
+        ):
+            got = metrics.table(None, "services", 10)[1]
+        self.assertEqual(
+            [(r["server.name"], r["service.name"]) for r in got],
+            [("db", "ssh.service")],
+        )
+
+
 def fake_query(url, promql):
     for key, text in metrics.QUERIES.items():
         if text == promql:

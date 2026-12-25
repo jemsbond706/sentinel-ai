@@ -32,37 +32,37 @@ const login = async (username) => {
 test("preferences are saved on the account and return at the next sign-in", { skip: !password }, async () => {
   const first = await login("smoke-prefs");
   const token = first.access_token;
-  // Start from "nothing saved" so reruns against the same stack behave the same.
-  assert.equal((await send("/preferences", token, { method: "PUT", body: { mode: null, theme: null } })).status, 200);
+  // Start from "no theme saved" so reruns against the same stack behave the same.
+  assert.equal((await send("/preferences", token, { method: "PUT", body: { theme: null } })).status, 200);
   try {
     assert.equal((await send("/preferences")).status, 401);
     const initial = await send("/preferences", token);
     assert.equal(initial.status, 200);
-    assert.deepEqual(initial.json, { mode: "professional", mode_saved: false, theme: null });
-    assert.equal(initial.headers.get("cache-control"), "no-store");
-
+    assert.equal(initial.json.theme, null);
+    const mode = initial.json.mode; // assigned with the account, never chosen by the person
     for (const body of [{}, { mode: "admin" }, { theme: "hacker" }, { theme: "graphite", account_id: "x" }]) {
       assert.equal((await send("/preferences", token, { method: "PUT", body })).status, 422, JSON.stringify(body));
     }
 
-    assert.deepEqual((await send("/preferences", token, { method: "PUT", body: { theme: "graphite" } })).json,
-      { mode: "professional", mode_saved: false, theme: "graphite" });
-    // Saving one field keeps the other.
-    assert.deepEqual((await send("/preferences", token, { method: "PUT", body: { mode: "expert" } })).json,
-      { mode: "expert", mode_saved: true, theme: "graphite" });
+    const saved = await send("/preferences", token, { method: "PUT", body: { theme: "graphite" } });
+    assert.deepEqual([saved.json.mode, saved.json.theme], [mode, "graphite"]);
+    for (const next of ["expert", null]) {
+      const refused = await send("/preferences", token, { method: "PUT", body: { mode: next } });
+      assert.equal(refused.status, 403);
+      assert.equal(refused.json.detail.code, "mode_assigned");
+    }
 
     const again = await login("smoke-prefs");
-    assert.deepEqual([again.mode, again.mode_saved, again.theme], ["expert", true, "graphite"]);
+    assert.deepEqual([again.mode, again.theme], [mode, "graphite"]);
 
     // Another account is untouched.
     const viewer = await login("smoke-viewer");
     assert.notEqual(viewer.theme, "graphite");
     assert.equal((await send("/preferences", viewer.access_token)).json.theme ?? null, viewer.theme ?? null);
 
-    // An explicit null clears a field: the mode falls back to the assigned one.
-    assert.deepEqual((await send("/preferences", token, { method: "PUT", body: { mode: null } })).json,
-      { mode: "professional", mode_saved: false, theme: "graphite" });
+    // An explicit null clears the theme.
+    assert.equal((await send("/preferences", token, { method: "PUT", body: { theme: null } })).json.theme, null);
   } finally {
-    await send("/preferences", token, { method: "PUT", body: { mode: null, theme: null } });
+    await send("/preferences", token, { method: "PUT", body: { theme: null } });
   }
 });

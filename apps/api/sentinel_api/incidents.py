@@ -292,7 +292,7 @@ def get_incident(incident_id: UUID, member: Member):
                WHERE m.org_id = %s ORDER BY acc.username""",
                 (member.org_id,),
             ).fetchall()
-            if member.role == "admin"
+            if member.role == "admin" or member.can("incidents", "assign")
             else []
         )
     return {

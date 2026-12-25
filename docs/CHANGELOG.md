@@ -2,7 +2,129 @@
 
 ## Unreleased
 
+- Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,
+  the launcher reports an error instead of offering every workspace. The legacy map requires all four.
+  The web CI job runs the synthetic workspace and monitoring checks immediately after building Next.
+
+- Security intelligence: asset passports with explainable risk, blind spots and data quality, security scores, digital twin with
+  failure simulation, knowledge graph, investigations, incident replay, tested detection rules (Sigma), Purple Intelligence, evidence
+  center, lessons learned, shift handover, security calendar, official reports in six formats, controlled self-healing, proactive advice.
+- Integration engine with 19 declarative plugins, webhook, file and scheduled read. A new `intelligence` container runs the schedule.
+- Two-step sign-in with an authenticator app. `accounts reset-mfa` turns it off for a lost phone.
+- Four independent workspaces, new dashboard engine and builder, role matrix. Search answers are bound to their question and session.
+- New settings: `NAZAR_SECRET_KEY`, `DATASOURCE_ALLOWED_CIDRS`. Migrations 037–041 only add tables and columns.
+
+- Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
+  you can jump straight to the feed. New signals have a text badge, and opening the new signal count
+  focuses the first matching row. Long titles stay readable in the details panel.
+- The monitor pauses refreshes through a write and its server response. An old administrator role
+  cannot keep alert actions visible during an outage. The details panel retains confirmed changes
+  when an alert leaves the list and avoids ambiguous name matches in incomplete device inventories.
+  Existing deployment settings, API endpoints and stored data are unchanged.
+
+- Status, topology and incident pages now open alerts through links bound to the originating session.
+  Existing direct links remain supported. Unknown alert identifiers are removed from the browser location.
+
+- Check the account before loading a refresh or following a monitoring link with device details.
+  The notification menu can open retained history during a list outage in the same session.
+
+- Monitoring labels real and simulated alerts per device. A newly retrieved alert history updates
+  confirmed closures. The page marks old check results as stale and updates the notification menu
+  directly when alert access changes. Device status text uses the theme's high-contrast text color.
+
+- Administrators can confirm removal of retired simulator targets before saving a collector policy.
+  Alert history distinguishes device retirement from recovery. Out-of-window activity cannot produce
+  a quiet chart, and a malformed session response no longer hides a source's refusal.
+
+- Monitoring now opens with a status summary, six indicators and a searchable feed of alerts and security
+  events. Select a signal to inspect its source, affected device and audit history. The activity chart
+  and its table use UTC dates and hours. A full-screen details view is available on phones.
+- Choose manual refresh or an interval of 30 seconds, one minute or five minutes. A hidden tab suspends
+  polling. The page distinguishes an outage from an empty result, an expired session and a denied source.
+  The last complete refresh time remains visible during a partial outage.
+- Monitoring refresh updates the notification menu and untouched settings. Conflicting drafts are blocked
+  until reloaded. Duplicate alerts count once and inconsistent device or event totals cannot produce an
+  all-clear. Switching accounts clears the command palette. Search checks for a session change even when
+  automatic refresh is off. Temporary outages preserve drafts and disable saving until recovery.
+  Opening new signals clears filters. An open audit history retries on the next refresh after an outage.
+  The chart preserves the returned time window at UTC hour boundaries. Contradictory totals hide the
+  chart and retain risk warnings. The new-signal count tracks rows still available in the feed.
+  Device search and signal ordering use device names and precise event timestamps.
+- Changing accounts clears previous monitoring data, notifications, filters and forms. The server rejects
+  submissions from a previous session. Incomplete collector settings stay read-only. Historical alerts
+  remain accessible after the device is deleted. Existing API roles, database and deployment settings
+  are unchanged. See [Monitoring](MONITORING_OVERVIEW.md) for tests and limitations.
+
+- AI Studio can resume planning and implementation locally in WSL using private checkpoints. Queue errors now distinguish an elapsed job limit from an early cancellation and report observed reconnect attempts.
+
+- AI Studio requests GPT-6.3 Astra for planning and code review, and Claude Fable 5.2 for specification review, implementation and repairs.
+
 - [AI Studio](AI_STUDIO.md) now sends an owner-approved Codex prompt to Claude Code for implementation and one possible repair. Codex audits the staged changes against the original request and specification before a draft PR can open.
+
+- Less reading, more doing: static rule and how-to banners (Red Team, Scope, Pentest, Web checks, Collectors,
+  Playbooks) fold into a one-line "Rules and notes" toggle (`info-note.tsx`). Dashboard widgets drop the
+  "Source · Updated" footer under every panel and the "Live" badge (live is the normal case); the source and time
+  are in the title tooltip, and Synthetic/Demo/Planned badges and the synthetic-environment banner stay visible.
+  The Red Team radar uses the calm navy frame of the other live maps; severity colours are unchanged.
+- Fix: a global `.sev-*` background rule turned incident number chips into unreadable red-on-red blocks (AI
+  diagnostics widget) and filled threat-map counters, SIEM rows and topology problem items; it now applies only
+  to severity bars, legend swatches and solid severity chips.
+
+- Easier on the eyes: Red Team and Blue Team zones keep the chosen theme instead of restyling the whole shell —
+  no monospace body text, scanlines, glow, glitch, blinking cursor, terminal/SOC breadcrumb prefixes, grid
+  background, HUD corners, radar sweep or full-screen entry sequence. A zone shows one thin cue (top-bar line,
+  sidebar marker, title bar); the Red Team cue is a muted rose so red keeps meaning "critical". Panel headings use
+  the text colour; form submit buttons are tinted instead of solid; link underlines are softer and feed entries
+  no longer render as walls of underlined links. Monitoring now opens with "Checking your real network": the page
+  watches synthetic devices, and the three steps (inventory → scope → collector) to check real devices.
+
+- Dashboard studio (`/dashboards`, System zone): a Kibana-style builder that lets a person arrange their own
+  dashboard from a fixed widget catalog and save it. Ten widgets (events timeline, security posture gauge,
+  open incidents, attack sources, active log sources, attacks-by-severity, vulnerabilities-by-severity,
+  automation rules, active playbooks, top risky assets) each draw live figures Nazar already holds; every
+  widget offers a visualisation choice (bars/line/gauge/stat/donut/table where applicable) and three sizes,
+  and can be reordered or removed. Layouts are per-organization, validated against the catalog server-side
+  (unknown widget, disallowed viz, bad size and duplicate ids are rejected), and persisted layout-only —
+  figures are always fetched fresh. Charts animate on render (bars grow, marks draw in, cards rise), with a
+  reduced-motion fallback. API: `/custom-dashboards` (catalog, metrics bundle, CRUD; create/update/delete are
+  Admin). Migration 035. See docs/CUSTOM_DASHBOARDS.md.
+
+- SOC console (`/soc`, Blue Team): a live security-operations workspace that brings SIEM and SOAR onto one
+  screen, instead of scattered cards. A threat-level banner and KPI strip sit above three columns: a live
+  event stream (the SIEM tail, severity-coloured), correlation (top attack sources, top attack types, an
+  over-time bar), and automated response (active SOAR rules with their trigger→actions and fire counts,
+  recent responses, and the waiting queues). It auto-refreshes every 10s with a pause toggle and a time
+  window (1h/6h/24h/3d); refresh re-runs the server fetch, so figures stay live. Reuses existing APIs
+  (`/siem/summary`, `/siem/events`, `/automation`, `/dashboard/security`) — no new endpoint. See
+  docs/SOC_CONSOLE.md.
+
+- Feature toggles — a dedicated control panel (`/features`, Settings) where an administrator turns optional
+  modules on or off in one place. A disabled module is hidden from the sidebar navigation; core modules
+  (status, alerts, incidents, SIEM, device inventory) are never listed and cannot be switched off. State is
+  per-organization and opt-out (everything starts on; only switched-off modules are stored). New API
+  `GET /features` (member) and `PUT /features/{key}` (admin), table `org_features` (migration 036); the web
+  shell reads the disabled set and filters the nav. See docs/FEATURE_TOGGLES.md.
+
+- AI situation brief on the home dashboard: the whole security posture in a few plain sentences
+  with the single next step, so a non-expert understands the state at a glance. A deterministic
+  brief (posture, headline, 2-4 highlights, next action) is built instantly from real figures in
+  Uzbek/English/Russian and is always shown; "Rewrite with AI" asks the connected local model to
+  restate those same facts in natural language (facts-only, sanitised, posture stays data-derived,
+  cached per language). Quality tracks the selected chat model — gemma3:4b reads more naturally
+  than qwen3:4b for Uzbek. Migration 034. See docs/DASHBOARD_BRIEF.md.
+
+- Attack-map appearance is fully selectable (Blue Team): the geo map gains a **projection** picker
+  (flat Natural Earth, spinning globe, Mercator, equirectangular) and a **theme** picker (Midnight, Slate,
+  Mono, Ocean, Neon) that recolours the ocean, land, borders and graticule. Previously only a flat/globe
+  toggle in one fixed colour scheme existed. Attack arcs, severity colours and the offline-GeoIP privacy
+  guarantee are unchanged; the globe still auto-rotates (stilled under `prefers-reduced-motion`).
+
+- Unified network topology visuals + traffic flow (Blue/System): every topology view now shares one
+  draw.io-style visual language from `topology-visual.ts` — the same device glyphs (firewall, router,
+  switch, server, VM), the same health colours, and the same animated traffic-flow links. The dashboard
+  mini-map (expert status) previously drew plain circles with static dashes; it now matches the full
+  topology workspace, with moving traffic on its links too. The full map's flow lines also got a subtle
+  glow. Motion is suppressed under `prefers-reduced-motion`.
 
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign

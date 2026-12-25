@@ -1,0 +1,84 @@
+{
+ "id": "nazar.leef",
+ "name": "LEEF",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "LEEF 1.0 and 2.0 (QRadar), one record per line.",
+ "mode": "webhook",
+ "format": "leef",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "devTime"
+  },
+  "severity": {
+   "path": "sev",
+   "ranges": [
+    [
+     9,
+     "critical"
+    ],
+    [
+     7,
+     "high"
+    ],
+    [
+     4,
+     "medium"
+    ],
+    [
+     1,
+     "low"
+    ],
+    [
+     0,
+     "information"
+    ]
+   ],
+   "default": "information"
+  },
+  "name": {
+   "path": "_name"
+  },
+  "category": {
+   "path": "cat",
+   "default": "leef"
+  },
+  "src_ip": {
+   "path": "src"
+  },
+  "dst_ip": {
+   "path": "dst"
+  },
+  "src_port": {
+   "path": "srcPort"
+  },
+  "dst_port": {
+   "path": "dstPort"
+  },
+  "subject": {
+   "path": "usrName"
+  },
+  "vendor": {
+   "path": "_vendor"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": "LEEF:1.0|Acme|IPS|2.0|Exploit|src=203.0.113.9\tdst=192.0.2.10\tsev=9\tcat=exploit",
+  "expect": {
+   "severity": "critical",
+   "category": "exploit"
+  }
+ }
+}

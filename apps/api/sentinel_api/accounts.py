@@ -20,6 +20,9 @@ from .storage import connect_postgres
 def migrate() -> None:
     migrations = Path(__file__).with_name("migrations")
     with connect_postgres() as connection:
+        # Requests are cut off after two seconds. A new index on millions of rows takes longer, and an update that is
+        # cut off would keep the API from starting at all.
+        connection.execute("SET LOCAL statement_timeout = 0")
         connection.execute("SELECT pg_advisory_xact_lock(48120401)")
         for migration in sorted(migrations.glob("*.sql")):
             connection.execute(migration.read_text(encoding="utf-8"))
@@ -48,6 +51,18 @@ def create_user(username: str, password: str, mode: str = "professional") -> Non
             )
     except UniqueViolation as error:
         raise ValueError("That username already exists.") from error
+
+
+def reset_mfa(username: str) -> None:
+    """For a lost phone. Only someone with access to the server can run it; the password still protects the account."""
+    with connect_postgres() as connection:
+        row = connection.execute(
+            """DELETE FROM account_mfa m USING local_accounts a
+               WHERE a.id = m.account_id AND a.username = %s RETURNING a.id""",
+            (normalize_username(username),),
+        ).fetchone()
+    if not row:
+        raise ValueError("This account has no second factor.")
 
 
 def set_mode(username: str, mode: str) -> None:
@@ -113,6 +128,10 @@ def main() -> None:
     )
     for name in ("grant-operator", "revoke-operator"):
         commands.add_parser(name).add_argument("username")
+    mfa = commands.add_parser(
+        "reset-mfa", help="Turn off two-step sign-in for a person who lost the phone."
+    )
+    mfa.add_argument("username")
     mode = commands.add_parser("set-mode")
     mode.add_argument("username")
     mode.add_argument("mode", choices=MODES)
@@ -129,6 +148,13 @@ def main() -> None:
     if args.command in ("grant-operator", "revoke-operator"):
         try:
             set_operator(args.username, args.command == "grant-operator")
+        except ValueError as error:
+            parser.error(str(error))
+        return
+
+    if args.command == "reset-mfa":
+        try:
+            reset_mfa(args.username)
         except ValueError as error:
             parser.error(str(error))
         return

@@ -1,0 +1,76 @@
+{
+ "id": "nazar.mqtt-bridge",
+ "name": "MQTT / IoT bridge",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "data-center",
+ "docs": "A broker that forwards messages to HTTP (EMQX rule, Mosquitto bridge). Fields: device, name, severity, state, message, time.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "time"
+  },
+  "severity": {
+   "path": "severity",
+   "map": {
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "name"
+  },
+  "category": {
+   "path": "category",
+   "default": "iot"
+  },
+  "state": {
+   "path": "state",
+   "map": {
+    "problem": "problem",
+    "recovered": "recovered"
+   },
+   "default": "info"
+  },
+  "device": {
+   "path": "device"
+  },
+  "subject": {
+   "path": "name"
+  },
+  "message": {
+   "path": "message"
+  },
+  "vendor": {
+   "value": "MQTT"
+  },
+  "family": {
+   "value": "system"
+  }
+ },
+ "test": {
+  "sample": {
+   "device": "ups-1",
+   "name": "On battery",
+   "severity": "high",
+   "state": "problem",
+   "time": "2026-01-02T03:04:05Z"
+  },
+  "expect": {
+   "state": "problem",
+   "device": "ups-1"
+  }
+ }
+}

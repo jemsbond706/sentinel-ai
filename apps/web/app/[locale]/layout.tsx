@@ -4,9 +4,13 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { isLocale, locales } from "../messages";
 import { colorScheme, modeCookie, parseMode, parseTheme, themeCookie } from "../preferences";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
 import "../theme.css";
 import "../globals.css";
 import "../zones-env.css";
+import "../boards/boards.css";
+import "../intel/intel.css";
 
 export const metadata: Metadata = { title: "Nazar" };
 

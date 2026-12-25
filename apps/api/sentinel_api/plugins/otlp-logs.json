@@ -1,0 +1,93 @@
+{
+ "id": "nazar.otlp-logs",
+ "name": "OpenTelemetry logs",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "monitoring",
+ "docs": "OTLP/HTTP exporter with JSON encoding.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "resourceLogs[].scopeLogs[].logRecords[]",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "first": [
+    "timeUnixNano",
+    "observedTimeUnixNano"
+   ]
+  },
+  "severity": {
+   "path": "severityNumber",
+   "ranges": [
+    [
+     21,
+     "critical"
+    ],
+    [
+     17,
+     "high"
+    ],
+    [
+     13,
+     "medium"
+    ],
+    [
+     0,
+     "information"
+    ]
+   ],
+   "default": "information"
+  },
+  "name": {
+   "first": [
+    "eventName",
+    "severityText"
+   ],
+   "default": "log"
+  },
+  "category": {
+   "value": "otel"
+  },
+  "message": {
+   "path": "body.stringValue"
+  },
+  "vendor": {
+   "value": "OpenTelemetry"
+  },
+  "family": {
+   "value": "system"
+  }
+ },
+ "test": {
+  "sample": {
+   "resourceLogs": [
+    {
+     "scopeLogs": [
+      {
+       "logRecords": [
+        {
+         "timeUnixNano": "1767323045000000000",
+         "severityNumber": 17,
+         "severityText": "ERROR",
+         "body": {
+          "stringValue": "db down"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "severity": "high",
+   "message": "db down"
+  }
+ }
+}

@@ -16,6 +16,15 @@ fi
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 ```
 
+**Windows 11:** WSL2 Ubuntu va Docker Desktop (WSL2 integratsiyasi yoqilgan) kerak. Buyruqlarni Ubuntu oynasida, loyihani `/mnt/c` da emas, `~/` ichida saqlab ishlating. GPU shart emas.
+
+Tashqi tizimlarni ulash va ikki bosqichli kirish uchun `.env` ga qo‘shing:
+
+```sh
+NAZAR_SECRET_KEY=...            # openssl rand -hex 32; nusxasini saqlang
+DATASOURCE_ALLOWED_CIDRS=...    # masalan 192.168.1.0/24; bo‘sh bo‘lsa tashqi ulanish yo‘q
+```
+
 | Manzil | Vazifasi |
 | --- | --- |
 | http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Ruscha versiya uchun `/ru`, inglizcha uchun `/en` ni oching. |

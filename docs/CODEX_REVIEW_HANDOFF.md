@@ -1,0 +1,49 @@
+# Codex tekshiruvi uchun topshirish hujjati
+
+Branch: `nazar-enterprise` (PR #71, draft). Asos: `87a2f60`. Tiklash nuqtasi: `backup/before-enterprise` tegi.
+
+## Review #01
+
+| Topilma | Holati | Tuzatish | Test |
+|---|---|---|---|
+| Dashboard Builder (PR #58) lokal versiyada yo‘q | Commit `ac5c1e4` branch tarixida bor. Widgetlari yangi builderga o‘tkazildi, eski API saqlangan | `app/boards/*`, `boards.py`, `custom_dashboards.py` | workspaces-browser 11, boards-browser 4 |
+| Yo‘nalishlar aralashadi (ZoneSwitch, qidiruv, sevimlilar, so‘nggilar) | Tasdiqlandi, tuzatildi | `workspaces.ts`, `shell/*`, `discover.py` | workspaces-browser 3, 4, 5, 10 |
+| Alertlar ro‘yxati sahifani cho‘zadi | Tasdiqlandi, tuzatildi: qat’iy balandlik, sahifa raqami, jami, to‘liq ekran, hammasini ko‘rish | `monitoring/SignalFeed.tsx`, `monitoring/model.ts` | monitoring-center S03, workspaces-browser 12 |
+| 60 ta monitoring unit testi | Saqlandi, 2 ta qo‘shildi | `scripts/monitoring-overview.test.mjs` | hammasi o‘tadi |
+
+## Review #02
+
+| Topilma | Holati | Tuzatish | Test |
+|---|---|---|---|
+| Eski so‘rov natijasi yangi matn ostida qoladi | Tasdiqlandi, tuzatildi. Javob matn, sessiya, yo‘nalish va urinish kalitiga bog‘langan. Kalit mos kelmasa, qator ham, Enter ham ishlamaydi | `shell/search-state.ts`, `shell/use-search.ts` | search-state 1–3, Q02 1–2 |
+| API xatosi “Natija yo‘q” bo‘lib ko‘rinadi | Tasdiqlandi, tuzatildi: 401, 403, 409, 502, 503, 504 alohida | `api/search/route.ts`, `session.ts` | search-state 4–5, Q02 3–5 |
+| Backend matni foydalanuvchiga chiqishi mumkin | Javobda faqat `{error: kod}` | `api/search/route.ts` | Q02 4 |
+| Sessiya ajratilishi | Saqlandi va umumiy qidiruvga ham kengaytirildi (`X-Session-Scope`, 409) | `api/nz/[...path]/route.ts` | Q02 6 |
+
+## Tuzatish davomida topilgan boshqa xatolar
+
+- Yozuvdan keyin sahifalar 20 soniyagacha eski ma’lumot ko‘rsatardi. `inventoryRequest` endi har yozuvdan keyin keshni bekor qiladi.
+- Dashboardni saqlash uni System yo‘nalishiga ko‘chirib yuborardi.
+- `/logs`, `/threat-map` va `/blue` da React hydration xatosi bor edi.
+
+## Uchinchi bosqich: Security Intelligence (28 bo‘limli topshiriq)
+
+Kod, sahifa, API, jadval, ruxsat va testlar jadvali: `FEATURE_INVENTORY.md`, oxirgi bo‘lim. Talablar holati: `MASTER_REQUIREMENTS.md`.
+
+**Tekshirishni shu joylardan boshlash foydali:**
+
+1. `engine.py`, `/ingest/{id}`: ochiq endpoint. Token, 1 MB chegara, daqiqasiga 300 so‘rov, XML DOCTYPE taqiqi.
+2. `purple.py: limited()`, `briefing.py: readable()`, `passport.py: build()`: boshqa yo‘nalish ma’lumoti sizib chiqmasligi.
+3. `sigma.py`: regex xavfsizligi (`safe_regex`) va `Glob` tezligi.
+4. `healing.py`: ruxsat etilgan amallar ro‘yxati, ikkinchi odam tasdig‘i, ortga qaytarish.
+5. `mfa.py`, `auth.py: login`: kod bir marta ishlashi, urinishlar limiti.
+6. `passport.py: resolve()`: manzil boshqa qurilmaga o‘tganda aralashib ketmasligi.
+7. `migrations/041_intelligence.sql`: eski bazada qayta bajarilishi.
+
+Test natijalari: `TEST_REPORT.md`. Tezlik: `PERFORMANCE_REPORT.md`. Ma’lum muammolar: `KNOWN_ISSUES.md`. Bajarilmagan ishlar: `REMAINING_TASKS.md`. O‘zgargan fayllar: `git diff --stat 87a2f60..nazar-enterprise`.
+
+## PR #72 va keyingi bosqich
+
+PR #72 ning ikkala commiti (`ec6da3f`, `9a7cb9e`) muallifi saqlangan holda olindi: `d927ca4`, `81729ba`. CI’dagi takroriy qadam bitta qilindi va o‘tkazib yuborilgan test endi xato hisoblanadi. #67–#69 funksiyalari avvaldan bor. #70 g‘oyasi (tugmalar rolga mos) yangi builderda tekshirildi: boards-browser 7. Hech bir PR merge qilinmadi.
+
+Talablar inventari, commit, fayl va cheklovlar: `REQUIREMENTS_INVENTORY.md`.

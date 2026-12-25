@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
@@ -17,7 +18,8 @@ function request(path: string, options: RequestInit = {}) {
   }).catch(() => null);
 }
 
-export async function inventoryRequest(path: string, options: RequestInit = {}) {
+/** Calls the API as the signed-in person. Null: nobody is signed in. Throws when the API cannot be reached in time. */
+export async function inventoryFetch(path: string, options: RequestInit = {}, timeout = 5000): Promise<Response | null> {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
@@ -26,8 +28,17 @@ export async function inventoryRequest(path: string, options: RequestInit = {}) 
     headers: { ...options.headers, ...authorization(token) },
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => null);
+    signal: AbortSignal.timeout(timeout),
+  });
+}
+
+export async function inventoryRequest(path: string, options: RequestInit = {}, timeout = 5000) {
+  const response = await inventoryFetch(path, options, timeout).catch(() => null);
+  // The browser keeps visited pages for some seconds (next.config.ts). After a write every kept page may be wrong.
+  if (options.method && options.method !== "GET") {
+    try { revalidatePath("/", "layout"); } catch { /* called while a page renders: nothing to drop */ }
+  }
+  return response;
 }
 
 function authorization(token: string) {
@@ -47,6 +58,18 @@ export async function hasSessionCookie() {
   return Boolean((await cookies()).get(cookieName)?.value);
 }
 
+/**
+ * Opaque mark of the current session: 16 hex characters of a labelled SHA-256 of the session token, or null
+ * without a session. Pages that keep data on screen between refreshes compare it to notice that the browser is
+ * now signed in as someone else. It is one-way and truncated, so it identifies nothing and authorizes nothing.
+ */
+export async function sessionScope(): Promise<string | null> {
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("nazar.session.scope\n" + token));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export type SessionAccount = {
   username?: string; unavailable?: boolean; mode?: string; platform_operator?: boolean; password_change_required?: boolean;
 };
@@ -57,7 +80,14 @@ export const currentSession = cache(async (): Promise<SessionAccount | null> => 
   const response = await request("me", { headers: authorization(token) });
   if (response?.status === 401) return null;
   if (!response?.ok) return { unavailable: true };
-  return response.json();
+  const account = await response.json().catch(() => null);
+  if (!account || typeof account.username !== "string" || !account.username.trim()
+      || (account.mode !== undefined && typeof account.mode !== "string")
+      || (account.platform_operator !== undefined && typeof account.platform_operator !== "boolean")
+      || (account.password_change_required !== undefined && typeof account.password_change_required !== "boolean")) {
+    return { unavailable: true };
+  }
+  return account;
 });
 
 /** PUT /preferences with a token that is not in the cookie yet (used during sign-in). Best effort. */
@@ -80,6 +110,7 @@ export async function signIn(locale: Locale, form: FormData) {
 
   const username = form.get("username");
   const password = form.get("password");
+  const code = form.get("code");
   if (typeof username !== "string" || typeof password !== "string"
       || !username.trim() || username.length > 64 || !password || password.length > 256) {
     redirect(`/${locale}/sign-in?error=invalid`);
@@ -87,10 +118,12 @@ export async function signIn(locale: Locale, form: FormData) {
   const response = await request("login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: username.trim(), password }),
+    body: JSON.stringify({ username: username.trim(), password, ...(typeof code === "string" && code.trim() ? { code: code.trim().slice(0, 20) } : {}) }),
   });
   if (!response?.ok) {
     const status = response?.status;
+    const detail = status === 401 ? (await response?.json().catch(() => null))?.detail?.code : null;
+    if (detail === "mfa_required" || detail === "mfa_wrong") redirect(`/${locale}/sign-in?error=${detail}`);
     const error = status === 401 || status === 422 ? "invalid" : status === 429 ? "limited" : "unavailable";
     redirect(`/${locale}/sign-in?error=${error}`);
   }

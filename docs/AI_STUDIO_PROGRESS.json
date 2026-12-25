@@ -1,0 +1,187 @@
+{
+ "updated": "2026-12-25",
+ "branch": "nazar-enterprise",
+ "pushed": true,
+ "requirements": {
+  "WS-1": {
+   "requirement": "Yo‘nalish tanlash sahifasi",
+   "status": "Verified"
+  },
+  "WS-2": {
+   "requirement": "To‘rtta mustaqil menyu, dashboard, xotira",
+   "status": "Verified"
+  },
+  "WS-3": {
+   "requirement": "Foydalanuvchiga ruxsat etilgan yo‘nalishlar",
+   "status": "Verified"
+  },
+  "UI-1": {
+   "requirement": "Bir ekran, 5 KPI + 2 + 2 + jadval",
+   "status": "Verified"
+  },
+  "UI-2": {
+   "requirement": "Miltillashsiz navigatsiya",
+   "status": "Verified"
+  },
+  "DB-1": {
+   "requirement": "Kutubxona, builder, versiyalar, import/eksport",
+   "status": "Verified"
+  },
+  "DB-2": {
+   "requirement": "Izohli ustuvorlik bali",
+   "status": "Verified"
+  },
+  "DB-3": {
+   "requirement": "AI yordamida dashboard yaratish",
+   "status": "Pending"
+  },
+  "NQL-1": {
+   "requirement": "So‘rov tili va Discover",
+   "status": "Verified"
+  },
+  "SR-1": {
+   "requirement": "Qidiruvda eskirgan natija yo‘q, xatolar alohida",
+   "status": "Verified"
+  },
+  "AL-1": {
+   "requirement": "Alertlar sahifalashi",
+   "status": "Verified"
+  },
+  "DS-1": {
+   "requirement": "PostgreSQL, MariaDB, Redis, Prometheus",
+   "status": "Verified"
+  },
+  "DS-2": {
+   "requirement": "Qolgan 13 manba turi",
+   "status": "Implemented"
+  },
+  "ID-1": {
+   "requirement": "Rollar, filial, tasdiqlar, audit",
+   "status": "Verified"
+  },
+  "ID-2": {
+   "requirement": "Ikki bosqichli kirish (TOTP)",
+   "status": "Verified"
+  },
+  "ID-3": {
+   "requirement": "SSO, LDAP, Active Directory",
+   "status": "Pending"
+  },
+  "RP-1": {
+   "requirement": "Hisobot (chop etish, Markdown)",
+   "status": "Verified"
+  },
+  "RP-2": {
+   "requirement": "Jadval bo‘yicha avtomatik yuborish",
+   "status": "Pending"
+  },
+  "OPS-1": {
+   "requirement": "Docker bilan ishga tushirish",
+   "status": "Verified"
+  },
+  "SAFE-1": {
+   "requirement": "Mavjud funksiyalar saqlangan",
+   "status": "Verified"
+  },
+  "3-02": {
+   "requirement": "Funksiya yo‘qolmasligi, backup",
+   "status": "Verified"
+  },
+  "3-03": {
+   "requirement": "Ochiq kodli loyihalar tahlili",
+   "status": "Implemented"
+  },
+  "3-04": {
+   "requirement": "Integration Engine",
+   "status": "Testing"
+  },
+  "3-04b": {
+   "requirement": "NetFlow, IPFIX, sFlow, MQTT",
+   "status": "Pending"
+  },
+  "3-05": {
+   "requirement": "Yagona model, aktiv identifikatsiyasi",
+   "status": "Verified"
+  },
+  "3-06": {
+   "requirement": "Purple Intelligence",
+   "status": "Verified"
+  },
+  "3-07": {
+   "requirement": "Digital Twin, simulyatsiya",
+   "status": "Verified"
+  },
+  "3-08": {
+   "requirement": "Investigator",
+   "status": "Verified"
+  },
+  "3-09": {
+   "requirement": "Blind Spot Detector",
+   "status": "Verified"
+  },
+  "3-10": {
+   "requirement": "Incident Replay",
+   "status": "Verified"
+  },
+  "3-11": {
+   "requirement": "Detection Validator",
+   "status": "Verified"
+  },
+  "3-12": {
+   "requirement": "Self-Healing",
+   "status": "Verified"
+  },
+  "3-13": {
+   "requirement": "Executive Briefing",
+   "status": "Verified"
+  },
+  "3-14": {
+   "requirement": "AI Defense",
+   "status": "Implemented"
+  },
+  "3-15": {
+   "requirement": "Security Passport",
+   "status": "Verified"
+  },
+  "3-16": {
+   "requirement": "Knowledge Graph",
+   "status": "Verified"
+  },
+  "3-17": {
+   "requirement": "Security Score Engine",
+   "status": "Verified"
+  },
+  "3-18": {
+   "requirement": "AI Assistant",
+   "status": "Implemented"
+  },
+  "3-19": {
+   "requirement": "Proactive Intelligence",
+   "status": "Verified"
+  },
+  "3-20": {
+   "requirement": "O‘zgarishlar, baseline, sifat, smena, dalil, kalendar, saboqlar",
+   "status": "Verified"
+  },
+  "3-21": {
+   "requirement": "Plugin SDK",
+   "status": "Implemented"
+  },
+  "3-22": {
+   "requirement": "Resurs profillari",
+   "status": "Pending"
+  },
+  "3-23": {
+   "requirement": "Enterprise talablari",
+   "status": "In Progress"
+  },
+  "3-26": {
+   "requirement": "10 000 aktiv, 100 000 hodisa, tiklash",
+   "status": "Verified"
+  },
+  "3-27": {
+   "requirement": "Codex uchun hujjatlar",
+   "status": "Implemented"
+  }
+ }
+}

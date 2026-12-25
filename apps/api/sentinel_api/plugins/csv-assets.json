@@ -1,0 +1,59 @@
+{
+ "id": "nazar.csv-assets",
+ "name": "CSV assets",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "network",
+ "docs": "Columns: name, ip, kind, serial, mac, hostname, model, location.",
+ "mode": "file",
+ "format": "csv",
+ "items": "",
+ "target": "assets",
+ "permissions": [
+  "assets.write"
+ ],
+ "settings": [],
+ "map": {
+  "name": {
+   "path": "name"
+  },
+  "ip": {
+   "path": "ip"
+  },
+  "serial": {
+   "path": "serial"
+  },
+  "mac": {
+   "path": "mac"
+  },
+  "hostname": {
+   "path": "hostname"
+  },
+  "model": {
+   "path": "model"
+  },
+  "location": {
+   "path": "location"
+  },
+  "kind": {
+   "path": "kind",
+   "map": {
+    "server": "server",
+    "router": "router",
+    "switch": "switch",
+    "firewall": "firewall",
+    "vm": "vm"
+   },
+   "default": "other"
+  }
+ },
+ "test": {
+  "sample": "name,ip,kind,serial\nsrv-9,192.0.2.79,server,S9\n",
+  "expect": {
+   "name": "srv-9",
+   "kind": "server"
+  }
+ }
+}

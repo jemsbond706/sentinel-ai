@@ -1,0 +1,160 @@
+"""Second sign-in factor (`/auth/mfa`): time-based codes (RFC 6238), compatible with every authenticator app.
+
+The secret is encrypted with NAZAR_SECRET_KEY, a code works once, and recovery codes are stored only as hashes.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import secrets
+import struct
+import time
+from typing import Annotated
+from urllib.parse import quote
+
+import psycopg
+from redis.exceptions import RedisError
+from fastapi import APIRouter, Depends
+from pydantic import SecretStr
+
+from . import vault
+from .auth import Account, Bearer, account, check_password, limit_attempts, no_cache, revoke_sessions, session_key, unavailable  # fmt: skip
+from .common import Strict, fail
+from .credentials import digest
+from .storage import connect_postgres
+
+router = APIRouter(prefix="/auth/mfa", tags=["authentication"], dependencies=[Depends(no_cache)])  # fmt: skip
+STEP = 30
+
+
+def code_at(secret: bytes, step: int) -> str:
+    mac = hmac.new(secret, struct.pack(">Q", step), hashlib.sha1).digest()
+    at = mac[-1] & 15
+    return f"{(struct.unpack('>I', mac[at : at + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def matching_step(secret: bytes, code: str, last: int, clock: float | None = None) -> int | None:  # fmt: skip
+    """The step whose code was typed: one step of clock difference is allowed, a used step never again."""
+    current = int((clock if clock is not None else time.time()) // STEP)
+    for step in (current, current - 1, current + 1):
+        if step > last and hmac.compare_digest(code_at(secret, step), code):
+            return step
+    return None
+
+
+def bound(account_id) -> str:
+    return f"mfa:{account_id}"
+
+
+def required(connection, account_id) -> bool:
+    return bool(connection.execute("SELECT 1 FROM account_mfa WHERE account_id = %s AND confirmed_at IS NOT NULL", (account_id,)).fetchone())  # fmt: skip
+
+
+def verify(connection, account_id, code: str) -> bool:
+    """Check and use up a code (or a recovery code) in one transaction."""
+    row = connection.execute("SELECT secret, last_step, recovery FROM account_mfa WHERE account_id = %s FOR UPDATE", (account_id,)).fetchone()  # fmt: skip
+    if not row:
+        return False
+    code = code.replace(" ", "").replace("-", "").lower()
+    if len(code) == 6 and code.isdigit():
+        try:
+            secret = base64.b32decode(vault.unseal(row[0], bound(account_id)))
+        except vault.VaultError as error:
+            raise unavailable() from error
+        step = matching_step(secret, code, row[1])
+        if step is None:
+            return False
+        connection.execute("UPDATE account_mfa SET last_step = %s WHERE account_id = %s", (step, account_id))  # fmt: skip
+        return True
+    hashed = digest(code)
+    if hashed not in row[2]:
+        return False
+    connection.execute("UPDATE account_mfa SET recovery = array_remove(recovery, %s) WHERE account_id = %s", (hashed, account_id))  # fmt: skip
+    return True
+
+
+User = Annotated[Account, Depends(account)]
+
+
+@router.get("")
+def status(user: User) -> dict:
+    try:
+        with connect_postgres() as connection:
+            row = connection.execute("SELECT confirmed_at, cardinality(recovery) FROM account_mfa WHERE account_id = %s", (user.id,)).fetchone()  # fmt: skip
+    except psycopg.Error as error:
+        raise unavailable() from error
+    return {"enabled": bool(row and row[0]), "since": row[0] if row else None, "recovery_left": row[1] if row and row[0] else 0, "available": vault.ready()}  # fmt: skip
+
+
+def confirm_password(connection, user: Account, password: SecretStr) -> None:
+    limit_attempts(user.username)
+    row = connection.execute("SELECT password_salt, password_hash FROM local_accounts WHERE id = %s", (user.id,)).fetchone()  # fmt: skip
+    if not row or not check_password(password.get_secret_value(), row[0], row[1]):
+        raise fail(403, "wrong_password")
+
+
+class PasswordOnly(Strict):
+    password: SecretStr
+
+
+@router.post("/setup")
+def setup(payload: PasswordOnly, user: User) -> dict:
+    """A new secret, not active until a code from the app has been typed."""
+    secret = base64.b32encode(secrets.token_bytes(20)).decode()
+    try:
+        with connect_postgres() as connection:
+            confirm_password(connection, user, payload.password)
+            if required(connection, user.id):
+                raise fail(409, "already_enabled")
+            try:
+                sealed = vault.seal(secret, bound(user.id))
+            except vault.VaultError as error:
+                raise fail(409, error.code) from error
+            connection.execute(
+                "INSERT INTO account_mfa (account_id, secret) VALUES (%s, %s) ON CONFLICT (account_id) DO UPDATE SET secret = EXCLUDED.secret, last_step = 0, recovery = '{}', created_at = now()",
+                (user.id, sealed),
+            )
+    except (psycopg.Error, RedisError) as error:
+        raise unavailable() from error
+    label = quote(f"NAZAR:{user.username}")
+    return {"secret": secret, "uri": f"otpauth://totp/{label}?secret={secret}&issuer=NAZAR&digits=6&period=30"}  # fmt: skip
+
+
+class Code(Strict):
+    code: str
+
+
+@router.post("/confirm")
+def confirm(payload: Code, user: User, credentials: Bearer) -> dict:
+    codes = [secrets.token_hex(5) for _ in range(8)]
+    try:
+        limit_attempts(user.username)
+        with connect_postgres() as connection:
+            if required(connection, user.id):
+                raise fail(409, "already_enabled")
+            if not verify(connection, user.id, payload.code[:20]):
+                raise fail(403, "wrong_code")
+            connection.execute("UPDATE account_mfa SET confirmed_at = now(), recovery = %s WHERE account_id = %s", ([digest(x) for x in codes], user.id))  # fmt: skip
+        revoke_sessions(user.id, keep=session_key(credentials))
+    except (psycopg.Error, RedisError) as error:
+        raise unavailable() from error
+    return {"recovery_codes": codes}
+
+
+class Disable(Strict):
+    password: SecretStr
+    code: str
+
+
+@router.post("/disable", status_code=204)
+def disable(payload: Disable, user: User) -> None:
+    try:
+        with connect_postgres() as connection:
+            confirm_password(connection, user, payload.password)
+            if not verify(connection, user.id, payload.code[:20]):
+                raise fail(403, "wrong_code")
+            connection.execute("DELETE FROM account_mfa WHERE account_id = %s", (user.id,))  # fmt: skip
+    except (psycopg.Error, RedisError) as error:
+        raise unavailable() from error

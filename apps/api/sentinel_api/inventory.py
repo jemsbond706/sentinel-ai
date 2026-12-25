@@ -5,13 +5,14 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validator
 from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
+from . import cache, permissions
 from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
 from .activity import write_event
@@ -26,17 +27,46 @@ class Membership(BaseModel):
     org_id: UUID
     role: Literal["admin", "viewer"]
     username: str = ""
+    # Effective rights (module -> actions) after per-person limits; see permissions.py.
+    matrix: dict[str, frozenset[str]] = {}
+    # True once this request's own permission has been checked against the matrix.
+    granted: bool = False
+    # None: the whole organization. A list (possibly empty): only these branches/departments.
+    units: list[UUID] | None = None
+
+    def can(self, module: str, action: str) -> bool:
+        return action in self.matrix.get(module, ())
 
 
-def membership(user: Annotated[Account, Depends(account)]) -> Membership:
+MEMBERSHIP_SQL = """SELECT m.org_id, m.role, m.role_key, r.permissions, m.scope, m.modules,
+       m.allow_export, m.allow_ai, m.custom_role_id, m.workspaces
+  FROM memberships m
+  LEFT JOIN org_roles r ON r.org_id = m.org_id AND r.id = m.custom_role_id
+ WHERE m.account_id = %s"""
+# Every unit given to the person and everything below it.
+UNITS_SQL = """WITH RECURSIVE mine AS (
+    SELECT unit_id AS id FROM member_units WHERE account_id = %(a)s AND org_id = %(o)s
+    UNION SELECT u.id FROM org_units u JOIN mine ON u.parent_id = mine.id WHERE u.org_id = %(o)s
+) SELECT id FROM mine"""
+
+
+def membership(
+    request: Request, user: Annotated[Account, Depends(account)]
+) -> Membership:
     if user.password_change_required:
         # A one-time password only opens the password-change form, never organization data.
         raise HTTPException(403, {"code": "password_change_required"})
     try:
         with connect_postgres() as connection:
-            row = connection.execute(
-                "SELECT org_id, role FROM memberships WHERE account_id = %s", (user.id,)
-            ).fetchone()
+            row = connection.execute(MEMBERSHIP_SQL, (user.id,)).fetchone()
+            units = None
+            if row and row[4] == "units":
+                units = [
+                    u[0]
+                    for u in connection.execute(
+                        UNITS_SQL, {"a": user.id, "o": row[0]}
+                    ).fetchall()
+                ]
     except psycopg.Error as error:
         raise HTTPException(
             503,
@@ -45,8 +75,36 @@ def membership(user: Annotated[Account, Depends(account)]) -> Membership:
         ) from error
     if not row:
         raise HTTPException(403, "Organization membership required")
+    matrix = permissions.restrict(
+        permissions.matrix_of(row[2], row[1], row[3] if row[8] else None),
+        row[5],
+        row[6],
+        row[7],
+    )
+    matrix = permissions.within_workspaces(matrix, row[9])
+    path = request.scope["route"].path
+    need = permissions.required(request.method, path)
+    if need is None:
+        raise HTTPException(403, {"code": "permission_unmapped"})
+    module, action = need
+    if module != "self" and action not in matrix.get(module, ()):
+        raise HTTPException(
+            403, {"code": "permission_denied", "module": module, "action": action}
+        )
+    if units is not None and not permissions.scope_aware(request.method, path):
+        raise HTTPException(403, {"code": "scope_not_supported", "module": module})
+    if request.method != "GET" and cache.changes(module, action):
+        request.state.changed_org = row[
+            0
+        ]  # read by the middleware once the change is made
     return Membership(
-        actor_id=user.id, org_id=row[0], role=row[1], username=user.username
+        actor_id=user.id,
+        org_id=row[0],
+        role=row[1],
+        username=user.username,
+        matrix=matrix,
+        granted=module != "self",
+        units=units,
     )
 
 
@@ -54,7 +112,8 @@ Member = Annotated[Membership, Depends(membership)]
 
 
 def admin(member: Member) -> Membership:
-    if member.role != "admin":
+    """Protected operation: the role's matrix must have granted this very route (see membership)."""
+    if member.role != "admin" and not member.granted:
         raise HTTPException(403, "Administrator role required")
     return member
 
@@ -126,7 +185,11 @@ def missing() -> HTTPException:
 
 @router.get("/inventory/access")
 def access(member: Member):
-    return {"role": member.role}
+    return {
+        "role": member.role,
+        "permissions": {m: sorted(a) for m, a in member.matrix.items()},
+        "scoped": member.units is not None,
+    }
 
 
 @router.get("/assets", response_model=list[Asset])
@@ -151,8 +214,22 @@ def list_assets(
                     WHEN latest.reachable THEN 'up'
                     WHEN NOT latest.reachable THEN 'down'
                     ELSE 'unknown' END = %s)
+              AND (%s::uuid[] IS NULL OR a.unit_id = ANY(%s::uuid[]))
             ORDER BY lower(a.name), a.id LIMIT %s OFFSET %s""",
-            (member.org_id, q, q, q, kind, kind, status, status, limit, offset),
+            (
+                member.org_id,
+                q,
+                q,
+                q,
+                kind,
+                kind,
+                status,
+                status,
+                member.units,
+                member.units,
+                limit,
+                offset,
+            ),
         ).fetchall()
 
 
@@ -164,8 +241,9 @@ def get_asset(asset_id: UUID, member: Member):
     ):
         row = cursor.execute(
             f"""SELECT {ASSET_FIELDS}, latest.reachable FROM assets a {LATEST}
-                WHERE a.org_id = %s AND a.id = %s""",
-            (member.org_id, asset_id),
+                WHERE a.org_id = %s AND a.id = %s
+                  AND (%s::uuid[] IS NULL OR a.unit_id = ANY(%s::uuid[]))""",
+            (member.org_id, asset_id, member.units, member.units),
         ).fetchone()
     if not row:
         raise missing()

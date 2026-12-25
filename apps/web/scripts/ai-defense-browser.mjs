@@ -38,17 +38,17 @@ async function shot(page, name) {
 test("admin: AI zone, firewall policy and console, threats, AI assets", { skip: !password }, async () => {
   const { context, page, problems } = await signIn("smoke-approver");
   try {
-    // The fourth tile opens the AI center; its AI Defense section opens the overview.
-    await page.locator(".zone-tile").filter({ hasText: "AI center" }).click();
+    // The AI Center card opens its own dashboard; the overview page keeps the section cards.
+    await page.locator(".ws-card").filter({ hasText: "AI Center" }).click();
     await page.waitForURL(web + "/en/ai");
-    await page.locator(".section-card").filter({ hasText: "AI Firewall" }).waitFor();
+    await page.goto(web + "/en/ai?view=details");
     await page.locator(".section-card").filter({ hasText: "AI Defense overview" }).click();
     await page.waitForURL(web + "/en/ai-defense");
     await page.getByRole("heading", { level: 1, name: "AI Defense" }).waitFor();
-    assert.ok(await page.locator(".sidebar").getByRole("link", { name: "AI assets and shadow AI" }).count() > 0);
+    assert.ok(await page.locator(".sidebar").getByRole("link", { name: "AI assets", includeHidden: true }).count() > 0);
 
     // AI Firewall: monitor allows and records; block stops the same attack.
-    await page.goto(web + "/en/ai");
+    await page.goto(web + "/en/ai?view=details");
     await page.locator(".section-card").filter({ hasText: "AI Firewall" }).click();
     await page.waitForURL(web + "/en/ai-shield");
     // Saving redirects to ?result=saved; start from the clean URL so the wait cannot match an earlier save.
