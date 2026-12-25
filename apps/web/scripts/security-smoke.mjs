@@ -182,6 +182,10 @@ test("web responses carry browser security headers", { skip }, async () => {
     assert.match(csp, /frame-ancestors 'none'/, `${path} CSP frame-ancestors`);
     assert.match(csp, /object-src 'none'/, `${path} CSP object-src`);
     assert.match(csp, /base-uri 'self'/, `${path} CSP base-uri`);
+    // Every script of the page carries the word of this answer; nothing else may run.
+    const nonce = /script-src [^;]*'nonce-([^']+)'/.exec(csp)?.[1];
+    assert.ok(nonce, `${path} CSP nonce`); assert.doesNotMatch(/script-src [^;]*/.exec(csp)[0], /unsafe-inline/, path);
+    for (const [tag] of (await response.text()).matchAll(/<script[^>]*>/g)) assert.ok(tag.includes(nonce), `${path} ${tag.slice(0, 80)}`);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff", path);
     assert.equal(response.headers.get("x-frame-options"), "DENY", path);
     assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin", path);

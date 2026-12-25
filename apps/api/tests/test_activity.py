@@ -202,12 +202,15 @@ class Owners(unittest.TestCase):
     }  # fmt: skip
 
     def test_every_logged_action_names_the_module_that_may_read_it(self):
-        unknown = set()
+        unknown, seen = set(), 0
         for path in Path(activity.__file__).parent.glob("*.py"):
             for category, action in re.findall(
-                r'"([a-z]+)",\s*"([a-z_]+\.[a-z_]+)"', path.read_text()
+                r'\b(?:log|write_event)\(\s*[\w.]+,\s*"([a-z]+)",\s*"([a-z_]+\.[a-z_]+)"',
+                path.read_text(),
             ):
+                seen += 1
                 entry = {"action": action, "category": category}
                 if activity.owner_of(entry) is None:
                     unknown.add(action.split(".")[0])
+        self.assertGreater(seen, 60)
         self.assertLessEqual(unknown, self.EVERYONE)
