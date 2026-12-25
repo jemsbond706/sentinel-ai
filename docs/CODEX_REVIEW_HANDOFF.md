@@ -63,3 +63,5 @@ Talablar, fayl, test va SHA: `MASTER_REQUIREMENTS.md`, to‘rtinchi bosqich. O�
 7. `app/viz/space.tsx`: xotirani bo‘shatish, WebGL yo‘qligi.
 
 Band fayllar (#73) o‘zgartirilmadi. #72 avvalroq olingan, #67–#70 funksiyalari asosda bor.
+
+QA P1 topilmalariga javob (sabab, tuzatish, test, SHA): `QA_P1_RESPONSE.md`.

@@ -28,7 +28,7 @@
 3. pySigma bilan solishtirma test (faqat ishlab chiqish muhitida).
 4. Yengil profilni 4 GB serverda o‘lchash.
 5. Haqiqiy SOC oqimida ball vaznlarini sozlash.
-6. Birinchi ekranga qamrov va ma’lumot yangiligini qo‘shish.
+6. Dashboard panellari va Ballar’da demo qurilmalarni real qurilmalardan ajratish.
 7. SAMM va D3FEND uchun alohida nazorat jadvali.
-8. Filial xodimi uchun alert guruhlari va Data Center.
+8. Tergov ishlarini filial bo‘yicha ajratish.
 9. Codex #73 qo‘shilgach, `docs/CHANGELOG.md` ni yangilash.

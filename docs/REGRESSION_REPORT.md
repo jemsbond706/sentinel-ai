@@ -15,11 +15,11 @@ Ataylab o‘zgargani:
 
 ## `claude/autonomous-soc` (asos: `nazar-enterprise` 77b286f)
 
-- API: 321 → 377 endpoint, sahifa: 85 → 90. Yo‘qolgani 0.
+- API: 321 → 378 endpoint, sahifa: 85 → 90. Yo‘qolgani 0.
 - Eski 20 ta suite, yo‘nalishlar, dashboard va aqlli tahlil testlari yangi kodda o‘tdi.
 - Codex #73 fayllariga tegilmadi: `boards/draft.tsx`, `intelligence-browser.mjs`, `docs/CHANGELOG.md`. Shu sababli CHANGELOG yangilanmagan.
 
-**Migratsiyalar 043–046** faqat yangi jadval, ustun va indeks qo‘shadi.
+**Migratsiyalar 043–047** faqat yangi jadval, ustun va indeks qo‘shadi.
 
 | Sinov | Natija |
 |---|---|

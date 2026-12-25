@@ -52,3 +52,16 @@ Lokal: Linux, 2 yadro, PostgreSQL 16, Redis, Chromium. Hammasi sintetik ma’lum
 Sinov davomida tuzatilgan o‘z xatolarim: brauzer testidagi mavjud bo‘lmagan `/uz/system` manzili (tekshiruv bo‘sh o‘tardi), CI’da NUT testi o‘tkazib yuborilishi.
 
 GitHub Actions, `c96ee95`: 9 ta ishning hammasi passed (api, web, compose, dependencies, servers ×3, model ×2). Failed, skipped, cancelled, pending: 0. Haqiqiy NUT va SNMP serverlari CI’da ham ishladi.
+
+## 2026-12-26: QA P1 tuzatishlari (`3574c5c`)
+
+| Guruh | O‘tdi | Xato | O‘tkazildi |
+|---|---|---|---|
+| API unit | 522 | 0 | 166 (jonli baza yoki tashqi server kerak) |
+| API jonli baza, 9 modul | 154 | 0 | 0 |
+| Shundan yangi: `test_origin_live` | 20 | 0 | 0 |
+| Web unit | 119 | 0 | 0 |
+| Brauzer: yo‘nalishlar / dashboard / tahlil / yangi | 12 / 8 / 13 / 10 | 0 | 0 |
+| Eski 20 suite | 66 | 0 | 2 |
+
+GitHub Actions `3574c5c`: 9 ta ishning hammasi passed. Failed, skipped, cancelled, pending: 0.

@@ -50,3 +50,4 @@ Amallar: `view`, `search`, `create`, `edit`, `delete`, `export`, `import`, `shar
 - `datacenter`: faqat System Monitoring. Ko‘rish huquqi monitoringni ko‘ra oladigan texnik rollarga berildi, o‘zgartirish faqat `org_admin` va yangi `datacenter_engineer` rolida.
 - `alerts`: alohida berilmaydi, `monitoring` va `siem` huquqidan hisoblanadi. Guruh ichida foydalanuvchi faqat o‘zi ocha oladigan modul signallarini ko‘radi, qolganlari soni bilan ko‘rsatiladi.
 - Mavjud rollarning eski modullardagi huquqlari o‘zgarmadi.
+- Filialga biriktirilgan xodim `datacenter` va `alerts` ni faqat o‘z filiali doirasida ko‘radi. Sozlash va bir necha filialga tegishli guruhni o‘zgartirish bosh ofisda qoladi.

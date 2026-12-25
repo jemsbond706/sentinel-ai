@@ -41,6 +41,9 @@ Tartibi:
 - Ulanish: ulanmagan, sintetik sinov, ulanish tasdiqlandi, ma’lumot kelmoqda, eskirgan, xato. Muvaffaqiyatli ulanish hali ma’lumot kelayotganini bildirmaydi.
 - O‘lchov: nol qiymat, kelmagan va eskirgan alohida. Eskirgan qiymat xulosada ishonchni pasaytiradi.
 
+- O‘lchov vaqti manbaning o‘zidan olinadi (Zabbix `lastclock`, InfluxDB `_time`, Prometheus `timestamp()`). So‘ralgan vaqt alohida saqlanadi. InfluxDB so‘rovida `_time` ustuni qolishi kerak.
+- Simulyatorni manba sozlamasida “sintetik” deb belgilang. Uning o‘lchovi, alarmi va prognozi real hisobga qo‘shilmaydi.
+
 ## Hisoblar
 
 - PUE = butun bino quvvati / IT quvvati. Ikkalasi ham yangi bo‘lmasa, hisoblanmaydi.

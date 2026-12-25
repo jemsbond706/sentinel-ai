@@ -16,5 +16,5 @@
 | 12 | Data Center manbalari haqiqiy UPS, generator, PDU va konditsionerda sinalmagan | Ulashda OID yoki registrni moslash kerak bo‘lishi mumkin |
 | 13 | Guruhlash bog‘liqlik kiritilgan bo‘lsagina elektr va xizmat zanjirini birlashtiradi | Digital Twin yoki rack ma’lumoti to‘ldirilmasa, alohida guruhlar chiqadi |
 | 14 | Birinchi ishga tushishda juda katta hodisa oqimi bir necha 5 daqiqalik navbatda ishlanadi | 75 ming mos hodisa: 142 soniya sof ish |
-| 15 | Filialga biriktirilgan xodimga alert guruhlari va Data Center yopiq | Filial administratorlari |
+| 15 | Dashboard panellari va Ballar sahifasi demo qurilmalarni real bilan birga sanaydi | `DEMO` belgisi turadi. Alert, hisobot, Copilot va Data Center’da ajratilgan |
 | 16 | `/topology` va `/monitoring` kabi uzun ro‘yxatli sahifalar 1366×768 da scroll qiladi | Dashboardlar va yangi sahifalar sig‘adi |

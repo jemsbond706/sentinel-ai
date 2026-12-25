@@ -92,8 +92,12 @@ SHA: `043ff2c` DC moduli, `35ea725` tergov, `606faeb` standartlar, `7d9361e` sah
 | 4-22 | Hisobotlar | Verified | `briefing.py`, `documents.py` | mavjud | — | AP | 7d9361e | |
 | 4-23 | 1366×768 va 1920×1080, scrollsiz, takror so‘rovsiz | Verified | — | — | — | SB 6 | 5aac480 | 9 asosiy sahifa. Uzun ro‘yxatli eski sahifalar (masalan `/monitoring`, `/topology`) scroll qiladi |
 | 4-24 | Oq chaqnash yo‘qligi | Verified | — | — | — | SB 7 | 5aac480 | |
-| 4-25 | Birinchi ekranda 5 ta ustuvor ish, qamrov, yangilik | Partial | `priority.py` | mavjud | — | workspaces-browser 2 | oldingi | Qamrov va ma’lumot yangiligi alohida sahifada |
+| 4-25 | Birinchi ekranda 5 ta ustuvor ish, qamrov, yangilik | Verified | `pulse.py`, `priority.py` | `boards/pulse.tsx` | — | OR `test_the_first_dashboard_says…`, SB 8 | 4e7e358 | 768 px balandlikda jadval 2 qatordan sahifalanadi |
 | 4-26 | Tezlik P50/P95/P99 | Verified | — | — | — | `scripts/bench_http.py` | 5aac480 | Sintetik, 2 yadro |
 | 4-27 | Yengil profil | Implemented | — | — | — | `docker compose config` | 76b823d | Kichik serverda ishga tushirilmagan |
 | 4-28 | Migratsiya: bo‘sh va avvalgi baza, ortga qaytish | Verified | `migrations/` | — | 043–046 | `REGRESSION_REPORT` | 5aac480 | |
 | 4-29 | O‘zini xavfsizlik tekshiruvi | Verified | `auth.py`, `activity.py`, `main.py` | `proxy.ts` | — | HI, ISO, security-smoke | 76b823d | Mustaqil pentest emas |
+| 4-30 | O‘lchov vaqti va so‘rov vaqti alohida | Verified | `dc_protocols.py`, `datacenter.py` | `intel/datacenter.tsx` | 047 | OR = `test_origin_live` | 4e7e358 | Faqat vaqt beradigan manbalar uchun |
+| 4-31 | Sintetik va real telemetriya ajratilishi | Verified | `datacenter.py`, `autopilot.py`, `forecast.py`, `briefing.py`, `insight.py` | `intel/*` | 047 | OR, SB 4, 9 | 4e7e358 | Dashboard panellari va Ballar’da demo hali birga |
+| 4-32 | AI faqat yuborilgan dalilga tayanishi | Verified | `second_look.py` | `intel/alerts.tsx` | — | OR, SB 4 | 4e7e358 | |
+| 4-33 | Filial bo‘yicha Data Center va alertlar | Verified | `permissions.py`, `autopilot.py`, `datacenter.py` | `intel/alerts.tsx` | — | OR | 4e7e358 | Tergov yopiq |

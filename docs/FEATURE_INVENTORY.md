@@ -3,7 +3,7 @@
 Bu ro‘yxat koddan olingan (menyu: `apps/web/app/workspaces.ts`). Solishtirish asosi: `87a2f60` (GitHub #66).
 
 - Eski sahifalar: 56. Yo‘qolgani: **0**. Hozir: 90.
-- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 377.
+- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 378.
 - Menyudagi barcha havolalar (administrator, Professional rejim: 106 ta) brauzerda ochib tekshirildi: 404 yo‘q, JavaScript xatosi yo‘q, har biri o‘z yo‘nalishida qoldi.
 
 ## Eski sahifalar hozir qayerda

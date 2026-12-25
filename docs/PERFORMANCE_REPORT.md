@@ -68,3 +68,5 @@ O‘lchov bir ishga tushirishda 20 soniyalik chegara bilan olingan, hozir chegar
 **Sahifalar orasida o‘tish** (brauzer, 20 o‘tish): mediana 85 ms, P95 180 ms. GitHub serverida 199 va 1208 ms. Oq kadr 0, menyu qayta yaratilishi 0, bir soniya ichida takroriy so‘rov 0 (9 sahifa, 2 o‘lcham).
 
 **Yengil profil** `compose.light.yaml` tuzilishi tekshirildi, 4 GB serverda o‘lchanmagan.
+
+**QA P1 tuzatishlaridan keyin** (xuddi shu baza va buyruq, 2 worker, 20 foydalanuvchi, 3000 so‘rov): P50 386, P95 896, P99 1460 ms, xato 0. Avval 377, 813, 1080 edi. Alert guruhlari ro‘yxati P50 693 → 760 ms: filial va kelib chiqish tekshiruvi qo‘shildi. Bir martalik o‘lchov, farqning bir qismi tasodifiy bo‘lishi mumkin.

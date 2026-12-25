@@ -31,6 +31,8 @@ A	apps/api/sentinel_api/migrations/043_datacenter.sql
 A	apps/api/sentinel_api/migrations/044_autopilot.sql
 A	apps/api/sentinel_api/migrations/045_forecasts.sql
 A	apps/api/sentinel_api/migrations/046_assurance.sql
+A	apps/api/sentinel_api/migrations/047_origin.sql
+M	apps/api/sentinel_api/passport.py
 M	apps/api/sentinel_api/pentest.py
 M	apps/api/sentinel_api/pentest_import.py
 M	apps/api/sentinel_api/permissions.py
@@ -44,6 +46,7 @@ A	apps/api/sentinel_api/plugins/opencanary.json
 A	apps/api/sentinel_api/plugins/osquery-results.json
 A	apps/api/sentinel_api/plugins/splunk-webhook.json
 A	apps/api/sentinel_api/practice.json
+A	apps/api/sentinel_api/pulse.py
 A	apps/api/sentinel_api/scenarios.json
 A	apps/api/sentinel_api/schedule.py
 A	apps/api/sentinel_api/second_look.py
@@ -66,6 +69,7 @@ A	apps/api/tests/test_datacenter_live.py
 A	apps/api/tests/test_forecast.py
 A	apps/api/tests/test_hostile_input_live.py
 M	apps/api/tests/test_isolation_live.py
+A	apps/api/tests/test_origin_live.py
 M	apps/api/tests/test_permissions.py
 A	apps/web/app/[locale]/(app)/alert-groups/page.tsx
 A	apps/web/app/[locale]/(app)/assurance/page.tsx
@@ -75,10 +79,13 @@ M	apps/web/app/[locale]/(app)/pentest/[id]/page.tsx
 A	apps/web/app/[locale]/(app)/schedule/page.tsx
 M	apps/web/app/api/nz/[...path]/route.ts
 A	apps/web/app/boards/bars3d.tsx
+M	apps/web/app/boards/boards.css
 M	apps/web/app/boards/copy.ts
 M	apps/web/app/boards/editor.tsx
 M	apps/web/app/boards/panel.tsx
+A	apps/web/app/boards/pulse.tsx
 M	apps/web/app/boards/types.ts
+M	apps/web/app/boards/view.tsx
 A	apps/web/app/intel/alerts.tsx
 A	apps/web/app/intel/assurance.tsx
 M	apps/web/app/intel/cases.tsx
@@ -117,12 +124,16 @@ M	docs/KNOWN_LIMITATIONS.md
 M	docs/MASTER_REQUIREMENTS.md
 M	docs/PERFORMANCE_REPORT.md
 M	docs/PERMISSION_MATRIX.md
+A	docs/QA_P1_RESPONSE.md
 M	docs/REGRESSION_REPORT.md
 M	docs/REMAINING_TASKS.md
 M	docs/ROLE_MATRIX.md
 M	docs/SECURITY_REVIEW.md
 M	docs/TEST_REPORT.md
 A	docs/screenshots/soc/attack-bars.png
+A	docs/screenshots/soc/hall.png
+A	docs/screenshots/soc/pulse-system.png
+A	docs/screenshots/soc/second-look.png
 A	docs/screenshots/soc/soc-group.png
 A	docs/screenshots/soc/soc-hall.png
 A	docs/screenshots/soc/soc-phone-datacenter.png
@@ -130,5 +141,4 @@ A	docs/screenshots/soc/soc-topology.png
 A	docs/screenshots/soc/soc-twin.png
 A	infra/docker/compose.light.yaml
 A	scripts/bench_http.py
-A	docs/CHANGED_FILES.md
 ```
