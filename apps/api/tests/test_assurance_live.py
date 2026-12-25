@@ -75,6 +75,33 @@ class Assurance(unittest.TestCase):
         self.assertIsNone(reader["choose"], "a reader gets no form data")
         self.call(self.blue, "GET", "/assurance", expect=403)
 
+    def test_priority_queue_filters_and_paginates_stored_assessments(self):
+        auth = self.authorization()
+        for i, risk in enumerate(("low", "critical", "high")):
+            self.call(
+                self.auditor,
+                "POST",
+                "/assurance/records",
+                {
+                    "standard": "owasp-top10",
+                    "control_id": "A01",
+                    "authorization_id": auth,
+                    "subject": f"Queue fixture {i}",
+                    "status": "not_met",
+                    "risk": risk,
+                },
+                201,
+            )
+        first = self.call(self.auditor, "GET", "/assurance/queue?size=1", expect=200).json()  # fmt: skip
+        self.assertEqual((first["items"][0]["risk"], first["total"]), ("critical", 3))
+        next_page = self.call(self.auditor, "GET", "/assurance/queue?size=1&page=2", expect=200).json()  # fmt: skip
+        self.assertEqual(next_page["items"][0]["risk"], "high")
+        filtered = self.call(self.auditor, "GET", "/assurance/queue?risk=low&q=fixture", expect=200).json()  # fmt: skip
+        self.assertEqual([r["subject"] for r in filtered["items"]], ["Queue fixture 0"])
+        self.assertEqual(self.call(self.foreign, "GET", "/assurance/queue", expect=200).json()["total"], 0)  # fmt: skip
+        self.call(self.blue, "GET", "/assurance/queue", expect=403)
+        self.call(self.auditor, "GET", "/assurance/queue?size=51", expect=422)
+
     def test_the_learning_list_is_names_only(self):
         got = self.call(self.auditor, "GET", "/assurance/practice", expect=200).json()
         self.assertEqual(sum(len(lv["projects"]) for lv in got["levels"]), got["total"])
