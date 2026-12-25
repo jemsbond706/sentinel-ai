@@ -110,6 +110,7 @@ export async function signIn(locale: Locale, form: FormData) {
 
   const username = form.get("username");
   const password = form.get("password");
+  const code = form.get("code");
   if (typeof username !== "string" || typeof password !== "string"
       || !username.trim() || username.length > 64 || !password || password.length > 256) {
     redirect(`/${locale}/sign-in?error=invalid`);
@@ -117,10 +118,12 @@ export async function signIn(locale: Locale, form: FormData) {
   const response = await request("login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: username.trim(), password }),
+    body: JSON.stringify({ username: username.trim(), password, ...(typeof code === "string" && code.trim() ? { code: code.trim().slice(0, 20) } : {}) }),
   });
   if (!response?.ok) {
     const status = response?.status;
+    const detail = status === 401 ? (await response?.json().catch(() => null))?.detail?.code : null;
+    if (detail === "mfa_required" || detail === "mfa_wrong") redirect(`/${locale}/sign-in?error=${detail}`);
     const error = status === 401 || status === 422 ? "invalid" : status === 429 ? "limited" : "unavailable";
     redirect(`/${locale}/sign-in?error=${error}`);
   }

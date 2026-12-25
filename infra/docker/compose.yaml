@@ -433,6 +433,44 @@ services:
       start_period: 30s
       retries: 3
 
+  # Scheduled connector reads, daily score snapshots and controlled self-healing. It reaches only the networks in
+  # DATASOURCE_ALLOWED_CIDRS, and nothing at all while that is empty.
+  intelligence:
+    restart: unless-stopped
+    networks: [data, frontend]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.intelligence_worker]
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      NAZAR_SECRET_KEY: ${NAZAR_SECRET_KEY:-}
+      DATASOURCE_ALLOWED_CIDRS: ${DATASOURCE_ALLOWED_CIDRS:-}
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 120 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
   web:
     restart: unless-stopped
     networks: [frontend]

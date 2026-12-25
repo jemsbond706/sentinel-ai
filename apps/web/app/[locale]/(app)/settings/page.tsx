@@ -13,7 +13,7 @@ const entries: Entry[] = [
   { href: "/connections", icon: "network", module: "datasources", label: ["Ulanishlar", "Подключения", "Connections"], text: ["Ma’lumotlar bazalari va monitoring tizimlari", "Базы данных и системы мониторинга", "Databases and monitoring systems"] },
   { href: "/features", icon: "layers", module: "settings", label: ["Modullar", "Модули", "Modules"], text: ["Keraksiz bo‘limlarni menyudan yashirish", "Скрыть ненужные разделы из меню", "Hide sections you do not use"] },
   { href: "/platform", icon: "server", operator: true, label: ["Platforma", "Платформа", "Platform"], text: ["Tashkilotlar va platforma holati", "Организации и состояние платформы", "Organizations and platform state"] },
-  { href: "/account/password", icon: "lock", label: ["Parol", "Пароль", "Password"], text: ["O‘z parolingizni almashtirish", "Сменить собственный пароль", "Change your own password"] },
+  { href: "/account/password", icon: "lock", label: ["Parol va ikki bosqichli kirish", "Пароль и двухэтапный вход", "Password and two-step sign-in"], text: ["Parolni almashtirish, autentifikator ilovasini ulash", "Сменить пароль, подключить приложение-аутентификатор", "Change your password, connect an authenticator app"] },
   { href: "/account/telegram", icon: "chat", label: ["Telegram", "Telegram", "Telegram"], text: ["Ogohlantirishlarni Telegramga ulash", "Подключить оповещения Telegram", "Connect alerts to Telegram"] },
   { href: "?view=zones", icon: "grid", plain: true, label: ["Bo‘limlar xaritasi", "Карта разделов", "Map of sections"], text: ["Avvalgi bosh sahifa: barcha bo‘limlar bir joyda", "Прежняя главная: все разделы в одном месте", "The earlier home page with every section"] },
 ];

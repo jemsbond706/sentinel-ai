@@ -29,11 +29,18 @@ const G: Record<string, Words3> = {
   infra: ["Infratuzilma", "Инфраструктура", "Infrastructure"], platform: ["Platforma", "Платформа", "Platform"], room: ["Data Center", "ЦОД", "Data center"],
   collect: ["Yig‘ish", "Сбор данных", "Collection"], logs: ["Loglar va o‘zgarishlar", "Журналы и изменения", "Logs and changes"], act: ["Boshqaruv", "Управление", "Management"],
   watch: ["Kuzatuv", "Наблюдение", "Monitoring"], analyse: ["Tahlil", "Анализ", "Analysis"], detect: ["Aniqlash", "Обнаружение", "Detection"], respond: ["Javob choralari", "Реагирование", "Response"], learn: ["Bilim", "Знания", "Knowledge"],
+  intel: ["Aqlli tahlil", "Интеллект", "Intelligence"],
   scope: ["Reja va ruxsat", "План и допуск", "Plan and authorization"], findings: ["Topilmalar", "Находки", "Findings"], checks: ["Tekshiruv hisobotlari", "Отчёты проверок", "Check reports"], fix: ["Tuzatish", "Устранение", "Remediation"],
   models: ["Modellar", "Модели", "Models"], use: ["Foydalanish", "Использование", "Usage"], guard: ["Himoya va audit", "Защита и аудит", "Protection and audit"],
 };
 const reports = m("reports", "bars", ["Hisobotlar", "Отчёты", "Reports"], "/reports", { module: "dashboards" });
 const integrations = m("integrations", "network", ["Integratsiyalar", "Интеграции", "Integrations"], "/connections", { nav: "connections" });
+const engine = m("engine", "network", ["Integratsiyalar markazi", "Центр интеграций", "Integration engine"], "/engine", { module: "datasources" });
+const passports = m("passports", "clipboard", ["Xavfsizlik pasportlari", "Паспорта безопасности", "Security passports"], "/passport", { module: "assets" });
+const graph = m("graph", "mesh", ["Bilimlar grafi", "Граф знаний", "Knowledge graph"], "/graph", { module: "assets" });
+const insight = m("insight", "spark", ["Proaktiv tahlil", "Проактивный анализ", "Proactive intelligence"], "/insight", { module: "overview" });
+const calendar = m("calendar", "calendar", ["Xavfsizlik kalendari", "Календарь безопасности", "Security calendar"], "/calendar", { module: "overview" });
+const briefings = m("briefings", "file", ["Rasmiy hisobotlar", "Официальные отчёты", "Official reports"], "/briefings", { module: "reports" });
 const settings = m("settings", "gear", ["Sozlamalar", "Настройки", "Settings"], "/settings");
 
 const board = (path: string) => m("dashboards", "bars", "Dashboards", path, { nav: "dashboards" });
@@ -54,12 +61,15 @@ export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; 
       { id: "room", label: G.room, items: [
         m("hardware", "cpu", "Hardware Health", tpl("hardware"), { module: "monitoring" }), m("ups", "bolt", "UPS", "/topics/ups", { module: "monitoring" }), m("datacenter", "server", "Data Center", "/topics/datacenter", { module: "monitoring" })] },
       { id: "collect", label: G.collect, items: [
-        m("collectors", "network", "Collectors", "/collectors", { nav: "collectors" }), m("hostagents", "bot", ["Agentlar", "Агенты", "Agents"], "/topics/host-agents", { module: "monitoring" }), m("checks", "activity", ["Tekshiruvlar", "Проверки", "Checks"], "/monitoring", { nav: "monitoring" }), integrations] },
+        m("collectors", "network", "Collectors", "/collectors", { nav: "collectors" }), m("hostagents", "bot", ["Agentlar", "Агенты", "Agents"], "/topics/host-agents", { module: "monitoring" }), m("checks", "activity", ["Tekshiruvlar", "Проверки", "Checks"], "/monitoring", { nav: "monitoring" }), integrations, engine] },
+      { id: "intel", label: G.intel, items: [
+        m("coverage", "target", ["Qamrov va ko‘r nuqtalar", "Покрытие и слепые зоны", "Coverage and blind spots"], "/coverage", { module: "monitoring" }), m("scores", "gauge", ["Xavfsizlik ballari", "Оценки безопасности", "Security scores"], "/scores", { module: "monitoring" }), passports,
+        m("twin", "sitemap", "Digital Twin", "/twin", { module: "topology" }), graph, insight, m("healing", "activity", "Self-Healing", "/healing", { module: "monitoring" }), calendar] },
       { id: "logs", label: G.logs, items: [
         library, discover, m("logs", "file", ["Faollik jurnali", "Журнал активности", "Activity log"], "/logs", { nav: "logs" }), m("syslog", "terminal", "Syslog", "/syslog", { nav: "syslog" }), m("configs", "file", ["Konfiguratsiyalar", "Конфигурации", "Configurations"], "/configs", { nav: "configs" }),
         m("operations", "terminal", ["Operatsiyalar", "Операции", "Operations"], "/operations", { nav: "operations" })] },
     ],
-    bottom: [reports, settings],
+    bottom: [reports, briefings, settings],
   },
   blue: {
     top: [m("home", "monitor", "SOC", "/blue?view=details", { nav: "blue" }), board("/blue"), m("siem", "database", "SIEM", "/siem", { nav: "siem" }),
@@ -67,19 +77,19 @@ export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; 
       m("logs", "file", ["Loglar", "Журналы", "Logs"], ask("logs"), { module: "logs" }), m("analytics", "mesh", ["Tahlil", "Аналитика", "Analytics"], tpl("soc-overview"), { module: "siem" })],
     groups: [
       { id: "analyse", label: G.analyse, items: [
-        library, discover, m("hunting", "search", "Investigation", "/hunting", { nav: "hunting" }), m("intel", "globe", "Threat Intelligence", "/integrations", { nav: "integrations" }),
+        library, discover, m("investigate", "search", ["Tergov", "Расследование", "Investigation"], "/investigate", { module: "incidents" }), m("hunting", "search", ["Log qidiruvi", "Поиск по журналам", "Log hunting"], "/hunting", { nav: "hunting" }), m("replay", "clock", "Incident Replay", "/replay", { module: "siem" }), graph, insight, m("intel", "globe", "Threat Intelligence", "/integrations", { nav: "integrations" }),
         m("console", "activity", ["SOC konsoli", "Консоль SOC", "SOC console"], "/soc", { nav: "socConsole" }), m("map", "globe", ["Hujumlar xaritasi", "Карта атак", "Attack map"], "/threat-map", { nav: "threatMap" })] },
       { id: "detect", label: G.detect, items: [
-        m("detection", "target", "Detection Rules", "/defense", { nav: "defense" }), m("correlation", "layers", "Correlation Rules", "/topics/correlation", { module: "siem" }), m("firewall", "shield", "Firewall Analytics", tpl("attack-analytics"), { module: "siem" }),
+        m("detection", "target", "Detection Rules", "/detections", { module: "siem" }), m("purple", "shield", "Purple Intelligence", "/purple", { module: "siem" }), m("defence", "shield", ["Himoya qamrovi", "Покрытие защиты", "Defence coverage"], "/defense", { nav: "defense" }), m("correlation", "layers", "Correlation Rules", "/topics/correlation", { module: "siem" }), m("firewall", "shield", "Firewall Analytics", tpl("attack-analytics"), { module: "siem" }),
         m("netsec", "network", "Network Security", tpl("threat-geography"), { module: "siem" }), m("endpoint", "bug", "Endpoint Security", "/malware", { nav: "malware" }), m("ids", "alert", "IDS/IPS", ask("events", "event.category:(ips OR ids OR exploit)"), { module: "siem" }),
         m("vpn", "lock", "VPN Analytics", tpl("vpn"), { module: "siem" }), m("signins", "user", ["Kirish urinishlari", "Попытки входа", "Sign-in attempts"], tpl("authentication"), { module: "siem" }), m("mitre", "target", "MITRE ATT&CK", "/mitre", { nav: "mitre" })] },
       { id: "respond", label: G.respond, items: [
         m("forensics", "search", "Digital Forensics", "/topics/forensics", { module: "incidents" }), m("cases", "clipboard", "Case Management", tpl("incidents"), { module: "incidents" }), m("soar", "terminal", "SOAR", "/automation", { nav: "soar" }),
-        m("shifts", "clock", "Shift Management", "/topics/shifts", { module: "incidents" }), m("playbooks", "book", "Playbooks", "/playbooks", { nav: "playbooks" })] },
+        m("evidence", "lock", ["Dalillar markazi", "Центр доказательств", "Evidence center"], "/evidence", { module: "incidents" }), m("shifts", "clock", ["Smena topshirish", "Передача смены", "Shift handover"], "/handover", { module: "incidents" }), m("playbooks", "book", "Playbooks", "/playbooks", { nav: "playbooks" })] },
       { id: "learn", label: G.learn, items: [
-        m("kb", "book", ["Xavfsizlik bilimlari", "База знаний", "Security knowledge"], "/kb", { nav: "kb" }), m("learning", "layers", ["O‘rganish", "Обучение", "Learning"], "/learning", { nav: "learning" }), integrations] },
+        m("kb", "book", ["Xavfsizlik bilimlari", "База знаний", "Security knowledge"], "/kb", { nav: "kb" }), m("learning", "layers", ["O‘rganish", "Обучение", "Learning"], "/learning", { nav: "learning" }), m("lessons", "book", ["O‘rganilgan saboqlar", "Извлечённые уроки", "Lessons learned"], "/lessons", { module: "incidents" }), integrations, engine] },
     ],
-    bottom: [reports, settings],
+    bottom: [reports, briefings, settings],
   },
   red: {
     top: [m("home", "clipboard", ["Auditlar", "Аудиты", "Audits"], "/red?view=details", { nav: "red" }), board("/red"), m("scope", "layers", ["Ruxsat doirasi", "Область допуска", "Authorized scope"], "/scope", { nav: "scope" }), m("assets", "monitor", ["Aktivlar", "Активы", "Assets"], "/assets", { nav: "assets" }),
@@ -91,23 +101,23 @@ export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; 
       { id: "checks", label: G.checks, items: [
         m("configaudit", "shield", "Configuration Audit", "/control-audit", { nav: "controlAudit" }), m("web", "globe", "Web Security Reports", "/webscan", { nav: "webscan" }), m("netreports", "network", "Network Security Reports", tpl("audits"), { module: "redteam" })] },
       { id: "fix", label: G.fix, items: [
-        m("vulns", "bug", "Vulnerability Management", ask("vulnerabilities"), { module: "vulnerabilities" }), m("risk", "alert", "Risk Management", tpl("risk-findings"), { module: "vulnerabilities" }), m("remediation", "check", "Remediation", tpl("remediation"), { module: "vulnerabilities" }), m("owners", "user", ["Mas’ullar", "Ответственные", "Owners"], tpl("ownership"), { module: "vulnerabilities" }),
-        library, discover, integrations] },
+        m("vulns", "bug", "Vulnerability Management", ask("vulnerabilities"), { module: "vulnerabilities" }), m("risk", "alert", "Risk Management", tpl("risk-findings"), { module: "vulnerabilities" }), m("remediation", "check", "Remediation", tpl("remediation"), { module: "vulnerabilities" }), m("owners", "user", ["Mas’ullar", "Ответственные", "Owners"], tpl("ownership"), { module: "vulnerabilities" }), m("purple", "shield", "Purple Intelligence", "/purple", { module: "vulnerabilities" }), passports, calendar,
+        library, discover, integrations, engine] },
     ],
-    bottom: [reports, settings],
+    bottom: [reports, briefings, settings],
   },
   ai: {
     top: [m("home", "bars", ["Umumiy holat", "Общее состояние", "Overview"], "/ai?view=details", { nav: "ai" }), board("/ai"), m("models", "layers", ["Modellar", "Модели", "Models"], "/ai-models", { nav: "aiModels" }), m("agents", "bot", ["Agentlar", "Агенты", "Agents"], "/agents", { nav: "agents" }),
       m("knowledge", "database", ["Bilimlar bazasi", "База знаний", "Knowledge base"], "/knowledge", { nav: "knowledge" }), m("requests", "chat", ["So‘rovlar", "Запросы", "Requests"], ask("ai_requests"), { module: "ai" }), m("resources", "cpu", ["Resurslar", "Ресурсы", "Resources"], tpl("ai-resources"), { module: "ai" }), m("audit", "file", ["Audit", "Аудит", "Audit"], "/topics/ai-audit", { module: "ai" })],
     groups: [
       { id: "use", label: G.use, items: [
-        m("copilot", "bot", "AI Copilot", "/ai?view=details#ask", { nav: "ai" }), m("prompts", "file", "Prompt Management", "/topics/prompts", { module: "ai" }), m("analytics", "activity", "AI Analytics", tpl("ai-requests"), { module: "ai" }), m("performance", "activity", "Model Performance", tpl("ai-performance"), { module: "ai" }),
+        m("copilot", "bot", "AI Copilot", "/ai?view=details#ask", { nav: "ai" }), m("asknazar", "chat", ["Savol berish", "Задать вопрос", "Ask Nazar"], "/insight?tab=ask", { module: "ai" }), m("prompts", "file", "Prompt Management", "/topics/prompts", { module: "ai" }), m("analytics", "activity", "AI Analytics", tpl("ai-requests"), { module: "ai" }), m("performance", "activity", "Model Performance", tpl("ai-performance"), { module: "ai" }),
         m("gpu", "cpu", "GPU Monitoring", "/topics/gpu", { module: "ai" }), library, discover] },
       { id: "guard", label: G.guard, items: [
         m("defense", "shield", "AI Defense", "/ai-defense", { nav: "aiDefense" }), m("threats", "alert", ["AI tahdidlari", "Угрозы AI", "AI threats"], "/ai-defense/events", { nav: "aiEvents" }), m("threatboard", "bars", ["Tahdidlar tahlili", "Аналитика угроз", "Threat analytics"], tpl("ai-threats"), { module: "ai_defense" }),
         m("firewall", "shield", "AI Firewall", "/ai-shield", { nav: "aiShield" }), m("inventory", "layers", ["AI aktivlari", "Активы AI", "AI assets"], "/ai-defense/assets", { nav: "aiAssets" }), m("aiintegrations", "network", "AI Integrations", "/connections", { nav: "connections" })] },
     ],
-    bottom: [reports, settings],
+    bottom: [reports, briefings, settings],
   },
 };
 
@@ -126,8 +136,10 @@ for (const id of workspaceIds) for (const item of menuItems(id)) homes.set(pathO
 /** Pages every workspace has: they need `?ws=`. */
 export const isShared = (path: string) => {
   const own = homes.get(path);
-  return /^\/(dashboards|discover|reports|settings|connections)(\/|$)/.test(path) || (own?.size ?? 0) > 1;
+  return /^\/(dashboards|discover|reports|settings|connections|passport|graph|insight|calendar|engine|briefings|purple)(\/|$)/.test(path) || (own?.size ?? 0) > 1;
 };
+/** The one workspace a page lives in, or the asked one when several share it. */
+export const homeOf = (href: string, asked: WorkspaceId): WorkspaceId => { const own = homes.get(pathOf(href)); return own?.size === 1 ? [...own][0] : asked; };
 /** The menu's link: shared pages say which workspace they were opened from. */
 export function wsHref(locale: Locale, id: WorkspaceId, href: string): string {
   const path = pathOf(href);

@@ -34,6 +34,7 @@ SCENARIOS = {
     "maintenance": (None, "down"), "change": (None, "degraded"),
 }  # fmt: skip
 INFERRED = 40
+DRAWN = 600
 
 
 def model(c, org_id, inferred: bool = True, at: datetime | None = None) -> dict:
@@ -181,9 +182,17 @@ def read(member: Member, inferred: bool = True, at: datetime | None = None) -> d
             "SELECT id, name FROM org_units WHERE org_id = %s ORDER BY name",
             (member.org_id,),
         ).fetchall()
+        # A page cannot draw ten thousand devices: everything a person described stays, then the rest up to the limit.
+        stated = {n for x in m["links"] if x["origin"] == "manual" for n in (x["source"], x["target"])}  # fmt: skip
+        every = sorted(m["nodes"].values(), key=lambda n: (n["type"] != "part", n["id"] not in stated, n["name"]))  # fmt: skip
+        shown = every[:DRAWN]
+        ids = {n["id"] for n in shown}
         return {
-            "nodes": list(m["nodes"].values()),
-            "links": m["links"],
+            "nodes": shown,
+            "total": len(every),
+            "links": [
+                x for x in m["links"] if x["source"] in ids and x["target"] in ids
+            ],
             "single_points": single_points(m),
             "gaps": gaps(m),
             "people": people,

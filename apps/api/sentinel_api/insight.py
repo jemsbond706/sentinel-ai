@@ -51,7 +51,10 @@ def baselines(c, org_id, asset: UUID | None = None) -> list[dict]:
 
 @router.get("/baseline")
 def baseline(member: Member) -> dict:
-    return {"devices": database(lambda c: baselines(c, member.org_id)), "needed": NEEDED_SAMPLES}  # fmt: skip
+    rows = database(lambda c: baselines(c, member.org_id))
+    order = ("high", "no_recent", "learning", "usual")
+    rows.sort(key=lambda r: (order.index(r["state"]), r["name"]))
+    return {"devices": rows[:500], "total": len(rows), "high": sum(r["state"] == "high" for r in rows), "needed": NEEDED_SAMPLES}  # fmt: skip
 
 
 # ---------- change intelligence ----------
