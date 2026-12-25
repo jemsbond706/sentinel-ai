@@ -79,7 +79,7 @@
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; font-size: .8rem; color: var(--text-2); } .pager span { margin-right: auto; } .pager b { color: var(--text); font-variant-numeric: tabular-nums; }
 .feedFull { position: fixed; inset: 0; z-index: 45; margin: 0; overflow: auto; border-radius: 0; }
 /* The block keeps its height on a short last page, so nothing below it jumps. */
-@media (min-width: 48.01rem) { .rows { grid-auto-rows: 3.3rem; align-content: start; min-height: calc(var(--rows) * 3.3rem); } .rows > li { overflow: hidden; } .rows .row { height: 100%; } }
+@media (min-width: 48.01rem) { .rows { grid-auto-rows: 3.3rem; align-content: start; min-height: calc(var(--rows) * 3.3rem + 2px); } .rows > li { overflow: hidden; } .rows .row { height: 100%; } }
 .rows > li { min-width: 0; }
 .rows > li + li { border-top: 1px solid var(--border); }
 .row { display: grid; grid-template-columns: minmax(6rem, 13%) minmax(0, 1fr) max-content 1rem; align-items: center; gap: .2rem .7rem; width: 100%; padding: .67rem .5rem; border: 0; border-radius: 0; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }

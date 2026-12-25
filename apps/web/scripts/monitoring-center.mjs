@@ -2358,6 +2358,8 @@ test("S02 real and simulated alerts in one feed keep distinct labels", async (t)
     assert.match(await page.locator('[data-kpi="open-alerts"]').innerText(), /Mixed sources/i);
     await page.locator('[data-tab="latest"]').click();
     for (const [id, label] of [[IDS.aOpen, "Real device"], [IDS.aAcked, "Simulation"], [IDS.aClosed, "Unknown source"]]) {
+      await page.locator('[data-tab="latest"]').click(); // back to the first page
+      await findRow(page, "alert:" + id);
       const row = page.locator('button[data-key="alert:' + id + '"]');
       assert.ok((await row.innerText()).toLowerCase().includes(label.toLowerCase()));
       await row.click();

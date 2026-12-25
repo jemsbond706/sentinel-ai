@@ -66,7 +66,7 @@ export function SignalFeed({ fresh, reveal, t, locale, mode, snapshot, important
   }, []);
   useEffect(() => {
     if (!full) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector("dialog[open], [data-testid=mon-details]")) setFull(false); };
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector("dialog[open]")) setFull(false); };
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [full]);

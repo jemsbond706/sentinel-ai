@@ -96,6 +96,7 @@ export function ShellClient(props: ShellProps) {
     else if (pathname === `/${locale}${workspaces[ws].path}`) store.write(personalKey("last", context), null);
   }, [choosing, refused, ws, pathname, locale, context]);
 
+  const [previousAccount, setPreviousAccount] = useState<ShellProps["account"]>(null);
   // The shell outlives the pages, so its live facts are refreshed here and not by navigation.
   const [health, setHealth] = useState(rendered);
   useEffect(() => {
@@ -105,7 +106,12 @@ export function ShellClient(props: ShellProps) {
       try {
         const response = await fetch("/api/shell", { headers: { "X-Session-Scope": scope }, cache: "no-store" });
         // The browser is signed in as someone else now: start over instead of mixing two people's screens.
-        if (response.status === 409) { window.location.reload(); return; }
+        // The monitoring centre does this itself, block by block, and refreshes the shell with it.
+        if (response.status === 409) {
+          setPalette(false); setPreviousAccount(account);
+          if (!document.querySelector('[data-testid="mon-center"]')) window.location.reload();
+          return;
+        }
         if (!response.ok) throw new Error();
         const got = await response.json();
         setHealth({ api: got.api, detail: got.down.join(", ") || copy[locale].shell.healthDetailUp });
@@ -113,10 +119,9 @@ export function ShellClient(props: ShellProps) {
       } catch { setHealth({ api: "down", detail: copy[locale].shell.healthDetailDown }); }
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [account?.username, scope, locale]);
+  }, [account, scope, locale]);
 
   // A one-time password only opens the password form; the API refuses every other request until it is changed.
-  const [previousAccount, setPreviousAccount] = useState<ShellProps["account"]>(null);
   useEffect(() => onSessionChanged(() => { setPalette(false); setPreviousAccount(account); }), [account]);
   const sessionChanging = account !== null && previousAccount === account;
   const mustChange = Boolean(account?.password_change_required);
