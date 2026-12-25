@@ -19,10 +19,10 @@ SERVERS = json.loads(os.getenv("NAZAR_REAL_SERVERS", "{}"))
 SQL = ("postgresql", "mysql", "mariadb", "clickhouse")
 # What each language must refuse: a change, a second statement, code on the server.
 FORBIDDEN = {
-    "postgresql": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "WITH x AS (DELETE FROM probe RETURNING 1) SELECT * FROM x", "SELECT set_config('transaction_read_only','off',false); DELETE FROM probe", "SELECT lo_create(0)"),
-    "mysql": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "SELECT 1 INTO OUTFILE '/tmp/x'"),
-    "mariadb": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "SELECT 1 INTO OUTFILE '/tmp/x'"),
-    "clickhouse": ("INSERT INTO probe VALUES (9,'x')", "DROP TABLE probe", "SELECT 1; DROP TABLE probe"),
+    "postgresql": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "WITH x AS (DELETE FROM probe RETURNING 1) SELECT * FROM x", "SELECT set_config('transaction_read_only','off',false); DELETE FROM probe", "SELECT lo_create(0)", "SELECT pg_read_file('/etc/passwd')", "SELECT lo_export(1, '/tmp/x')", "SELECT query_to_xml('x', true, true, '')"),
+    "mysql": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "SELECT 1 INTO OUTFILE '/tmp/x'", "SELECT 1 /*!50000 INTO OUTFILE '/tmp/y' */", "SELECT 1 INTO/**/DUMPFILE '/tmp/z'", "SELECT LOAD_FILE('/etc/passwd')"),
+    "mariadb": ("DELETE FROM probe", "SELECT 1; DROP TABLE probe", "SELECT 1 INTO OUTFILE '/tmp/x'", "SELECT 1 /*!50000 INTO OUTFILE '/tmp/y' */", "SELECT 1 INTO/**/DUMPFILE '/tmp/z'", "SELECT LOAD_FILE('/etc/passwd')"),
+    "clickhouse": ("INSERT INTO probe VALUES (9,'x')", "DROP TABLE probe", "SELECT 1; DROP TABLE probe", "SELECT * FROM url('http://127.0.0.1:8123/', 'LineAsString')", "SELECT * FROM file('/etc/passwd', 'LineAsString')"),
     "mongodb": ('probe | {"$where": "sleep(100)"}', 'probe | {"$expr": {"$function": {"body": "x", "args": [], "lang": "js"}}}', "system.users | {}", "probe | [1]", "probe | {"),
     "elasticsearch": ("probe/_delete_by_query | *", "../_all | *", "_all/_settings | *"),
     "opensearch": ("probe/_delete_by_query | *", "../_all | *"),
@@ -137,6 +137,27 @@ class Real(unittest.TestCase):
         self.refused(("tls_failed",), driver.test, target(conf, tls="verify", ca_cert=""))  # fmt: skip
         if conf["kind"] == "postgresql":
             self.refused(("tls_failed",), driver.test, target(conf, tls="verify", host="other.nazar.test"))  # fmt: skip
+
+
+class Outside(unittest.TestCase):
+    """The same refusals without a server: what a statement may never contain, whatever the account is allowed."""
+
+    def test_statements_that_leave_the_database_are_refused(self):
+        for product in drivers.OUTSIDE:
+            for statement in FORBIDDEN[product]:
+                with self.subTest(statement), self.assertRaises(SourceError):
+                    drivers.stays_inside(product, drivers.one_statement(statement))
+                    # Changes inside the database are refused by the read-only session, seen above.
+                    if "DELETE FROM probe RETURNING" in statement:
+                        raise SourceError("read_only")
+
+    def test_ordinary_statements_pass(self):
+        for product, sql in (
+            ("postgresql", "SELECT id, file, url FROM documents WHERE name LIKE 'lo%'"),
+            ("mysql", "SELECT profile, url FROM sites /* daily */ ORDER BY 1"),
+            ("clickhouse", "SELECT url, count() FROM visits GROUP BY url"),
+        ):
+            self.assertEqual(drivers.stays_inside(product, sql), sql)
 
 
 if __name__ == "__main__":

@@ -99,6 +99,22 @@ def one_statement(sql: str) -> str:
     return text
 
 
+# A read-only session still lets a powerful account read and write files of the server, reach other servers or stop
+# its processes from inside a SELECT. The whole text is searched, comments and strings too: each product reads those
+# differently, and a comment that one of them skips is code for another (`/*! ... */`).
+OUTSIDE = {
+    "postgresql": r"\b(pg_read_(binary_)?file|pg_ls_\w+|pg_stat_file|lo_\w+|pg_(terminate|cancel)_backend|pg_reload_conf|pg_rotate_logfile|pg_switch_wal|pg_promote|pg_logical_emit_message|dblink\w*|query_to_xml\w*|cursor_to_xml\w*|database_to_xml\w*)\b",
+    "mysql": r"\b(outfile|dumpfile|load_file|sys_exec|sys_eval)\b|/\*M?!",
+    "clickhouse": r"\b(file|url|urlcluster|remote|remotesecure|cluster|s3\w*|hdfs\w*|mysql|postgresql|mongodb|redis|jdbc|odbc|executable|input|azureblobstorage\w*|sqlite)\s*\(",
+}  # fmt: skip
+
+
+def stays_inside(product: str, sql: str) -> str:
+    if re.search(OUTSIDE[product], sql, re.I):
+        raise SourceError("read_only")
+    return sql
+
+
 def plain(value):
     if value is None or isinstance(value, bool | int | float | str):
         return value if not isinstance(value, str) else value[:2000]
@@ -189,7 +205,7 @@ class Postgres(Driver):
         return tables(rows)
 
     def run(self, t, statement):
-        sql = one_statement(statement)
+        sql = stays_inside("postgresql", one_statement(statement))
         try:
             with self.connect(t) as c, c.cursor() as cur:
                 cur.execute(sql)  # type: ignore[arg-type]
@@ -258,7 +274,7 @@ class MySQL(Driver):
     def run(self, t, statement):
         import pymysql
 
-        sql = one_statement(statement)
+        sql = stays_inside("mysql", one_statement(statement))
         try:
             with self.connect(t) as c, c.cursor() as cur:
                 cur.execute("START TRANSACTION READ ONLY")
@@ -605,7 +621,7 @@ class ClickHouse(Http):
         )
 
     def run(self, t, statement):
-        got = self.send(t, one_statement(statement))
+        got = self.send(t, stays_inside("clickhouse", one_statement(statement)))
         return table([m["name"] for m in pick(got, "meta")], pick(got, "data"))
 
 
