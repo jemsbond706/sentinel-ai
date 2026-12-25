@@ -9,6 +9,7 @@ import threading
 import unittest
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from unittest import mock
 
 from tests import test_live
@@ -242,6 +243,90 @@ class Origin(unittest.TestCase):
         self.assertTrue(all(a["cleared_at"] for a in d["alarms"]))
 
     # ---------- where it came from ----------
+
+    def test_legacy_origin_migration_keeps_untrusted_alarms_out_of_production(self):
+        """Run the actual migration twice against 046-shaped, session-local synthetic tables."""
+        migration = (
+            Path(__file__).resolve().parents[1]
+            / "sentinel_api"
+            / "migrations"
+            / "047_origin.sql"
+        )
+        with connect_postgres() as c:
+            # Temporary tables shadow the real tables only in this connection. No shared data is changed.
+            c.execute("""
+                CREATE TEMP TABLE dc_sources (org_id int, id int, protocol text, synthetic boolean) ON COMMIT DROP;
+                CREATE TEMP TABLE dc_points (org_id int, equipment_id int, metric text, source_id int, at timestamptz) ON COMMIT DROP;
+                CREATE TEMP TABLE dc_readings (org_id int, equipment_id int, metric text, at timestamptz) ON COMMIT DROP;
+                CREATE TEMP TABLE dc_alarms (org_id int, id int, equipment_id int, metric text, opened_at timestamptz) ON COMMIT DROP;
+                CREATE TEMP TABLE forecasts (id int) ON COMMIT DROP;
+                CREATE TEMP TABLE alert_members (org_id int, group_id int, source text, refs text[], asset_id int) ON COMMIT DROP;
+                CREATE TEMP TABLE alert_groups (org_id int, id int) ON COMMIT DROP;
+                CREATE TEMP TABLE assets (org_id int, id int, simulated boolean) ON COMMIT DROP;
+
+                INSERT INTO dc_sources VALUES
+                  (1, 1, 'zabbix', false), (1, 2, 'influxdb', false), (1, 3, 'snmp', false),
+                  (1, 4, 'zabbix', true), (2, 1, 'snmp', false);
+                INSERT INTO dc_points SELECT org_id, id, 'load', id, '2026-01-01T00:00:00Z' FROM dc_sources;
+                INSERT INTO dc_points VALUES (1, 5, 'load', NULL, '2026-01-01T00:00:00Z');
+                INSERT INTO dc_readings SELECT org_id, equipment_id, metric, at FROM dc_points;
+                INSERT INTO dc_alarms SELECT org_id, equipment_id, equipment_id, metric, at FROM dc_points;
+                INSERT INTO alert_groups SELECT org_id, id FROM dc_alarms;
+                INSERT INTO alert_groups VALUES (1, 6), (1, 7);
+                INSERT INTO alert_members SELECT org_id, id, 'datacenter', ARRAY[id::text], NULL FROM dc_alarms;
+                INSERT INTO alert_members VALUES (1, 6, 'datacenter', ARRAY['1', '3'], NULL),
+                    (1, 7, 'event', ARRAY['unrelated'], NULL);
+            """)  # fmt: skip
+            sql = migration.read_text(encoding="utf-8")
+            expected = [
+                (1, 1, "unknown"),
+                (1, 2, "unknown"),
+                (1, 3, "production"),
+                (1, 4, "synthetic"),
+                (1, 5, "unknown"),
+                (2, 1, "production"),
+            ]
+
+            def alarm_rows():
+                return c.execute("SELECT org_id, id, origin FROM dc_alarms ORDER BY org_id, id").fetchall()  # fmt: skip
+
+            def group_rows():
+                return c.execute("SELECT org_id, id, origin FROM alert_groups ORDER BY org_id, id").fetchall()  # fmt: skip
+
+            def member_rows():
+                return c.execute("SELECT org_id, group_id, origin FROM alert_members ORDER BY org_id, group_id").fetchall()  # fmt: skip
+
+            groups = sorted([*expected, (1, 6, "unknown"), (1, 7, "production")])
+            c.execute(sql)
+            self.assertEqual(alarm_rows(), expected)
+            self.assertEqual(group_rows(), groups)
+            self.assertEqual(member_rows(), groups)
+            self.assertEqual(c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 6)
+
+            # Simulate an installation that already ran the faulty draft migration; keep its original evidence.
+            c.execute("""
+                UPDATE dc_alarms SET origin = 'production' WHERE org_id = 1 AND id IN (1, 2);
+                UPDATE alert_members SET origin = 'production' WHERE org_id = 1 AND group_id IN (1, 2, 6);
+                UPDATE alert_groups SET origin = 'production' WHERE org_id = 1 AND id IN (1, 2, 6);
+                INSERT INTO dc_points (org_id, equipment_id, metric, source_id, at, origin, received_at)
+                  VALUES (1, 9, 'load', 1, '2026-01-02T00:00:00Z', 'production', now());
+                INSERT INTO dc_readings (org_id, equipment_id, metric, at, origin, received_at)
+                  VALUES (1, 9, 'load', '2026-01-02T00:00:00Z', 'production', now());
+                INSERT INTO dc_alarms (org_id, id, equipment_id, metric, opened_at, origin)
+                  VALUES (1, 9, 9, 'load', '2026-01-02T00:00:00Z', 'production');
+                INSERT INTO alert_groups (org_id, id, origin) VALUES (1, 9, 'production');
+                INSERT INTO alert_members (org_id, group_id, source, refs, origin)
+                  VALUES (1, 9, 'datacenter', ARRAY['9'], 'production');
+            """)  # fmt: skip
+
+            # Both repair and subsequent startup must preserve rows and verified production data.
+            for _ in range(2):
+                c.execute(sql)
+                self.assertEqual(alarm_rows(), sorted([*expected, (1, 9, "production")]))
+                self.assertEqual(group_rows(), sorted([*groups, (1, 9, "production")]))
+                self.assertEqual(member_rows(), sorted([*groups, (1, 9, "production")]))
+                self.assertEqual(c.execute("SELECT count(*) FROM dc_readings").fetchone()[0], 7)
+                self.assertEqual(c.execute("SELECT org_id, id FROM alert_groups WHERE origin = 'production' ORDER BY org_id, id").fetchall(), [(1, 3), (1, 7), (1, 9), (2, 1)])  # fmt: skip
 
     def plant(self):
         self.real, self.fake = self.source(), self.source(synthetic=True)
