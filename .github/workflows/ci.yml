@@ -80,18 +80,18 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
-      - name: Verify the workspace launcher, search and monitoring against a loopback mock
-        timeout-minutes: 10
-        run: |
-          test -s .next/BUILD_ID
-          test -f node_modules/next/dist/bin/next
-          export BROWSER_BIN="$(command -v google-chrome)"
-          test -x "$BROWSER_BIN"
-          npm run test:browser:monitoring
+      # Needs this build and its own mock API, so it runs here; in the compose job it would only be skipped.
+      - run: |
+          node --test --test-concurrency=1 --test-reporter=tap scripts/monitoring-center.mjs | tee "$RUNNER_TEMP/center.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/center.tap"
+        shell: bash
+        env:
+          BROWSER_BIN: /usr/bin/google-chrome
 
   compose:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suites need about 15 minutes on a hosted runner; the limit only stops a hung one.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
