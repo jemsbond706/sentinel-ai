@@ -13,8 +13,8 @@ import { words, type Board, type Datasets, type MetricOp, type Panel, type Panel
 import { view } from "./view-state";
 
 const ROW = 26, GAP = 8;
-const VIZ: Viz[] = ["stat", "gauge", "bars", "line", "area", "stacked", "hbar", "donut", "treemap", "heatmap", "sankey", "map", "state", "progress", "table"];
-const GROUPS: Partial<Record<Viz, number>> = { hbar: 1, donut: 1, treemap: 1, heatmap: 2, sankey: 2, map: 1, state: 1, progress: 1 };
+const VIZ: Viz[] = ["stat", "gauge", "bars", "line", "area", "stacked", "hbar", "donut", "treemap", "heatmap", "bars3d", "sankey", "map", "state", "progress", "table"];
+const GROUPS: Partial<Record<Viz, number>> = { hbar: 1, donut: 1, treemap: 1, heatmap: 2, bars3d: 2, sankey: 2, map: 1, state: 1, progress: 1 };
 const OPS: MetricOp[] = ["count", "unique", "sum", "avg", "min", "max", "median", "p95", "latency", "percent", "rate"];
 type Source = { id: string; name: string; kind: string };
 type Version = { version: number; name: string; saved_by: string; saved_at: string; panels: number };

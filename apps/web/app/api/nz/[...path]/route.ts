@@ -5,7 +5,8 @@ import { inventoryRequest, requestOrigin, sessionScope } from "../../../session"
 // browser never holds the session token, only the prefixes below are reachable, and every rule about who may
 // do what is enforced by the API itself. Requests that change something must come from this very site.
 const PREFIXES = new Set(["dashboards", "discover", "datasources", "iam", "approvals",
-  "passport", "coverage", "twin", "detections", "purple", "investigations", "replay", "evidence", "lessons", "handovers", "calendar", "engine", "healing", "insight", "briefings"]);
+  "passport", "coverage", "twin", "detections", "purple", "investigations", "replay", "evidence", "lessons", "handovers", "calendar", "engine", "healing", "insight", "briefings",
+  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises"]);
 const NO_STORE = { "Cache-Control": "no-store" };
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
@@ -29,7 +30,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     method: request.method, body: body || undefined,
     ...(body ? { headers: { "Content-Type": "application/json" } } : {}),
   // A language model on an ordinary processor may think for two minutes.
-  }, path[0] === "insight" && write ? 150_000 : 35_000);
+  }, (path[0] === "insight" || path[2] === "look") && write ? 150_000 : 35_000);
   if (!response) return NextResponse.json({ detail: { code: "offline" } }, { status: 503, headers: NO_STORE });
   const headers = new Headers(NO_STORE);
   for (const name of ["content-type", "content-disposition", "x-truncated", "x-total-rows"]) {

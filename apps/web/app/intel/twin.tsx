@@ -1,22 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { download } from "../boards/panel";
 import { nz } from "../nz";
+import { network } from "../viz/scenes";
 import { Graph, layered, springs, type GEdge, type GNode } from "./graph";
 import { Act, At, Box, Dialog, errorWords, Form, Go, Mark, Page, Pairs, Table, Tabs, useLoad, useWords } from "./kit";
 
+const Space = dynamic(() => import("../viz/space").then((m) => m.Space), { ssr: false });
 type Node = { id: string; name: string; kind: string; type: "asset" | "part"; status: string; criticality: number | null; owner: string | null; owner_id?: string | null; unit: string | null; unit_id: string | null; recovery_minutes: number | null; address: string | null; notes?: string };
 type Link = { id: string | null; source: string; target: string; alternative: string | null; origin: string; confidence: number; evidence: string };
 type Twin = { nodes: Node[]; total: number; links: Link[]; single_points: { id: string; name: string; kind: string; services: string[]; worst: number }[]; gaps: { key: string; count: number; names: string[] }[]; people: { id: string; name: string }[]; units: { id: string; name: string }[]; can_edit: boolean };
 type Result = { effect: string; failed: { id: string; name: string }[]; affected: { id: string; name: string; kind: string; unit: string | null; criticality: number | null; state: string; because: string[]; type: string }[]; devices: number; services: { id: string; name: string; state: string; criticality: number | null }[]; units: string[]; minutes: number | null; spare: { for: string; left: string[] }[]; impact: number | null; actions: string[]; links_used: number; links_inferred: number; confidence: string; gaps: Twin["gaps"] };
 const PARTS = ["service", "application", "database", "storage", "container", "vlan", "vpn", "internet", "ups", "power", "datacenter"];
-const SCENARIOS = ["wan", "provider", "vpn", "switch", "server", "database", "storage", "ups", "power", "cpu", "memory", "disk", "maintenance", "change"];
+const SCENARIOS = ["wan", "provider", "vpn", "switch", "server", "database", "storage", "ups", "power", "generator", "pdu", "cooling", "rack", "cpu", "memory", "disk", "maintenance", "change"];
 const LIMIT = 150;
 
 export function TwinView() {
   const { t, locale } = useWords();
-  const [inferred, setInferred] = useState(true), [at, setAt] = useState(""), [tab, setTab] = useState("map");
+  const [inferred, setInferred] = useState(true), [solid, setSolid] = useState(false), [at, setAt] = useState(""), [tab, setTab] = useState("map");
   const load = useLoad<Twin>(`/twin?inferred=${inferred}${at ? `&at=${encodeURIComponent(new Date(at).toISOString())}` : ""}`);
   const [chosen, setChosen] = useState<string | null>(null), [form, setForm] = useState<"node" | "link" | "edit" | null>(null);
   const [scenario, setScenario] = useState("wan"), [picked, setPicked] = useState<string[]>([]), [result, setResult] = useState<Result | null>(null), [error, setError] = useState<string | null>(null);
@@ -27,6 +30,9 @@ export function TwinView() {
   const nodes: GNode[] = shown.map((n) => { const s = simulated ? effect.get(n.id) ?? "" : n.status; return { id: n.id, label: n.name, kind: n.kind, square: n.type === "part", tone: s === "down" ? "bad" : s === "degraded" ? "warn" : !simulated && s === "up" ? "good" : simulated ? "mute" : n.type === "part" ? "" : "mute" }; });
   const edges: GEdge[] = (d?.links ?? []).map((l) => ({ from: l.source, to: l.target, soft: l.origin === "inferred" }));
   const spots = useMemo(() => layered(shown.map((n) => ({ id: n.id, label: n.name, kind: n.kind }))), [shown]);
+  const choose = (id: string) => { setChosen(id); if (tab === "simulate") { setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-20)); setResult(null); } };
+  const flip = <button type="button" className="btn small" aria-pressed={solid} onClick={() => setSolid(!solid)}>{t(solid ? "view_2d" : "view_3d")}</button>;
+  const scene = network(nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, tone: n.tone === "" || !n.tone ? "info" : n.tone, note: t(n.kind), quiet: nodes.length > 60 && n.tone !== "bad" && n.tone !== "warn" })), edges, spots, locale === "uz" ? 0 : locale === "ru" ? 1 : 2);
   const one = d?.nodes.find((n) => n.id === chosen), name = (id: string) => d?.nodes.find((n) => n.id === id)?.name ?? "—";
   const mine = d?.links.filter((l) => l.source === chosen || l.target === chosen) ?? [];
   const run = () => { setError(null); nz<Result>("/twin/simulate", { body: { scenario: scenario === "planned" ? "maintenance" : scenario, nodes: picked, inferred } }).then(setResult, (e) => setError(errorWords(e, locale))); };
@@ -38,7 +44,7 @@ export function TwinView() {
     <Tabs value={tab} onChange={setTab} items={[["map", t("map")], ["simulate", t("simulate")], ["weak", `${t("weak_points")} (${d.single_points.length})`]]} />
     {tab === "weak" ? <div className="in-grid"><Box title={t("weak_points")}><Table rows={d.single_points} id={(p) => p.id} columns={[{ key: "n", label: t("name"), cell: (p) => p.name }, { key: "k", label: t("kind"), cell: (p) => t(p.kind) }, { key: "s", label: t("services"), cell: (p) => p.services.join(", "), wide: true }, { key: "c", label: t("impact"), cell: (p) => t(`c${p.worst}`) }]} /></Box>
       <Box title={t("gaps")}>{d.gaps.length ? <ul>{d.gaps.map((g) => <li key={g.key}>{t(g.key)}{g.names.length ? `: ${g.names.join(", ")}` : ` (${g.count})`}</li>)}</ul> : <p className="muted">{t("none")}</p>}</Box></div>
-      : <div className="in-split"><Graph nodes={nodes} edges={edges} spots={spots} chosen={chosen} onChoose={(id) => { setChosen(id); if (tab === "simulate") { setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-20)); setResult(null); } }} legend={<>{(simulated ? ["down", "degraded"] : ["up", "down", "unknown"]).map((k) => <Mark key={k} value={k} />)}{d.total > shown.length && <span>{t("limited_map", { n: shown.length, all: d.total })}</span>}</>} />
+      : <div className="in-split">{solid ? <Space bodies={scene.bodies} wires={scene.wires} floors={scene.floors} locale={locale} label={t("twin")} chosen={chosen} onChoose={choose} tools={flip} /> : <Graph nodes={nodes} edges={edges} spots={spots} chosen={chosen} onChoose={choose} tools={flip} legend={<>{(simulated ? ["down", "degraded"] : ["up", "down", "unknown"]).map((k) => <Mark key={k} value={k} />)}{d.total > shown.length && <span>{t("limited_map", { n: shown.length, all: d.total })}</span>}</>} />}
         {tab === "map" ? <Box title={one?.name ?? t("details")}>{!one ? <p className="muted">{t("graph_hint").split(".")[0]}</p> : <>
           <Pairs items={[[t("kind"), t(one.kind)], [t("state"), <Mark key="s" value={one.status} />], [t("criticality"), t(`c${one.criticality ?? 0}`)], [t("owner"), one.owner], [t("unit"), one.unit], [t("recovery_minutes"), one.recovery_minutes], [t("address"), one.address]]} />
           <h3>{t("dependencies")}</h3><ul>{mine.map((l, i) => <li key={l.id ?? i}>{l.source === one.id ? `${t("needs")}: ${name(l.target)}` : `${t("used_by")}: ${name(l.source)}`}{l.alternative && ` [${l.alternative}]`} <small className="muted">{l.confidence}%</small>{d.can_edit && l.id && !at && <Act path={`/twin/links/${l.id}`} method="DELETE" done={load.reload}>✕</Act>}</li>)}</ul>

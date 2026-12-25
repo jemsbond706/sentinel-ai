@@ -14,6 +14,7 @@ import { useWorkspace } from "../shell/workspace-context";
 import { isError, words, type Cell, type ChartData, type Filter, type Panel, type PanelData, type Time } from "./types";
 
 // The map's outlines are 100 KB: only a dashboard with a map downloads them.
+const Bars3d = dynamic(() => import("./bars3d"), { ssr: false, loading: () => <div className="nz-skeleton" /> });
 const WorldMap = dynamic(() => import("./world"), { ssr: false, loading: () => <div className="nz-skeleton" /> });
 
 const TIMES = new Set(["time", "device.last_seen", "finding.due", "agent.last", "document.added", "alert.first"]);
@@ -213,6 +214,7 @@ export function PanelBody({ panel, data, locale, onPick, onRange, asTable, onRea
   }
   if (panel.viz === "state") return <StateTimeline panel={panel} data={data} locale={locale} onPick={onPick} />;
   if (panel.viz === "progress" || panel.viz === "hbar") return <Bars panel={panel} data={data} locale={locale} onPick={onPick} />;
+  if (panel.viz === "bars3d") return <Bars3d panel={panel} data={data} locale={locale} onPick={onPick} />;
   if (panel.viz === "map") return <WorldMap panel={panel} data={data} locale={locale} onPick={onPick} />;
   return <><Summary panel={panel} data={data} locale={locale} />
     <Chart panel={panel} data={data} locale={locale} label={`${words(panel.title, locale)}: ${full(data.total)}`} onPick={onPick} onRange={panel.all_time ? undefined : onRange} onReady={onReady} /></>;
@@ -274,7 +276,7 @@ export function PanelFrame({ panel, data, locale, now, filters, time, onPick, on
         <li role="none"><button role="menuitem" type="button" onClick={run(() => setInspect(true))}>{t.inspect}</button></li>
         <li role="none"><button role="menuitem" type="button" onClick={run(() => setBig(!big))}>{big ? t.exitFullscreen : t.fullscreen}</button></li>
         {data && !isError(data) && <li role="none"><button role="menuitem" type="button" onClick={run(() => { const got = asRows(panel, data); download(`${safeName(title)}.csv`, "\ufeff" + [got.columns.map(csvCell).join(","), ...got.rows.map((r) => got.columns.map((c) => csvCell(r[c])).join(","))].join("\r\n")); })}>{t.csv}</button></li>}
-        {chart && !asTable && !["stat", "state", "progress", "hbar", "map"].includes(panel.viz) && <li role="none"><button role="menuitem" type="button" onClick={() => { setMenu(false); if (png.current) download(`${safeName(title)}.png`, png.current()); }}>{t.png}</button></li>}
+        {chart && !asTable && !["stat", "state", "progress", "hbar", "map", "bars3d"].includes(panel.viz) && <li role="none"><button role="menuitem" type="button" onClick={() => { setMenu(false); if (png.current) download(`${safeName(title)}.png`, png.current()); }}>{t.png}</button></li>}
       </ul>}
     </section>
   );

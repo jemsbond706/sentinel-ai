@@ -28,10 +28,13 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
     "audit": (30, ("risks", "solved", "unsolved", "sources")),
     "remediation": (30, ("solved", "unsolved", "risks", "decisions", "sources")),
     "soc": (30, ("situation", "incidents", "response", "compare", "sources")),
+    "datacenter": (7, ("power", "climate", "dc_alarms", "forecast", "sources")),
+    "assurance": (30, ("standards", "exercises", "risks", "sources")),
+    "alerts": (7, ("alert_groups", "situation", "incidents", "sources")),
     "shift": (1, ("situation", "incidents", "unsolved", "advice", "sources")),
 }  # fmt: skip
 # A stored report may only be opened by someone who could have written it: these modules must all be visible.
-USES = {"coverage": {"monitoring"}, "situation": {"siem", "incidents", "monitoring"}, "incidents": {"incidents"}, "risks": {"vulnerabilities"}, "solved": {"incidents", "vulnerabilities"},
+USES = {"power": {"datacenter"}, "climate": {"datacenter"}, "dc_alarms": {"datacenter"}, "forecast": {"datacenter"}, "standards": {"redteam"}, "exercises": {"siem"}, "alert_groups": {"alerts"}, "coverage": {"monitoring"}, "situation": {"siem", "incidents", "monitoring"}, "incidents": {"incidents"}, "risks": {"vulnerabilities"}, "solved": {"incidents", "vulnerabilities"},
     "unsolved": {"incidents", "vulnerabilities"}, "units": {"vulnerabilities"}, "compare": {"siem", "incidents", "monitoring", "vulnerabilities"}, "response": {"incidents"},
     "advice": {"monitoring", "incidents", "vulnerabilities"}, "decisions": {"incidents", "vulnerabilities"}}  # fmt: skip
 W = {
@@ -42,7 +45,10 @@ W = {
         "units": ("Filiallar taqqoslash hisoboti", "Сравнительный отчёт по филиалам", "Branch comparison report"), "infrastructure": ("Infratuzilma holati hisoboti", "Отчёт о состоянии инфраструктуры", "Infrastructure health report"),
         "audit": ("Audit topilmalari hisoboti", "Отчёт о находках аудита", "Audit findings report"), "remediation": ("Kamchiliklarni bartaraf etish hisoboti", "Отчёт об устранении недостатков", "Remediation progress report"),
         "soc": ("SOC samaradorligi hisoboti", "Отчёт о работе SOC", "SOC performance report"), "shift": ("Smena topshirish hisoboti", "Отчёт о передаче смены", "Shift handover report"),
+        "datacenter": ("Data center hisoboti", "Отчёт о центре обработки данных", "Data centre report"), "assurance": ("Talablar va himoya sinovi hisoboti", "Отчёт о соответствии и проверке защиты", "Assurance report"), "alerts": ("Ogohlantirishlar hisoboti", "Отчёт об оповещениях", "Alert report"),
     },
+    "power": ("Elektr ta’minoti", "Электропитание", "Power"), "climate": ("Harorat va sovutish", "Температура и охлаждение", "Temperature and cooling"), "dc_alarms": ("Data center signallari", "Сигналы ЦОД", "Data centre alarms"), "forecast": ("Yaqin kunlar prognozi (taxmin)", "Прогноз на ближайшие дни (оценка)", "The coming days (estimate)"),
+    "standards": ("Talablar holati", "Состояние требований", "Requirements"), "exercises": ("Himoya sinovlari (sintetik namunalar)", "Проверки защиты (синтетические образцы)", "Defence checks (synthetic samples)"), "alert_groups": ("Alert guruhlari", "Группы оповещений", "Alert groups"),
     "period": ("Hisobot davri", "Отчётный период", "Period"), "org": ("Tashkilot", "Организация", "Organization"),
     "coverage": ("Monitoring qamrovi", "Охват мониторинга", "Monitoring coverage"),
     "coverage_text": ("Ro‘yxatdagi {assets} ta qurilmadan {fresh} tasi kuzatuvda. Ro‘yxatga olinmagan qurilmalar bu hisobga kirmaydi.", "Под наблюдением {fresh} из {assets} зарегистрированных устройств. Незарегистрированные устройства в расчёт не входят.", "{fresh} of {assets} registered devices are watched. Unregistered devices are not included."),
@@ -59,6 +65,7 @@ W = {
         "name": ("Nomi", "Название", "Name"), "severity": ("Daraja", "Уровень", "Severity"), "status": ("Holat", "Статус", "Status"), "device": ("Qurilma", "Устройство", "Device"), "owner": ("Mas’ul", "Ответственный", "Owner"),
         "opened": ("Ochilgan", "Открыт", "Opened"), "closed": ("Yopilgan", "Закрыт", "Closed"), "due": ("Muddat", "Срок", "Due"), "figure": ("Ko‘rsatkich", "Показатель", "Figure"), "now": ("Shu davr", "Этот период", "This period"), "before": ("Oldingi davr", "Прошлый период", "Previous"),
         "change": ("O‘zgarish", "Изменение", "Change"), "unit": ("Filial", "Филиал", "Branch"), "devices": ("Qurilmalar", "Устройства", "Devices"), "watched": ("Kuzatuvda", "Под наблюдением", "Watched"), "offline": ("Javob bermaydi", "Не отвечают", "Not answering"), "findings": ("Ochiq topilmalar", "Открытые находки", "Open findings"),
+        "metric": ("O‘lchov", "Измерение", "Measurement"), "days": ("Kun", "Дней", "Days"), "sure": ("Ishonch, %", "Уверенность, %", "Confidence, %"), "met": ("Bajarilgan", "Выполнено", "Met"), "assessed": ("Baholangan", "Оценено", "Assessed"), "total": ("Jami", "Всего", "Total"), "edition": ("Nashr", "Редакция", "Edition"), "outcome": ("Aniqlandi / o‘tkazildi / noto‘g‘ri signal / jim", "Обнаружено / пропущено / ложных / тишина", "Detected / missed / false / quiet"), "score": ("Ball", "Балл", "Score"),
         "measure": ("Chora", "Мера", "Measure"), "subject": ("Obyekt", "Объект", "Subject"), "priority": ("Ustuvorlik", "Приоритет", "Priority"), "value": ("Qiymat", "Значение", "Value"),
     },
     "figures": {
@@ -187,6 +194,45 @@ def write(c, member, kind: str, language: str, a: datetime, z: datetime) -> dict
         if key == "advice":
             found = insight.signals(c, member)[:12]
             return table(col("priority", "measure", "subject", "owner"), [[s["priority"], W["actions"].get(s["action"], (s["action"],) * 3)[at], ", ".join(s["affected"][:4]), s["owner"]] for s in found])  # fmt: skip
+        if key in ("power", "climate"):
+            if not may("datacenter"):
+                return None
+            from . import datacenter
+
+            power = ("utility", "ups", "generator", "pdu", "ats")
+            got = [
+                [e["name"], k, f"{r['value']:g} {r['unit']}".strip() if r["fresh"] else None, day(r["at"])]
+                for e in datacenter.everything(c, org)["equipment"] for k, r in e["readings"].items() if (e["kind"] in power if key == "power" else "temperature" in k or k == "humidity") and not (key == "climate" and k == "battery_temperature")
+            ]  # fmt: skip
+            return table(col("name", "metric", "value", "opened"), got)  # fmt: skip
+        if key == "dc_alarms":
+            found = many("SELECT e.name, x.metric, x.severity, x.value, x.opened_at, x.cleared_at FROM dc_alarms x JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id WHERE x.org_id = %(o)s AND x.opened_at < %(z)s AND (x.cleared_at IS NULL OR x.cleared_at >= %(a)s) ORDER BY x.opened_at DESC LIMIT 100")  # fmt: skip
+            return table(col("name", "metric", "severity", "value", "opened", "closed"), [[r["name"], r["metric"], level(r["severity"]), round(r["value"], 2), day(r["opened_at"]), day(r["cleared_at"])] for r in found]) if may("datacenter") else None  # fmt: skip
+        if key == "forecast":
+            found = many("SELECT body->>'name' AS name, metric, (body->'limit'->>'days')::float AS days, (body->>'confidence')::int AS sure FROM forecasts WHERE org_id = %(o)s AND body ? 'limit' ORDER BY 3")  # fmt: skip
+            return table(col("name", "metric", "days", "sure"), [[r["name"], r["metric"], r["days"], r["sure"]] for r in found]) if may("datacenter") else None  # fmt: skip
+        if key == "standards":
+            if not may("redteam"):
+                return None
+            from . import assurance
+
+            kept = assurance.records(c, org)
+            tallies = [(s, assurance.tally(s, [r for r in kept if r["standard"] == k])) for k, s in assurance.standards().items()]  # fmt: skip
+            return table(col("name", "edition", "total", "assessed", "met"), [[s["name"], s["edition"], t["total"], t["assessed"], t["met"]] for s, t in tallies])  # fmt: skip
+        if key == "exercises":
+            if not may("siem"):
+                return None
+            from . import assurance
+
+            tried = [x for x in assurance.board(c, org) if x["last"] and not x["last"]["stale"]]  # fmt: skip
+            return table(col("name", "outcome", "closed"), [[x["title"][at], "{tp} / {fn} / {fp} / {tn}".format(**x["last"]), day(x["last"]["at"])] for x in tried])  # fmt: skip
+        if key == "alert_groups":
+            if not may("alerts"):
+                return None
+            from . import autopilot
+
+            found = c.execute(f"SELECT g.seq, g.score, g.severity, g.first_at, g.closed_at, (SELECT m.name FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.source = ANY(%(mine)s) ORDER BY m.count DESC LIMIT 1) AS name FROM alert_groups g WHERE g.org_id = %(o)s AND g.last_at >= %(a)s AND g.first_at < %(z)s AND {autopilot.SHOWN} ORDER BY g.score DESC LIMIT 50", {**p, "mine": autopilot.sees(member)}).fetchall()  # fmt: skip
+            return table(col("score", "name", "severity", "opened", "closed"), [[r["score"], f"#{r['seq']} {r['name']}", level(r["severity"]), day(r["first_at"]), day(r["closed_at"])] for r in found])  # fmt: skip
         if key == "decisions":
             found = []
             if may("vulnerabilities"):

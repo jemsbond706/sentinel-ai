@@ -1,0 +1,13 @@
+.sp { position: relative; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); overflow: hidden; height: clamp(20rem, calc(100dvh - 19rem), 46rem); }
+.sp-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; } .sp-stage:active { cursor: grabbing; } .sp-stage:focus-visible { outline: 2px solid var(--focus, var(--c-info)); outline-offset: -3px; }
+.sp-stage canvas { display: block; width: 100%; height: 100%; }
+.sp-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sp-names span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: .72rem; line-height: 1.1rem; padding: 0 .3rem; border-radius: 4px; color: var(--text); background: color-mix(in srgb, var(--bg-2) 82%, transparent); } .sp-names span[hidden] { display: none; }
+.sp-names span[data-tone="bad"] { font-weight: 650; box-shadow: inset 2px 0 0 var(--c-critical); } .sp-names span[data-tone="warn"] { box-shadow: inset 2px 0 0 var(--c-medium); } .sp-names .plate { color: var(--text-2); background: none; font-size: .7rem; }
+.sp-word { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--text-2); }
+.sp-tools { position: absolute; right: .5rem; top: .5rem; display: flex; gap: .25rem; } .sp-tools button { min-width: 1.9rem; height: 1.9rem; padding: 0 .45rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; } .sp-tools button:hover { background: var(--surface-2); } .sp-tools button[aria-pressed="true"] { border-color: var(--text-2); font-weight: 650; }
+.sp-note { position: absolute; left: .6rem; bottom: .5rem; margin: 0; max-width: min(28rem, 80%); padding: .35rem .6rem; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: .8rem; }
+.nz-body .sp { height: 100%; border: 0; background: none; border-radius: 0; } .nz-body .sp-tools { opacity: 0; transition: opacity .12s; } .nz-body .sp:hover .sp-tools, .nz-body .sp:focus-within .sp-tools { opacity: 1; } .nz-body .sp-tools button { min-width: 1.6rem; height: 1.6rem; }
+@media (hover: none) { .nz-body .sp-tools { opacity: 1; } .sp-tools button { min-width: 2.4rem; height: 2.4rem; } }
+.topo-stage .sp { height: clamp(24rem, calc(100dvh - 24rem), 50rem); border: 0; border-radius: 0; }
+.sp.is-hall { height: clamp(20rem, calc(100dvh - 22.4rem), 48rem); }

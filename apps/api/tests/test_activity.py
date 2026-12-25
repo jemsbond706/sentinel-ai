@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -191,3 +192,22 @@ class ActivityApiTests(unittest.TestCase):
             self.assertEqual(client.get("/activity?level=root").status_code, 422)
             self.assertEqual(client.get("/activity?category=../x").status_code, 422)
             self.assertEqual(client.get("/activity?limit=5000").status_code, 422)
+
+
+class Owners(unittest.TestCase):
+    """The log is one file for the organization, so an action without an owner is read by everyone who may open it."""
+
+    EVERYONE = {
+        "scores", "telegram", "sign_in", "password", "source", "data", "account", "organization", "system", "approval",
+    }  # fmt: skip
+
+    def test_every_logged_action_names_the_module_that_may_read_it(self):
+        unknown = set()
+        for path in Path(activity.__file__).parent.glob("*.py"):
+            for category, action in re.findall(
+                r'"([a-z]+)",\s*"([a-z_]+\.[a-z_]+)"', path.read_text()
+            ):
+                entry = {"action": action, "category": category}
+                if activity.owner_of(entry) is None:
+                    unknown.add(action.split(".")[0])
+        self.assertLessEqual(unknown, self.EVERYONE)

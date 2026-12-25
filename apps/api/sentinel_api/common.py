@@ -41,6 +41,9 @@ def database(work):
             connection.cursor(row_factory=dict_row) as cursor,
         ):
             return work(cursor)
+    except psycopg.DataError as error:
+        # A NUL byte, a number out of range: the request is wrong, the database is well.
+        raise fail(422, "invalid_value") from error
     except psycopg.Error as error:
         raise fail(503, "database_unavailable") from error
 

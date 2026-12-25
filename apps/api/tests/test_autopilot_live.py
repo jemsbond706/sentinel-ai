@@ -600,6 +600,20 @@ class Autopilot(unittest.TestCase):
         page = self.call(self.admin, "GET", f"/briefings/{made[0]['id']}/file?format=html", expect=200)  # fmt: skip
         self.assertIn("Content-Security-Policy", page.text)
 
+    def test_the_new_reports_and_questions_answer_from_stored_data(self):
+        self.site()
+        self.happen()
+        autopilot.correlate(self.org)
+        for kind in ("datacenter", "assurance", "alerts"):
+            new = self.call(self.admin, "POST", "/briefings", {"kind": kind, "language": "uz-cyrl"}, 201).json()["id"]  # fmt: skip
+            self.assertGreater(len(self.call(self.admin, "GET", f"/briefings/{new}/file?format=pdf", expect=200).content), 1000)  # fmt: skip
+        ask = lambda q, who=self.admin: self.call(who, "POST", "/insight/ask", {"question": q, "language": "uz"}, 200).json()  # noqa: E731  # fmt: skip
+        got = ask("Alertlar nechta?")
+        self.assertEqual((got["intent"], got["link"]), ("alerts", "/alert-groups"))
+        self.assertRegex(got["text"], r"\b2\b")  # fmt: skip
+        self.assertEqual(ask("Filiallar holati qanday?")["intent"], "branches")
+        self.assertEqual(ask("UPS holati?")["blocks"], [], "no reading, no figure")
+
     # ---------- forecasts ----------
 
     def test_a_forecast_comes_from_stored_readings(self):

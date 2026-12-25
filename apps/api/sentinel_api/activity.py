@@ -135,6 +135,7 @@ OWNER_BY_ACTION = {
     "detection": "siem", "malware": "siem", "automation": "automation",
     "vulnerability": "vulnerabilities", "pentest": "redteam", "authorization": "redteam", "scope": "redteam", "webscan": "redteam", "redteam": "redteam", "assessment": "redteam", "control": "redteam",
     "alert": "monitoring", "schedule": "monitoring", "cycle": "monitoring", "healing": "monitoring", "collector": "collectors", "policy": "collectors",
+    "datacenter": "datacenter", "maintenance": "alerts", "assurance": "redteam", "exercise": "siem",
     "connector": "datasources", "datasource": "datasources", "dashboard": "dashboards", "feature": "overview", "briefing": "reports",
     "ai_asset": "ai_defense", "ai_event": "ai_defense", "ai_firewall": "ai_defense", "ai_defense": "ai_defense", "models": "ai", "document": "knowledge", "reindex": "knowledge",
 }  # fmt: skip

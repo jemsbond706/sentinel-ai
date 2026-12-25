@@ -32,6 +32,11 @@ from .storage import connect_postgres
 
 router = APIRouter(prefix="/insight", tags=["insight"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
 SUBJECTS = {
+    "ups": "electrical power, UPS batteries, generators",
+    "climate": "temperature, humidity and cooling of server rooms",
+    "forecast": "what will reach its limit in the coming days",
+    "alerts": "alert groups waiting for somebody",
+    "branches": "state of the branches, which branch is worst",
     "compare": "the last 24 hours against the day before",
     "briefing": "a written report or briefing",
     "charts": "charts of the last 7 days",

@@ -544,17 +544,18 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     if len(members) > 1 and not any(n in need_of(m) for n in nodes):
         missing.append({"code": "no_dependencies"})
     actions.append("assign_incident" if not cases else "follow_incident")
+    actions = sorted(set(actions), key=FIRST.index)
     known = c.execute("SELECT max(criticality) AS n FROM asset_details WHERE org_id = %(o)s AND asset_id = ANY(%(a)s)", p).fetchone()["n"]  # fmt: skip
     critical = max((x for x in (known, *(s["criticality"] for s in services)) if x), default=None)  # fmt: skip
     confidence = max((x["confidence"] for x in causes), default=0)
     department = "datacenter" if rooms and rooms[0]["first_at"] <= members[0]["first_at"] else "soc" if attack else "infrastructure"  # fmt: skip
     return {
-        "engine": "rules", "engine_version": RULES, "model": None, "fallback_reason": "model_not_asked", "at": at, "facts": facts, "causes": sorted(causes, key=lambda x: -x["confidence"])[:5], "against": against, "missing": missing, "actions": list(dict.fromkeys(actions))[:6],
+        "engine": "rules", "engine_version": RULES, "model": None, "fallback_reason": "model_not_asked", "at": at, "facts": facts, "causes": sorted(causes, key=lambda x: -x["confidence"])[:5], "against": against, "missing": missing, "actions": actions[:6],
         "confidence": "high" if confidence >= 70 and not missing else "medium" if confidence >= 45 else "low",
         "assets": [{"id": a["id"], "name": a["name"], "unit": a["unit"]} for a in assets], "services": [{"id": s["id"], "name": s["name"], "criticality": s["criticality"], "basis": "measured" if s["id"] in measured else "dependency"} for s in services],
         "at_risk": [{"id": n, "name": m["nodes"][n]["name"], "state": state[n]["state"]} for n in reached][:30], "criticality": critical, "department": department,
         "protection": None if not attack else {"blocked": blocked, "passed": let, "unknown": silent},
-        "before": before, "related": related, "next": list(dict.fromkeys(actions))[:3], "incidents": cases, "changes": changes, "troubled": len(set(nodes)),
+        "before": before, "related": related, "next": actions[:3], "incidents": cases, "changes": changes, "troubled": len(set(nodes)),
         "timeline": [{"at": x["first_at"], "source": x["source"], "name": x["name"], "metric": x["category"], "severity": x["severity"], "n": x["count"], "until": x["last_at"], "joined_by": x["joined_by"]} for x in members][:100],
     }  # fmt: skip
 
@@ -564,6 +565,10 @@ def blind_sensors(c, org_id, nodes: list) -> dict:
     rows = c.execute("SELECT e.id, e.name, p.at, s.interval_seconds FROM dc_points p JOIN dc_equipment e ON e.org_id = p.org_id AND e.id = p.equipment_id LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %s AND p.equipment_id = ANY(%s)", (org_id, nodes)).fetchall()  # fmt: skip
     at = now()
     return {r["id"]: r["name"] for r in rows if not datacenter.fresh(r, at)}
+
+
+# What to do first: what endangers people and power, then what is broken now, then what let it happen.
+FIRST = ("go_to_room", "check_power", "check_cooling", "check_device", "check_service", "check_passed", "check_accounts", "check_change", "consider_block", "assign_incident", "follow_incident", "check_patches", "fix_findings")  # fmt: skip
 
 
 def need_of(m: dict) -> set:
@@ -857,10 +862,11 @@ class WindowInput(Strict):
 
 @router.get("/maintenance")
 def windows(member: Member) -> dict:
+    """Planned work. A window for a room is shown to those who may open the data centre."""
     return {"windows": database(lambda c: c.execute(
         """SELECT w.id, w.title, w.starts_at, w.ends_at, w.room_id, r.name AS room, u.username AS author, (SELECT array_agg(a.name ORDER BY a.name) FROM assets a WHERE a.org_id = w.org_id AND a.id = ANY(w.assets)) AS assets, now() BETWEEN w.starts_at AND w.ends_at AS active
-           FROM maintenance_windows w LEFT JOIN dc_rooms r ON r.org_id = w.org_id AND r.id = w.room_id LEFT JOIN local_accounts u ON u.id = w.created_by WHERE w.org_id = %s ORDER BY w.starts_at DESC LIMIT 200""",
-        (member.org_id,)).fetchall()), "can_plan": member.can("alerts", "configure")}  # fmt: skip
+           FROM maintenance_windows w LEFT JOIN dc_rooms r ON r.org_id = w.org_id AND r.id = w.room_id LEFT JOIN local_accounts u ON u.id = w.created_by WHERE w.org_id = %s AND (w.room_id IS NULL OR %s) ORDER BY w.starts_at DESC LIMIT 200""",
+        (member.org_id, member.can("datacenter", "view"))).fetchall()), "can_plan": member.can("alerts", "configure")}  # fmt: skip
 
 
 @router.post("/maintenance", status_code=201)
@@ -880,7 +886,13 @@ def plan(payload: WindowInput, member: Member) -> dict:
         c.execute("INSERT INTO maintenance_windows (org_id, id, title, starts_at, ends_at, assets, room_id, created_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", (member.org_id, new, payload.title, payload.starts_at, payload.ends_at, payload.assets, payload.room_id, member.actor_id))  # fmt: skip
 
     database(work)
-    log(member, "monitoring", "maintenance.planned", payload.title, level="security")
+    log(
+        member,
+        "monitoring",
+        "datacenter.maintenance" if payload.room_id else "maintenance.planned",
+        payload.title,
+        level="security",
+    )
     return {"id": new}
 
 

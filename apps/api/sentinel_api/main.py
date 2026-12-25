@@ -90,9 +90,18 @@ DOC_PATHS = ("/docs", "/redoc")
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 
+@app.exception_handler(psycopg.DataError)
+def wrong_value(_: Request, __: Exception) -> JSONResponse:
+    """Text the database cannot hold (a NUL byte) is a mistake in the request, not a failure of the server."""
+    return JSONResponse({"detail": {"code": "invalid_value"}}, status_code=422)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    if b"%00" in request.scope.get("query_string", b"") or "\x00" in request.url.path:
+        response = wrong_value(request, ValueError())
+    else:
+        response = await call_next(request)
     changed = getattr(request.state, "changed_org", None)
     if changed and response.status_code < 400:
         cache.forget(changed)

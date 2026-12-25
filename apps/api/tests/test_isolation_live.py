@@ -16,7 +16,7 @@ from tests.test_live import LIVE
 if LIVE:
     from fastapi.routing import APIRoute
 
-    from sentinel_api import cache, permissions
+    from sentinel_api import autopilot, cache, permissions
     from sentinel_api.main import app
     from sentinel_api.storage import connect_postgres
 
@@ -101,6 +101,13 @@ class Isolation(unittest.TestCase):
         make("/iam/units", {"name": n("iam"), "kind": "team"})
         make("/systems", {"name": n("asset"), "kind": "application", "location": "x"})
         make(f"/passport/{fw}", {"model": n("asset"), "serial": n("asset")}, method="PUT")  # fmt: skip
+        room = make("/datacenter/rooms", {"name": n("datacenter")})["id"]
+        rack = make("/datacenter/racks", {"room_id": room, "name": n("datacenter")})["id"]  # fmt: skip
+        ups = make("/datacenter/equipment", {"room_id": room, "rack_id": rack, "kind": "ups", "name": n("datacenter")})["id"]  # fmt: skip
+        source = make("/datacenter/sources", {"name": n("datacenter"), "protocol": "snmp", "host": "192.0.2.51", "port": 161, "username": "u", "secret": "never-shown", "second_secret": "never-shown"})["id"]  # fmt: skip
+        make(f"/datacenter/equipment/{ups}/points", [{"metric": "load", "source_id": source, "address": {"oid": "1.3.6.1.2.1.33.1.4.4.1.5.1"}}], method="PUT")  # fmt: skip
+        make(f"/datacenter/racks/{rack}/items", {"asset_id": fw, "position": 1}, method="PUT")  # fmt: skip
+        make("/maintenance", {"title": n("datacenter"), "starts_at": self.hours_ago(1), "ends_at": self.hours_ago(-1), "assets": [fw], "room_id": room})  # fmt: skip
         with connect_postgres() as c:
             for table, columns, values in (
                 ("security_events", "origin, connector_id, occurred_at, family, category, severity, name, device, src_ip, message", f"'iso', '{uuid4()}', now(), 'attack', 'ips', 'critical', '{n('siem')}', 'bukhara-fw', '203.0.113.77', '{n('siem')}'"),
@@ -109,9 +116,13 @@ class Isolation(unittest.TestCase):
                 ("ai_events", "id, category, severity, source, title, action, confidence, evidence, excerpt", f"'{uuid4()}', 'prompt_injection', 'critical', 'manual', '{n('ai')}', 'none', 1, '[]', '{n('ai')}'"),
                 ("org_indicators", "kind, value, label", f"'domain', '{MARK}.example', '{n('siem')}'"),
                 ("monitoring_alerts", "id, asset_id, device_name, opened_at", f"'{uuid4()}', '{fw}', '{n('monitoring')}', now()"),
+                ("control_records", "id, standard, edition, control_id, asset_id, status, risk, subject, impact", f"'{uuid4()}', 'owasp-top10', '2025', 'A01', '{fw}', 'not_met', 'high', '{n('redteam')}', '{n('redteam')}'"),
                 ("control_audits", "id, name, control_kind, format, asset_id, verdict, score, report", f"'{uuid4()}', '{n('redteam')}', 'firewall', 'x', '{fw}', 'weak', 40, '{{}}'"),
             ):  # fmt: skip
                 c.execute(f"INSERT INTO {table} (org_id, {columns}) VALUES (%s, {values})", (self.org,))  # fmt: skip
+            c.execute("INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at) VALUES (%s, %s, %s, 'load', 'critical', 99, now())", (self.org, uuid4(), ups))  # fmt: skip
+        # The marked signals above become alert groups with an automatic investigation, as the timetable would do it.
+        autopilot.correlate(self.org)
 
     def leaks(self, who, urls, words, allowed=()):
         """Calls every address and names each that answered with one of the words, with a little of the text around it."""
@@ -173,7 +184,7 @@ class Isolation(unittest.TestCase):
     def test_the_records_are_really_there(self):
         """Without this the other tests could pass on an empty organization."""
         seen = "".join(self.call(self.admin, m, p).text for m, p in routes("GET") if "{" not in p)  # fmt: skip
-        for kind in ("incident", "finding", "asset", "siem", "logs", "datasource", "dashboard", "iam", "ai", "monitoring", "redteam"):  # fmt: skip
+        for kind in ("incident", "finding", "asset", "siem", "logs", "datasource", "dashboard", "iam", "ai", "monitoring", "redteam", "datacenter"):  # fmt: skip
             self.assertIn(f"{MARK}-{kind}", seen, kind)
         self.assertNotIn("never-shown", seen)
 
@@ -235,9 +246,9 @@ class Isolation(unittest.TestCase):
 
     def test_open_routes_do_not_carry_records_of_a_closed_workspace(self):
         # kind of record -> workspaces that may see it
-        owners = {"incident": {"blue"}, "finding": {"red"}, "siem": {"blue"}, "logs": {"system", "blue"}, "ai": {"ai"}, "monitoring": {"system"}, "redteam": {"red"}}  # fmt: skip
+        owners = {"incident": {"blue"}, "finding": {"red"}, "siem": {"blue"}, "logs": {"system", "blue"}, "ai": {"ai"}, "monitoring": {"system"}, "redteam": {"red"}, "datacenter": {"system"}}  # fmt: skip
         ids = self.ids()
-        every = [ids[t][0] for t in ("assets", "incidents", "vulnerabilities", "investigations", "custom_dashboards", "control_audits", "ai_assets", "briefings") if t in ids]  # fmt: skip
+        every = [ids[t][0] for t in ("assets", "incidents", "vulnerabilities", "investigations", "custom_dashboards", "control_audits", "ai_assets", "briefings", "alert_groups", "dc_equipment", "dc_sources", "control_records", "maintenance_windows") if t in ids]  # fmt: skip
         for ws in permissions.WORKSPACES:
             with self.subTest(ws):
                 # An assessment of the audit team covers AI systems too, so it names them.
