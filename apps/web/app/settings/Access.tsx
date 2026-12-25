@@ -5,6 +5,7 @@ import { boardCopy, errorText, fill } from "../boards/copy";
 import { when } from "../boards/format";
 import type { Library } from "../boards/types";
 import { words } from "../boards/types";
+import { say, workspaceIds, workspaces } from "../workspaces";
 import type { Locale } from "../messages";
 import { nz, NzError } from "../nz";
 import { roleName } from "../shell/main-nav";
@@ -15,7 +16,7 @@ import { settingsCopy } from "./copy";
 type Matrix = Record<string, string[]>;
 type User = {
   id: string; username: string; first_name: string; last_name: string; middle_name: string; email: string; phone: string; employee_id: string; position: string; mode: Mode; disabled: boolean; must_change_password: boolean;
-  expires_at: string | null; session_minutes: number | null; platform_operator: boolean; role_key: string; custom_role_id: string | null; custom_role: string | null; scope: "organization" | "units"; units: string[]; modules: string[] | null;
+  expires_at: string | null; session_minutes: number | null; platform_operator: boolean; role_key: string; custom_role_id: string | null; custom_role: string | null; scope: "organization" | "units"; units: string[]; modules: string[] | null; workspaces: string[] | null;
   allow_export: boolean; allow_ai: boolean; home_dashboard: string | null; sessions: number | null;
 };
 type Users = { users: User[]; me: string; can_manage: boolean };
@@ -116,12 +117,12 @@ function PersonForm({ locale, user, self, roles, units, onSave, onClose }: { loc
     event.preventDefault();
     const f = new FormData(event.currentTarget), s = (k: string) => String(f.get(k) ?? "").trim();
     const same = self && user; // own access is sent back unchanged; the API refuses anything else
-    const limited = f.getAll("modules").map(String);
+    const limited = f.getAll("modules").map(String), spaces = f.getAll("workspaces").map(String);
     setBusy(true);
     await onSave({
       ...(user ? {} : { username: s("username") }), first_name: s("first"), last_name: s("last"), middle_name: s("middle"), email: s("email"), phone: s("phone"), employee_id: s("employee"), position: s("position"),
       ...(role.startsWith("custom:") ? { role_key: null, custom_role_id: role.slice(7) } : { role_key: role }), mode: s("mode") || null, home_dashboard: s("home") || null,
-      scope, units: scope === "units" ? f.getAll("units") : [], modules: same ? user.modules : limited.length ? limited : null, allow_export: same ? user.allow_export : f.get("export") === "on", allow_ai: same ? user.allow_ai : f.get("ai") === "on",
+      scope, units: scope === "units" ? f.getAll("units") : [], modules: same ? user.modules : limited.length ? limited : null, workspaces: same ? user.workspaces : spaces.length === workspaceIds.length ? null : spaces, allow_export: same ? user.allow_export : f.get("export") === "on", allow_ai: same ? user.allow_ai : f.get("ai") === "on",
       expires_at: same ? user.expires_at : s("expires") ? new Date(s("expires")).toISOString() : null, session_minutes: s("minutes") ? Number(s("minutes")) : null, disabled: same ? user.disabled : f.get("disabled") === "on",
     });
     setBusy(false);
@@ -139,6 +140,7 @@ function PersonForm({ locale, user, self, roles, units, onSave, onClose }: { loc
       <label>{t.scope}<select value={scope} disabled={self} onChange={(e) => setScope(e.target.value as User["scope"])}><option value="organization">{t.scopeAll}</option><option value="units">{t.scopeUnits}</option></select></label>
       {scope === "units" && <div className="wide nz-bar">{units.map((u) => <label key={u.id} className="nz-check"><input type="checkbox" name="units" value={u.id} disabled={self} defaultChecked={user?.units.includes(u.id)} />{u.name} <small className="muted">{t.kinds[u.kind]}</small></label>)}</div>}
       <label className="nz-check"><input type="checkbox" name="export" disabled={self} defaultChecked={user?.allow_export ?? true} />{t.exportOk}</label><label className="nz-check"><input type="checkbox" name="ai" disabled={self} defaultChecked={user?.allow_ai ?? true} />{t.aiOk}</label>
+      <fieldset className="wide"><legend>{t.workspaces}</legend><div className="nz-bar">{workspaceIds.map((x) => <label key={x} className="nz-check"><input type="checkbox" name="workspaces" value={x} defaultChecked={!user?.workspaces || user.workspaces.includes(x)} />{say(workspaces[x].name, locale)}</label>)}</div></fieldset>
       <details className="wide"><summary>{t.modules}</summary><p className="muted">{t.modulesHint}</p><div className="nz-bar">{roles.modules.filter((x) => chosen?.permissions[x]).map((x) => <label key={x} className="nz-check"><input type="checkbox" name="modules" value={x} disabled={self} defaultChecked={user?.modules?.includes(x) ?? false} />{t.modulesMap[x]}</label>)}</div></details></fieldset>
     <fieldset className="nz-fieldset"><legend>{t.session}</legend><label>{t.expires}<input type="datetime-local" name="expires" disabled={self} defaultValue={local} /></label><label>{t.minutes}<input type="number" name="minutes" min={5} max={1440} placeholder="480" defaultValue={user?.session_minutes ?? ""} /></label>
       <label className="nz-check"><input type="checkbox" name="disabled" disabled={self} defaultChecked={user?.disabled} />{t.disabled}</label></fieldset>

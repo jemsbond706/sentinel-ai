@@ -1,4 +1,4 @@
-import { Hub, HubTabs } from "../../../boards/hub";
+import { Hub } from "../../../boards/hub";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Direction, Value, loadScope, loadVulns } from "../../../directions";
@@ -25,7 +25,7 @@ export default async function Red({ params, searchParams }: { params: Promise<{ 
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   if ((await searchParams).view !== "details") {
-    const hub = await Hub({ locale, path: "/red", board: "tpl:risk-findings", title: zonesCopy[locale].zones.red.title });
+    const hub = await Hub({ locale, id: "red" });
     if (hub) return hub;
   }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
@@ -54,7 +54,6 @@ export default async function Red({ params, searchParams }: { params: Promise<{ 
   );
   return (
     <>
-      <HubTabs locale={locale} path="/red" on="details" />
       <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         {hero}
         <dl className="sec-kpis">

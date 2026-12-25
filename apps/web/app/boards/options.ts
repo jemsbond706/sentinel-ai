@@ -1,7 +1,7 @@
 import type { EChartsCoreOption } from "echarts/core";
 import type { Locale } from "../messages";
 import { boardCopy, valueLabel } from "./copy";
-import { axisTime, full, short, when } from "./format";
+import { axisTime, full, short, when, withUnit } from "./format";
 import type { ChartData, Panel } from "./types";
 
 /** Colours read from the page's theme, so every theme and the print view stay consistent. */
@@ -15,10 +15,10 @@ export function inks(element: Element): Inks {
     text: v("--text"), dim: v("--text-2"), line: v("--border"), surface: v("--surface"), font: css.fontFamily, k: rootScale(),
     series: [1, 2, 3, 4, 5].map((n) => v(`--s${n}`)), other: v("--s-other"), ramp: [v("--ramp-0"), v("--ramp-1"), v("--ramp-2")],
     status: {
-      critical: v("--c-critical"), high: v("--c-high"), medium: v("--c-medium"), low: v("--c-info"), information: v("--c-muted"),
+      critical: v("--sev-critical"), high: v("--sev-high"), medium: v("--sev-medium"), low: v("--sev-low"), information: v("--sev-information"),
       offline: v("--c-critical"), online: v("--c-healthy"), unknown: v("--c-muted"), problem: v("--c-critical"), recovered: v("--c-healthy"),
       open: v("--c-high"), in_progress: v("--c-medium"), investigating: v("--c-medium"), acknowledged: v("--c-medium"), contained: v("--c-info"),
-      resolved: v("--c-healthy"), fixed: v("--c-healthy"), closed: v("--c-muted"), accepted: v("--c-muted"), false_positive: v("--c-muted"),
+      ok: v("--c-healthy"), error: v("--c-critical"), up: v("--c-healthy"), down: v("--c-critical"), approved: v("--c-healthy"), unapproved: v("--c-medium"), active: v("--c-high"), quiet: v("--c-muted"), resolved: v("--c-healthy"), fixed: v("--c-healthy"), closed: v("--c-muted"), accepted: v("--c-muted"), false_positive: v("--c-muted"),
     },
   };
 }
@@ -26,11 +26,13 @@ const ORDER = ["critical", "high", "medium", "low", "information"];
 
 /** Colour follows the thing, not its rank: a status keeps its reserved colour, other names their first-seen slot. */
 export function colours(names: string[], ink: Inks, field?: string): Map<string, string> {
-  const status = field === "severity" || field === "status" || field === "event.state";
+  const status = field === "severity" || field === "status" || field === "event.state" || field === "ai.outcome";
   const out = new Map<string, string>();
+  // Measures that always appear together keep one colour everywhere.
+  const fixed: Record<string, string> = { in: ink.series[0], out: ink.series[1], CPU: ink.series[3], RAM: ink.series[1], GPU: ink.series[0], VRAM: ink.series[2], P50: ink.series[1], P95: ink.series[3] };
   let slot = 0;
   for (const name of [...names].sort()) {
-    out.set(name, name === "…" ? ink.other : status && ink.status[name] ? ink.status[name] : ink.series[slot] ?? ink.other);
+    out.set(name, name === "…" ? ink.other : field === "series" && fixed[name] ? fixed[name] : field === "ai.outcome" && name === "ok" ? ink.series[3] : status && ink.status[name] ? ink.status[name] : ink.series[slot] ?? ink.other);
     if (name !== "…" && !(status && ink.status[name])) slot++;
   }
   return out;
@@ -41,7 +43,7 @@ export type Pick = { field: string; value: string };
 export function chartOption(panel: Panel, data: ChartData, ink: Inks, locale: Locale, size: { w: number; h: number }): { option: EChartsCoreOption; picks: (Pick | null)[][] | null } {
   const t = boardCopy[locale];
   const unit = panel.unit ? (panel.unit === "%" ? "%" : ` ${panel.unit}`) : "";
-  const field = panel.by?.[0];
+  const field = panel.by?.[0] ?? (panel.type === "metrics" || panel.metric?.op === "latency" ? "series" : undefined);
   const label = (name: string | null) => (name === null ? t.empty_value : name === "…" ? t.other : valueLabel(name, locale));
   const text = { color: ink.dim, fontFamily: ink.font, fontSize: 11 * ink.k };
   const tooltip = { backgroundColor: ink.surface, borderColor: ink.line, borderWidth: 1, padding: [6, 10], textStyle: { color: ink.text, fontFamily: ink.font, fontSize: 12 * ink.k }, confine: true, extraCssText: "box-shadow:0 6px 20px rgba(0,0,0,.35)" };
@@ -53,7 +55,7 @@ export function chartOption(panel: Panel, data: ChartData, ink: Inks, locale: Lo
     const names = field ? [...new Set(data.rows.map((r) => (r.k as string | null) ?? ""))] : [""];
     names.sort((a, b) => (ORDER.includes(a) && ORDER.includes(b) ? ORDER.indexOf(b) - ORDER.indexOf(a) : a === "…" ? -1 : b === "…" ? 1 : a.localeCompare(b)));
     // The API answers only for slots that have records. Counting: a silent slot is zero. Measuring: it is unknown.
-    const counting = ["count", "sum", "rate", "unique"].includes(panel.metric?.op ?? "count");
+    const counting = panel.type === "query" && ["count", "sum", "rate", "unique"].includes(panel.metric?.op ?? "count");
     const first = data.rows.length ? Date.parse(data.rows[0].t as string) : Date.parse(data.from);
     const start = first - Math.ceil((first - Date.parse(data.from)) / step) * step;
     const slots: number[] = [];
@@ -61,27 +63,27 @@ export function chartOption(panel: Panel, data: ChartData, ink: Inks, locale: Lo
     const cells = new Map(data.rows.map((r) => [`${(r.k as string | null) ?? ""}|${Date.parse(r.t as string)}`, r.v]));
     const paint = colours(names, ink, field);
     const bar = panel.viz === "bars";
-    const limits = [[panel.warn, ink.status.medium], [panel.critical, ink.status.critical]] as const;
+    const limits = [[panel.warn, ink.status.acknowledged], [panel.critical, ink.status.critical]] as const;
     return {
       picks: null,
       option: {
         ...base,
         grid: { left: 4, right: 10, top: 8, bottom: names.length > 1 ? 24 * ink.k : 2, containLabel: true },
-        legend: names.length > 1 ? { bottom: 0, left: 0, type: "scroll", itemWidth: 10, itemHeight: 8, itemGap: 12, icon: "roundRect", textStyle: text, pageTextStyle: text, pageIconColor: ink.dim, pageIconInactiveColor: ink.line, formatter: (n: string) => label(n || null) } : undefined,
+        legend: names.length > 1 ? { bottom: 0, left: "center", type: "scroll", itemWidth: 10, itemHeight: 8, itemGap: 12, icon: "roundRect", textStyle: text, pageTextStyle: text, pageIconColor: ink.dim, pageIconInactiveColor: ink.line, formatter: (n: string) => label(n || null) } : undefined,
         tooltip: { ...tooltip, trigger: "axis", axisPointer: { type: bar ? "shadow" : "line", lineStyle: { color: ink.dim }, shadowStyle: { color: ink.line, opacity: .35 } },
           formatter: (items: { seriesName: string; value: [number, number | null]; marker: string }[]) => {
             const rows = items.filter((i) => i.value[1] !== null).reverse();
-            return `<div style="opacity:.75">${when(items[0].value[0])}</div>` + (rows.length ? rows.map((i) => `${i.marker} ${field ? escape(label(i.seriesName || null)) + ": " : ""}<b>${full(i.value[1])}${unit}</b>`).join("<br>") : t.no_data);
+            return `<div style="opacity:.75">${when(items[0].value[0])}</div>` + (rows.length ? rows.map((i) => `${i.marker} ${field ? escape(label(i.seriesName || null)) + ": " : ""}<b>${panel.unit === "bps" ? withUnit(i.value[1], "bps") : full(i.value[1]) + unit}</b>`).join("<br>") : t.no_data);
           } },
         toolbox: { show: true, itemSize: 0, top: -30, feature: { dataZoom: { yAxisIndex: "none" } } },
         xAxis: { type: "time", min: start, max: Math.max(Date.parse(data.to), slots.at(-1) ?? 0), axisLabel: { ...text, hideOverlap: true, formatter: (v: number) => axisTime(v, step / 1000) }, axisLine: { lineStyle: { color: ink.line } }, axisTick: { show: false }, splitLine: { show: false }, splitNumber: Math.max(2, Math.floor(size.w / (90 * ink.k))) },
-        yAxis: { type: "value", min: panel.unit === "%" ? (v: { min: number }) => Math.max(0, Math.floor(v.min / 10) * 10) : undefined, max: panel.unit === "%" ? 100 : undefined, splitNumber: size.h < 150 ? 2 : 4, axisLabel: { ...text, formatter: (v: number) => short(v) + (panel.unit === "%" ? "%" : "") }, splitLine: { lineStyle: { color: ink.line, opacity: .6 } } },
+        yAxis: { type: "value", interval: panel.unit === "%" && panel.type === "metrics" ? 25 : undefined, min: panel.unit === "%" && panel.type === "metrics" ? 0 : panel.unit === "%" ? (v: { min: number }) => Math.max(0, Math.floor(v.min / 10) * 10) : undefined, max: panel.unit === "%" ? 100 : undefined, splitNumber: size.h < 150 ? 2 : 4, axisLabel: { ...text, formatter: (v: number) => (panel.unit === "bps" ? withUnit(v, "bps") : short(v) + (panel.unit === "%" ? "%" : "")) }, splitLine: { lineStyle: { color: ink.line, opacity: .6 } } },
         series: names.map((name, i) => ({
-          name, type: bar ? "bar" : "line", stack: stacked ? "all" : undefined, color: paint.get(name), showSymbol: false, symbolSize: 8,
-          lineStyle: { width: 2 }, areaStyle: panel.viz === "area" ? { opacity: .16 } : panel.viz === "stacked" ? { opacity: .55 } : undefined, connectNulls: false,
+          name, type: bar ? "bar" : "line", stack: stacked ? "all" : undefined, color: paint.get(name), showSymbol: !bar && slots.length <= 60, symbol: "circle", symbolSize: 4.5,
+          lineStyle: { width: 2 }, smooth: panel.viz === "area" || panel.viz === "line" ? .25 : false, areaStyle: panel.viz === "area" ? { opacity: .2 } : panel.viz === "stacked" ? { opacity: .55 } : undefined, connectNulls: false,
           barMaxWidth: 22, barCategoryGap: "18%", itemStyle: bar ? { borderColor: ink.surface, borderWidth: names.length > 1 ? .5 : 0 } : undefined, emphasis: { focus: "series" },
           // The slot still being filled would draw a cliff at the end of a line; bars show it as the low bar it is.
-          data: slots.map((at) => [at, !bar && at + step > Date.parse(data.to) ? null : cells.get(`${name}|${at}`) ?? (counting ? 0 : null)]),
+          data: slots.map((at) => [at, !bar && panel.type === "query" && at + step > Date.parse(data.to) ? null : cells.get(`${name}|${at}`) ?? (counting ? 0 : null)]),
           markLine: i === 0 && limits.some(([v]) => typeof v === "number") ? { silent: true, symbol: "none", label: { ...text, position: "insideEndTop" }, data: limits.filter(([v]) => typeof v === "number").map(([v, color]) => ({ yAxis: v, lineStyle: { color, type: "dashed" } })) } : undefined,
         })),
       },
@@ -94,7 +96,7 @@ export function chartOption(panel: Panel, data: ChartData, ink: Inks, locale: Lo
     const longest = Math.max(...sorted.map((r) => label(r.k[0]).length), 1);
     const status = field === "severity" || field === "status";
     return {
-      picks: [sorted.map((r) => (r.k[0] === null ? null : { field: field!, value: r.k[0] }))],
+      picks: [sorted.map((r) => (r.k[0] === null || panel.type === "metrics" ? null : { field: field!, value: r.k[0] }))],
       option: {
         ...base,
         grid: { left: 4, right: 46 * ink.k, top: 2, bottom: 2, containLabel: true },
@@ -178,7 +180,7 @@ export function chartOption(panel: Panel, data: ChartData, ink: Inks, locale: Lo
   return {
     picks: null,
     option: { ...base, series: [{ type: "gauge", min: 0, max, startAngle: 200, endAngle: -20, radius: "95%", center: ["50%", "62%"], pointer: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
-      progress: { show: true, width: 12, itemStyle: { color: ink.status[tone(panel, data.total) ?? "online"] } }, axisLine: { lineStyle: { width: 12, color: [[1, ink.line]] } },
+      progress: { show: true, width: 12, itemStyle: { color: ink.status[{ critical: "critical", medium: "acknowledged", none: "online" }[tone(panel, data.total) ?? "none"]] } }, axisLine: { lineStyle: { width: 12, color: [[1, ink.line]] } },
       detail: { valueAnimation: false, formatter: () => (data.total === null ? "—" : short(data.total) + unit), color: ink.text, fontSize: 24 * ink.k, fontWeight: 650, fontFamily: ink.font, offsetCenter: [0, "-8%"] }, data: [{ value }] }] },
   };
 }

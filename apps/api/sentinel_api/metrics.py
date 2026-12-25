@@ -71,6 +71,157 @@ def query(url: str, promql: str) -> list[dict]:
     return body["data"]["result"]
 
 
+# Panels drawn from Prometheus: name -> [(series, PromQL)]. `instance` names stay the operator's own labels.
+RANGES = {
+    "traffic": [
+        (
+            "in",
+            'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|br.*|docker.*"}[2m])) * 8',
+        ),
+        (
+            "out",
+            'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|br.*|docker.*"}[2m])) * 8',
+        ),
+    ],
+    "cpu_ram": [
+        ("CPU", '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m])))'),
+        (
+            "RAM",
+            "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))",
+        ),
+    ],
+    "gpu": [("GPU", "avg(DCGM_FI_DEV_GPU_UTIL)")],
+}
+RANGES["resources"] = [
+    *RANGES["gpu"],
+    *RANGES["cpu_ram"],
+    (
+        "VRAM",
+        "100 * sum(DCGM_FI_DEV_FB_USED) / (sum(DCGM_FI_DEV_FB_USED) + sum(DCGM_FI_DEV_FB_FREE))",
+    ),
+]
+
+NIC = 'device!~"lo|veth.*|br-.*|docker.*"'
+# Tables of current values: name -> (label columns, {column: PromQL}). Rows join on the label columns.
+TABLES: dict[str, tuple[dict[str, str], dict[str, str]]] = {
+    "interfaces": (
+        {"server.name": "instance", "interface.name": "device"},
+        {
+            "interface.up": f"node_network_up{{{NIC}}}",
+            "interface.in": f"rate(node_network_receive_bytes_total{{{NIC}}}[2m]) * 8",
+            "interface.out": f"rate(node_network_transmit_bytes_total{{{NIC}}}[2m]) * 8",
+            "interface.errors": f"increase(node_network_receive_errs_total{{{NIC}}}[1h]) + increase(node_network_transmit_errs_total{{{NIC}}}[1h])",
+        },
+    ),
+    "storage": (
+        {"server.name": "instance", "storage.mount": "mountpoint"},
+        {
+            "storage.used": f"100 * (1 - node_filesystem_avail_bytes{{{FS}}} / node_filesystem_size_bytes{{{FS}}})",
+            "storage.free": f"node_filesystem_avail_bytes{{{FS}}}",
+            "storage.size": f"node_filesystem_size_bytes{{{FS}}}",
+        },
+    ),
+    "hardware": (
+        {
+            "server.name": "instance",
+            "hardware.chip": "chip",
+            "hardware.sensor": "sensor",
+        },
+        {"hardware.temperature": "node_hwmon_temp_celsius"},
+    ),
+    "services": (
+        {"server.name": "instance", "service.name": "name"},
+        {"service.up": 'node_systemd_unit_state{state="active", name=~".+[.]service"}'},
+    ),
+    "containers": (
+        {"server.name": "instance", "container.name": "name"},
+        {
+            "container.cpu": '100 * sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[2m]))',
+            "container.memory": 'sum by (instance, name) (container_memory_working_set_bytes{name!=""})',
+        },
+    ),
+    "gpus": (
+        {"server.name": "instance", "gpu.name": "gpu"},
+        {
+            "gpu.load": "DCGM_FI_DEV_GPU_UTIL",
+            "gpu.memory": "100 * DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)",
+            "gpu.temperature": "DCGM_FI_DEV_GPU_TEMP",
+        },
+    ),
+}
+ERRORS = (URLError, TimeoutError, OSError, ValueError, KeyError)
+
+
+def available(member) -> str:
+    """The Prometheus address, or a clear reason why this organization has no server metrics."""
+    url = configured_url()
+    if not url:
+        raise HTTPException(409, {"code": "metrics_not_configured"})
+    if org_slug(member.org_id) not in allowed_orgs():
+        raise HTTPException(409, {"code": "metrics_not_shared"})
+    return url
+
+
+def series(member, name: str, start: float, end: float, step: int) -> list[dict]:
+    url = available(member)
+    out = []
+    try:
+        for label, promql in RANGES[name]:
+            args = urlencode(
+                {"query": promql, "start": start, "end": end, "step": step}
+            )
+            with urlopen(
+                f"{url}/api/v1/query_range?{args}", timeout=TIMEOUT
+            ) as response:  # noqa: S310
+                body = json.loads(response.read())
+            if body.get("status") != "success":
+                raise ValueError("query failed")
+            for item in body["data"]["result"][:1]:
+                out += [
+                    {"t": float(t), "k": label, "v": number(v)}
+                    for t, v in item["values"]
+                ]
+    except ERRORS as error:
+        raise HTTPException(502, {"code": "metrics_unreachable"}) from error
+    if not out:
+        # Prometheus answers but nobody exports this figure: not the same as zero.
+        raise HTTPException(409, {"code": "metrics_missing"})
+    return out
+
+
+def table(member, name: str, limit: int) -> tuple[list[str], list[dict]]:
+    url = available(member)
+    labels, queries = TABLES[name]
+    rows: dict[tuple, dict] = {}
+    try:
+        for column, promql in queries.items():
+            for item in query(url, promql):
+                metric = item["metric"]
+                key = tuple(metric.get(label, "") for label in labels.values())
+                row = rows.setdefault(
+                    key, {"_id": "|".join(key), **dict(zip(labels, key, strict=True))}
+                )
+                if metric.get("name") and name not in ("services", "containers"):
+                    row["server.name"] = metric["name"]
+                row[column] = number(item["value"][1])
+    except ERRORS as error:
+        raise HTTPException(502, {"code": "metrics_unreachable"}) from error
+    if not rows:
+        raise HTTPException(409, {"code": "metrics_missing"})
+    lead = next(iter(queries))
+    found = sorted(rows.values(), key=lambda r: (-(r.get(lead) or 0), r["_id"]))
+    return [*labels, *queries], found[:limit]
+
+
+def load(member) -> list[dict]:
+    """CPU, memory and disk of each server now, busiest first."""
+    url = available(member)
+    try:
+        return sorted(collect(url), key=lambda s: -(s["cpu"] or 0))
+    except ERRORS as error:
+        raise HTTPException(502, {"code": "metrics_unreachable"}) from error
+
+
 def number(value) -> float | None:
     try:
         result = float(value)

@@ -14,6 +14,14 @@ export function short(value: number | null | undefined, digits = 1): string {
 export const full = (value: number | null | undefined) =>
   value === null || value === undefined ? "—" : value.toLocaleString("en-US", { maximumFractionDigits: 2 }).replaceAll(",", " ");
 
+/** Network rates and sizes in the units operators use. */
+export function withUnit(value: number | null | undefined, unit: string | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (unit === "bps") return `${short(value)}bit/s`.replace("kbit", " kbit").replace("Mbit", " Mbit").replace("Gbit", " Gbit").replace(/(\d)bit/, "$1 bit");
+  if (unit === "bytes") { let v = value, i = 0; while (v >= 1024 && i < 4) { v /= 1024; i++; } return `${v.toFixed(v < 10 && i ? 1 : 0)} ${["B", "KB", "MB", "GB", "TB"][i]}`; }
+  return short(value) + (unit === "%" ? "%" : unit ? ` ${unit}` : "");
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Written out by hand: browsers disagree on Uzbek date formats, and operators need one form everywhere. */
 export function when(value: string | number | Date, seconds = false): string {

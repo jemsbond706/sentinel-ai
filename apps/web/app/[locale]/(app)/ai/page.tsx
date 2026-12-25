@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { Hub } from "../../../boards/hub";
 import { Direction, aiHealth, aiQuestions, loadAgent, loadAiStatus, loadAiUsage, loadKnowledgeDocs } from "../../../directions";
 import { KnowledgeAsk } from "../../../knowledge-ask";
 import { isLocale } from "../../../messages";
@@ -9,10 +10,14 @@ import { ZoneHero, fill, type Step } from "../../../zone-hero";
 import { zonesCopy } from "../../../zones-copy";
 
 /** AI zone: is the assistant working, what it knows, how much it is used and what it proposes; then ask it. */
-export default async function Ai({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Ai({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ view?: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
+  if ((await searchParams).view !== "details") {
+    const hub = await Hub({ locale, id: "ai" });
+    if (hub) return hub;
+  }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const h = zonesCopy[locale].hero.ai;
   const [status, usage, docs, agent] = await Promise.all([loadAiStatus(), loadAiUsage(), loadKnowledgeDocs(), loadAgent()]);

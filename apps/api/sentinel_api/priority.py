@@ -265,6 +265,83 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
             floor=50 if late and worst == "critical" else 0, reasons=reasons, action="fix_findings",
         )  # fmt: skip
 
+    def overdue():
+        rows = _rows(
+            member,
+            "vulnerabilities",
+            "finding.overdue:true",
+            ["severity", "finding.title", "device.name", "finding.due"],
+            "severity",
+        )
+        if not rows["rows"]:
+            return signal()
+        worst = rows["rows"][0]["severity"]
+        return signal(
+            severity=SEVERITY[worst], impact=0.7, affected=len({r["device.name"] for r in rows["rows"]}), hours=24, total=total[0],
+            floor=75 if worst == "critical" else 50, action="fix_overdue",
+            reasons=[{"code": "overdue", "n": rows["total"], "names": [r["finding.title"] for r in rows["rows"][:2]]}],
+        )  # fmt: skip
+
+    def unowned():
+        rows = _rows(
+            member,
+            "vulnerabilities",
+            "finding.active:true AND NOT finding.assignee:*",
+            ["severity", "device.name"],
+            "severity",
+        )
+        if not rows["rows"]:
+            return signal()
+        worst = rows["rows"][0]["severity"]
+        return signal(
+            severity=SEVERITY[worst] * 0.6, impact=0.4, affected=len({r["device.name"] for r in rows["rows"]}), total=total[0],
+            floor=30, action="assign_owner", reasons=[{"code": "unowned", "n": rows["total"], "severity": worst}],
+        )  # fmt: skip
+
+    def ai_errors():
+        got = datasets.aggregate(
+            member,
+            Aggregate(
+                dataset="ai_requests", by=["ai.outcome"], time=TimeRange(last="24h")
+            ),
+        )
+        counts = {r["k"][0]: r["v"] for r in got["rows"]}
+        failed, every = counts.get("error", 0), got["total"] or 0
+        if not failed:
+            return signal()
+        share = failed / every
+        return signal(
+            severity=min(share * 2, 1.0), impact=0.5, hours=ago(got.get("latest"), now), last=got.get("latest"),
+            floor=75 if share >= 0.5 else 50 if share >= 0.1 else 25, action="check_ai",
+            reasons=[{"code": "ai_errors", "n": failed, "total": every}],
+        )  # fmt: skip
+
+    def ai_threats():
+        rows = _rows(
+            member,
+            "ai_events",
+            "status:(open OR acknowledged)",
+            ["severity", "event.name", "time"],
+            "severity",
+        )
+        if not rows["rows"]:
+            return signal()
+        worst = rows["rows"][0]["severity"]
+        return signal(
+            severity=SEVERITY[worst], impact=0.6, hours=ago(max(r["time"] for r in rows["rows"]), now), action="review_ai_events",
+            floor={"critical": 75, "high": 60}.get(worst, 25),
+            reasons=[{"code": "ai_threats", "n": rows["total"], "severity": worst, "names": [rows["rows"][0]["event.name"]]}],
+        )  # fmt: skip
+
+    def ai_agents():
+        rows = _rows(
+            member, "ai_agents", "status:unapproved", ["agent.name"], "agent.name"
+        )
+        if not rows["rows"]:
+            return signal()
+        return signal(severity=0.4, impact=0.4, floor=30, action="approve_agents",
+                      reasons=[{"code": "ai_unapproved", "n": rows["total"], "names": [r["agent.name"] for r in rows["rows"][:3]]}])  # fmt: skip
+
     def events(query, code, action):
         def build():
             slots, hour, week = _hourly(member, query, now)
@@ -348,6 +425,11 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
         events("event.category:vpn AND event.state:problem", "vpn", "check_vpn"),
     )
     attempt("logs", "logs", logs)
+    attempt("overdue", "vulnerabilities", overdue)
+    attempt("unowned", "vulnerabilities", unowned)
+    attempt("ai_errors", "ai", ai_errors)
+    attempt("ai_agents", "ai", ai_agents)
+    attempt("ai_threats", "ai_defense", ai_threats)
     return out
 
 

@@ -1,5 +1,4 @@
-import { zonesCopy } from "../../../zones-copy";
-import { Hub, HubTabs } from "../../../boards/hub";
+import { Hub } from "../../../boards/hub";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "../../../messages";
 import { currentSession } from "../../../session";
@@ -27,7 +26,7 @@ export default async function Status({ params, searchParams }: { params: Promise
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   if ((await searchParams).view !== "details") {
-    const hub = await Hub({ locale, path: "/status", board: "tpl:infrastructure", title: zonesCopy[locale].zones.system.title });
+    const hub = await Hub({ locale, id: "system" });
     if (hub) return hub;
   }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
@@ -49,7 +48,6 @@ export default async function Status({ params, searchParams }: { params: Promise
   const map = live && <SystemMap locale={locale} initial={live} t={liveCopy[locale].system} common={liveCopy[locale].common} />;
   return (
     <>
-      <HubTabs locale={locale} path="/status" on="details" />
       {mode === "easy" ? (
         // Simple mode: the friendly health picture comes first, then where to go, then what is missing.
         <Direction locale={locale} id="status" after={<><ConnectPanel locale={locale} /><ServersPanel locale={locale} /></>}>

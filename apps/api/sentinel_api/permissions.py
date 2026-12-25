@@ -141,6 +141,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     # Authorized testing and findings
     ("GET", r"/vulnerabilities.*", "vulnerabilities", "view"),
     ("POST", r"/vulnerabilities", "vulnerabilities", "create"),
+    ("PUT", r"/vulnerabilities/.*/assignee", "vulnerabilities", "assign"),
     (".*", r"/vulnerabilities/.*", "vulnerabilities", "resolve"),
     ("GET", r"/scope/events", "audit", "view"),
     ("POST", r"/scope/check", "redteam", "view"),
@@ -616,6 +617,52 @@ def restrict(
     if not allow_export:
         out = {m: a - {"export"} for m, a in out.items()}
     return out
+
+
+WORKSPACES = ("system", "blue", "red", "ai")
+# Modules that belong to a workspace. The rest (dashboards, discover, assets, people...) serve all four.
+WORKSPACE_OF = {
+    "monitoring": {"system"},
+    "topology": {"system"},
+    "collectors": {"system"},
+    "logs": {"system", "blue"},
+    "siem": {"blue"},
+    "incidents": {"blue"},
+    "automation": {"blue"},
+    "redteam": {"red"},
+    "vulnerabilities": {"red"},
+    "ai": {"ai"},
+    "ai_defense": {"ai"},
+    "knowledge": {"ai", "blue", "red"},
+}
+
+
+def within_workspaces(
+    matrix: dict[str, frozenset[str]], allowed: list[str] | None
+) -> dict[str, frozenset[str]]:
+    """Without a workspace a person has none of its modules, whatever the role says."""
+    if allowed is None:
+        return matrix
+    return {
+        m: a
+        for m, a in matrix.items()
+        if m not in WORKSPACE_OF or WORKSPACE_OF[m] & set(allowed)
+    }
+
+
+def workspaces_of(matrix: dict[str, frozenset[str]]) -> list[str]:
+    """Workspaces with something to see: each needs one of its own leading modules."""
+    lead = {
+        "system": ("monitoring",),
+        "blue": ("siem", "incidents"),
+        "red": ("redteam", "vulnerabilities"),
+        "ai": ("ai", "ai_defense"),
+    }
+    return [
+        w
+        for w, modules in lead.items()
+        if any("view" in matrix.get(m, ()) for m in modules)
+    ]
 
 
 def covers(mine: dict, theirs: dict) -> bool:

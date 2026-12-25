@@ -1,11 +1,13 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { LanguageSwitch, NazarMark } from "../chrome";
-import { homeCopy } from "../home-copy";
-import { zoneOfPath, type ZoneId } from "../zones";
+import { say, workspaceCookie, workspaceOf, workspaces, wsHref, type WorkspaceId } from "../workspaces";
+import { activeItem, shellWords, Sidebar } from "./Sidebar";
+import { personalKey, WorkspaceContext } from "./workspace-context";
+import { WorkspaceBell } from "./WorkspaceBell";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
 import { savePreferences } from "../preferences-actions";
@@ -17,17 +19,16 @@ import { formatDuration } from "../metrics";
 import { ScopedLink } from "../monitoring/ScopedLink";
 import { announceShellAlerts, onShellAlerts, onAlertsUpdated, onAlertsRevoked, onSessionChanged } from "./alert-access";
 import { Icon, type IconName } from "./Icon";
-import type { NavId } from "./nav";
 
-export type ShellNavItem = { id: NavId; icon: IconName; label: string; href?: string; planned?: boolean };
+export type ShellNavItem = { id: string; icon: IconName; label: string; href?: string; planned?: boolean };
 export type ShellNavGroup = { id: string; label: string; items: ShellNavItem[] };
-export type ShellZone = { id: ZoneId; label: string; icon: IconName; href: string; groups: ShellNavGroup[] };
+export type ShellMenu = { top: ShellNavItem[]; groups: ShellNavGroup[]; bottom: ShellNavItem[] };
 export type ShellNotification = { reference?: string; id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
   scope: string;
-  main: (ShellNavItem & { zone?: ZoneId })[];
-  person: { name: string; role: string; position: string; organization: string; minutes: number | null; expires: string | null; branch: boolean } | null;
-  locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[]; zones: ShellZone[]; settings: ShellNavGroup;
+  menus: Partial<Record<WorkspaceId, ShellMenu>>; remembered: WorkspaceId | null;
+  person: { name: string; role: string; position: string; organization: string; minutes: number | null; expires: string | null; branch: boolean; simulated: boolean } | null;
+  locale: Locale; mode: Mode; theme: Theme;
   account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
   role: "admin" | "viewer" | null;
   health: { api: "up" | "degraded" | "down"; detail: string };
@@ -63,20 +64,37 @@ function useOutsideClose(open: boolean, close: () => void) {
 }
 
 export function ShellClient(props: ShellProps) {
-  const { locale, mode, theme, groups, zones, settings, account, role, health: rendered, notifications, notificationCount, children, main, person, scope } = props;
+  const { locale, mode, theme, menus, remembered, account, role, health: rendered, notifications, notificationCount, children, person, scope } = props;
   const t = copy[locale];
   const pathname = usePathname();
+  const query = useSearchParams();
   const router = useRouter();
+  // The workspace a person is in: the address decides, otherwise the last one used. Adjusted while rendering, so
+  // no frame shows the menu of one workspace around a page of another.
+  const [last, setLast] = useState<WorkspaceId | null>(remembered);
+  const located = workspaceOf(pathname, query.get("ws"), last);
+  const choosing = pathname === `/${locale}` && query.get("view") !== "zones" && Boolean(account?.username) && Object.keys(menus).length > 0;
+  const refused = located !== null && !menus[located];
+  const ws = located ?? (Object.keys(menus)[0] as WorkspaceId | undefined) ?? null;
+  if (located && located !== last && !refused) setLast(located);
+  const context = useMemo(() => ({ id: choosing ? null : ws, user: account?.username ?? "", simulated: Boolean(person?.simulated) }), [choosing, ws, account?.username, person?.simulated]);
+  const menu = ws ? menus[ws] : undefined;
   const [, startTransition] = useTransition();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [copilot, setCopilot] = useState(false);
   const [palette, setPalette] = useState(false);
-  const [filter, setFilter] = useState("");
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [recent, setRecent] = useState<string[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+
+  // A signed-in person comes back to the dashboard they last had open in this workspace (used by the selection page).
+  useEffect(() => {
+    if (choosing || refused || !ws) return;
+    rememberPreference(workspaceCookie, ws);
+    const board = decodeURIComponent(pathname).match(/\/dashboards\/(tpl:[a-z-]+|[0-9a-f-]{36})$/);
+    if (board) store.write(personalKey("last", context), `/dashboards/${board[1]}`);
+    else if (pathname === `/${locale}${workspaces[ws].path}`) store.write(personalKey("last", context), null);
+  }, [choosing, refused, ws, pathname, locale, context]);
 
   // The shell outlives the pages, so its live facts are refreshed here and not by navigation.
   const [health, setHealth] = useState(rendered);
@@ -109,27 +127,17 @@ export function ShellClient(props: ShellProps) {
   // Client-only preferences are read after mount so server and client markup match on first render.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    setCollapsed(store.read("sentinel.sidebar.collapsed", false));
-    setFavorites(store.read<string[]>("sentinel.favorites", []));
-    setRecent(store.read<string[]>("sentinel.recent", []));
     setCopilot(store.read("sentinel.copilot", false));
     setCanFullscreen(Boolean(document.documentElement.requestFullscreen));
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
-  const byHref = (item: ShellNavItem) => item.href?.split("#")[0];
-  const active = items.find((item) => item.href && !item.href.includes("#") && byHref(item) === pathname)?.id;
-
+  const sidebarKey = personalKey("sidebar", context);
   useEffect(() => {
-    if (!active) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRecent((current) => {
-      const next = [active, ...current.filter((id) => id !== active)].slice(0, 5);
-      store.write("sentinel.recent", next);
-      return next;
-    });
-  }, [active]);
+    setCollapsed(store.read(sidebarKey, false));
+  }, [sidebarKey]);
+  const items = useMemo(() => (menu ? [...menu.top, ...menu.groups.flatMap((group) => group.items), ...menu.bottom] : []), [menu]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -141,12 +149,7 @@ export function ShellClient(props: ShellProps) {
     return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("fullscreenchange", onFullscreen); };
   }, []);
 
-  const toggleFavorite = (id: string) => setFavorites((current) => {
-    const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
-    store.write("sentinel.favorites", next);
-    return next;
-  });
-  const toggleCollapsed = () => setCollapsed((value) => { store.write("sentinel.sidebar.collapsed", !value); return !value; });
+  const toggleCollapsed = () => setCollapsed((value) => { store.write(sidebarKey, !value); return !value; });
   const toggleCopilot = useCallback(() => setCopilot((value) => { store.write("sentinel.copilot", !value); return !value; }), []);
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -174,142 +177,53 @@ export function ShellClient(props: ShellProps) {
     remember({ theme: next });
   };
 
-  const visibleGroups = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    const favoriteItems = items.filter((item) => item.href && favorites.includes(item.id));
-    // The module sections unfold under their entry in the main list; a search looks through every module.
-    const source = (needle ? groups : [{ ...settings, items: settings.items.filter((item) => !main.some((entry) => entry.id === item.id)) }]).filter((group) => group.items.length);
-    const groupsOut = source.map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !needle || item.label.toLowerCase().includes(needle))
-        .filter((item) => !(item.href && favorites.includes(item.id) && !needle)),
-    })).filter((group) => group.items.length);
-    return { favoriteItems: needle ? [] : favoriteItems, groups: groupsOut };
-  }, [groups, settings, main, items, favorites, filter]);
-
-  const recentItems = recent.map((id) => items.find((item) => item.id === id && item.href)).filter(Boolean) as ShellNavItem[];
-
-  const renderItem = (item: ShellNavItem) => {
-    const starred = favorites.includes(item.id);
-    if (!item.href) {
-      return (
-        <li key={item.id} className="nav-item planned">
-          <span className="nav-link" aria-disabled="true"><Icon name={item.icon} /><span className="nav-label">{item.label}</span>
-            <span className="chip planned">{t.states.kind.planned}</span></span>
-        </li>
-      );
-    }
-    return (
-      <li key={item.id} className="nav-item">
-        <Link className={`nav-link${item.planned ? " roadmap-link" : ""}`} href={item.href} aria-current={active === item.id ? "page" : undefined}
-          title={collapsed || item.planned ? `${item.label}${item.planned ? ` · ${t.states.kind.planned}` : ""}` : undefined}>
-          <Icon name={item.icon} /><span className="nav-label">{item.label}</span>
-        </Link>
-        <button className={`star ${starred ? "on" : ""}`} type="button" aria-pressed={starred}
-          aria-label={`${starred ? t.shell.unfavorite : t.shell.favorite}: ${item.label}`} onClick={() => toggleFavorite(item.id)}>
-          <Icon name="star" size={14} />
-        </button>
-      </li>
-    );
-  };
-
+  const w = shellWords[locale];
+  const signed = Boolean(account?.username);
+  const live = <span className={`health ${health.api}`} role="status" title={health.detail}><i aria-hidden="true" /><span className="health-text">{choosing ? w[health.api === "up" ? "active" : health.api] : t.shell.health[health.api]}</span></span>;
+  const accountMenu = !sessionChanging && <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} person={person} signOut={props.signOut}
+    onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />;
   return (
-    <div className={`app ${collapsed ? "is-collapsed" : ""} ${drawer ? "drawer-open" : ""} ${copilot ? "copilot-open" : ""}`}
-      data-zone={zoneOfPath(pathname) ?? undefined}>
+    <WorkspaceContext value={context}>
+    <div className={`app ${choosing ? "is-choosing" : ""} ${collapsed ? "is-collapsed" : ""} ${drawer ? "drawer-open" : ""} ${copilot && !choosing ? "copilot-open" : ""}`}
+      data-zone={context.id ?? undefined}>
       <a className="skip" href="#main">{t.shell.skip}</a>
-      <aside className="sidebar" aria-label={t.shell.sidebar}
-        onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setDrawer(false); }}>
-        <div className="sidebar-head">
-          <Link href={`/${locale}`} className="brand" aria-label="Nazar">
-            <span className="mark" aria-hidden="true"><NazarMark /></span><span className="brand-name">Nazar</span>
-          </Link>
-          <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(false)} aria-label={t.shell.closeMenu}><Icon name="close" /></button>
-        </div>
-        <label className="nav-search">
-          <Icon name="search" size={15} />
-          <span className="sr-only">{t.shell.filterNav}</span>
-          <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t.shell.filterNav} autoComplete="off" />
-        </label>
-        <nav aria-label={t.shell.nav}>
-          {!filter.trim() && <ul className="nav-main" role="list">{main.map((item) => {
-            const zone = zoneOfPath(pathname), direct = item.href === pathname || (item.id !== "overview" && pathname.startsWith(item.href + "/"));
-            // An entry of its own (Assets, SOC) wins over the module it also belongs to.
-            const own = main.some((other) => !other.zone && other.href === pathname);
-            const on = direct || (Boolean(item.zone) && item.zone === zone && !own);
-            const inside = item.zone && zone === item.zone ? zones.find((entry) => entry.id === zone)?.groups ?? [] : [];
-            return <li key={item.id}><Link className={`nav-link${item.zone ? ` zone-tab zone-${item.zone}` : ""}`} href={item.href!} aria-current={direct ? "page" : on ? "true" : undefined} title={item.label}>
-              <Icon name={item.icon} /><span className="nav-label">{item.label}</span><Pending /></Link>
-              {inside.length > 0 && !collapsed && <div className="nav-inside">{inside.map((group) => <div className="nav-group" key={group.id}><p className="nav-title">{group.label}</p>
-                <ul role="list">{group.items.filter((entry) => entry.href !== item.href).map(renderItem)}</ul></div>)}</div>}</li>;
-          })}</ul>}
-          {visibleGroups.favoriteItems.length > 0 && (
-            <div className="nav-group">
-              <p className="nav-title">{t.shell.favorites}</p>
-              <ul role="list">{visibleGroups.favoriteItems.map(renderItem)}</ul>
-            </div>
+      <header className={`topbar ${signed ? "" : "signed-out"}`} role="banner">
+        {!choosing && <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(true)} aria-label={t.shell.openMenu}><Icon name="menu" /></button>}
+        <Link href={`/${locale}`} className="brand" aria-label="NAZAR"><span className="mark" aria-hidden="true"><NazarMark /></span><span className="brand-name">NAZAR</span></Link>
+        {!choosing && <button className="search-trigger" type="button" onClick={() => setPalette(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+          <Icon name="search" size={18} /><span className="search-text">{w.search}</span><kbd>Ctrl K</kbd>
+        </button>}
+        <div className="topbar-spacer" />
+        {!signed && <div className="prefs">
+          <ModeSwitch locale={locale} mode={mode} onMode={chooseMode} />
+          <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
+        </div>}
+        <div className="topbar-actions">
+          {live}
+          {!choosing && (ws === "system" || !signed ? <NotificationCenter locale={locale} items={notifications} count={notificationCount} signedIn={signed} />
+            : ws && <WorkspaceBell key={ws} locale={locale} id={ws} />)}
+          {!choosing && (ws === "ai" || !signed) && <button className={`icon-btn ${copilot ? "on" : ""}`} type="button" aria-pressed={copilot} onClick={toggleCopilot}
+            aria-label={t.copilot.title} title={t.copilot.title}><Icon name="bot" /></button>}
+          {!choosing && canFullscreen && (
+            <button className="icon-btn hide-small" type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}
+              aria-label={t.shell.fullscreen} title={t.shell.fullscreen}><Icon name="maximize" /></button>
           )}
-          {visibleGroups.groups.map((group) => (
-            <div className="nav-group" key={group.id}>
-              <p className="nav-title">{group.label}</p>
-              <ul role="list">{group.items.map(renderItem)}</ul>
-            </div>
-          ))}
-          {visibleGroups.groups.length === 0 && visibleGroups.favoriteItems.length === 0 && <p className="muted small nav-empty">{t.shell.noMatches}</p>}
-        </nav>
-        {recentItems.length > 0 && (
-          <details className="nav-recent">
-            <summary>{t.shell.recent}</summary>
-            <ul role="list">
-              {recentItems.map((item) => (
-                <li key={item.id}><Link className="nav-link" href={item.href as string}><Icon name={item.icon} /><span className="nav-label">{item.label}</span></Link></li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <button className="collapse-btn" type="button" onClick={toggleCollapsed} aria-pressed={collapsed}
-          aria-label={collapsed ? t.shell.expand : t.shell.collapse}>
-          <Icon name={collapsed ? "right" : "left"} /><span className="nav-label">{collapsed ? t.shell.expand : t.shell.collapse}</span>
-        </button>
-      </aside>
-      {drawer && <button className="scrim" type="button" aria-label={t.shell.closeMenu} onClick={() => setDrawer(false)} />}
-
-      <div className="workspace">
-        <header className={`topbar ${account?.username ? "" : "signed-out"}`} role="banner">
-          <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(true)} aria-label={t.shell.openMenu}><Icon name="menu" /></button>
-          <button className="search-trigger" type="button" onClick={() => setPalette(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-            <Icon name="search" size={16} /><span className="search-text">{t.shell.search}</span><kbd>Ctrl K</kbd>
-          </button>
-          <div className="topbar-spacer" />
-          {!account?.username && <div className="prefs">
-            <ModeSwitch locale={locale} mode={mode} onMode={chooseMode} />
-            <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
-          </div>}
-          <div className="topbar-actions">
-            <span className={`health ${health.api}`} role="status" title={health.detail}>
-              <i aria-hidden="true" /><span className="health-text">{t.shell.health[health.api]}</span>
-            </span>
-            <NotificationCenter locale={locale} items={notifications} count={notificationCount} signedIn={Boolean(account?.username)} />
-            <button className={`icon-btn ${copilot ? "on" : ""}`} type="button" aria-pressed={copilot} onClick={toggleCopilot}
-              aria-label={t.copilot.title} title={t.copilot.title}><Icon name="bot" /></button>
-            {canFullscreen && (
-              <button className="icon-btn hide-small" type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}
-                aria-label={t.shell.fullscreen} title={t.shell.fullscreen}><Icon name="maximize" /></button>
-            )}
-            {!sessionChanging && <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} person={person} signOut={props.signOut}
-              onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
-          </div>
-        </header>
-        <div className="workspace-body">
-          <main id="main" tabIndex={-1} className={`content mode-${mode}${zoneOfPath(pathname) ? ` in-zone zone-${zoneOfPath(pathname)}` : ""}`}>
-            <Crumbs locale={locale} pathname={pathname} groups={groups} zones={zones} />
-            {children}
-          </main>
-          {copilot && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
+          {accountMenu}
         </div>
+      </header>
+      {!choosing && ws && menu && <Sidebar locale={locale} id={ws} menu={menu} collapsed={collapsed} onCollapse={toggleCollapsed} onClose={() => setDrawer(false)} />}
+      {drawer && <button className="scrim" type="button" aria-label={t.shell.closeMenu} onClick={() => setDrawer(false)} />}
+      <div className="workspace-body">
+        <main id="main" tabIndex={-1} className={`content mode-${mode}${choosing ? " choosing" : ws ? ` in-zone zone-${ws}` : ""}`}>
+          {!choosing && ws && <Crumbs locale={locale} id={ws} pathname={pathname} query={query} items={items} />}
+          {refused ? <div className="nz-state" role="alert"><Icon name="shield" size={22} /><h1 className="nz-title">{w.noAccess}</h1><p>{w.noAccessText}</p><Link className="btn" href={`/${locale}`}>{w.back}</Link></div> : children}
+        </main>
+        {copilot && !choosing && (ws === "ai" || !signed) && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
       </div>
-      {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
-        onMode={account?.username ? undefined : chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
+      {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} ws={ws} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
+        onMode={signed ? undefined : chooseMode} onTheme={chooseTheme} onCopilot={ws === "ai" || !signed ? () => { if (!copilot) toggleCopilot(); } : undefined} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
     </div>
+    </WorkspaceContext>
   );
 }
 
@@ -332,11 +246,7 @@ const personCopy: Record<Locale, Record<"login" | "role" | "position" | "organiz
   en: { login: "Username", role: "Role", position: "Position", organization: "Organization", branch: "branch scope", session: "Session", minutes: "{n} minutes", assigned: "The administrator assigns the role and the interface mode." },
 };
 
-/** The old page stays until the new one is ready; this thin line says the click was heard. */
-function Pending() {
-  const { pending } = useLinkStatus();
-  return pending ? <span className="nav-pending" aria-hidden="true" /> : null;
-}
+const initials = (name: string) => name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
 /** One menu for everything about the person and the display: theme always, and on small screens also mode,
  * language and sign-out, so the top bar stays a single row on every screen. */
@@ -353,9 +263,9 @@ function AccountMenu({ locale, mode, theme, account, role, person, signOut, onTh
     <div className="popover-host account-host" ref={ref}>
       <button className="account-btn" type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((value) => !value)}
         aria-label={`${t.shell.account}: ${account.username}`}>
-        <span className="avatar" aria-hidden="true">{(person?.name ?? account.username).slice(0, 1).toUpperCase()}</span>
+        <span className="avatar" aria-hidden="true">{initials(person?.name ?? account.username)}</span>
         <span className="who"><span className="username">{person?.name ?? account.username}</span>
-          <small>{person ? `${person.role} · ${t.modes[mode].name}` : role ? t.shell.roles[role] : ""}</small></span>
+          <small>{person ? person.role : role ? t.shell.roles[role] : ""}</small></span>
         <Icon name="down" size={14} />
       </button>
       {open && (
@@ -481,9 +391,9 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
 const discoverTitle: Record<Locale, string> = { uz: "Ma’lumotlar (30 kun)", ru: "Данные (30 дней)", en: "Data (30 days)" };
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
-function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
-  scope: string; locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
-  onMode?: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot: () => void; onFullscreen?: () => void;
+function CommandPalette({ scope, locale, ws, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
+  scope: string; locale: Locale; ws: WorkspaceId | null; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
+  onMode?: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot?: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
   const router = useRouter();
@@ -499,7 +409,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   useEffect(() => {
     const text = query.trim();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (text.length < 2) { setAssets([]); setSearching(false); return; }
+    if (text.length < 2 || ws === "ai") { setAssets([]); setSearching(false); return; }
     const controller = new AbortController();
     setSearching(true);
     const timer = window.setTimeout(async () => {
@@ -521,7 +431,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
       if (!controller.signal.aborted) setSearching(false);
     }, 220);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query, scope]);
+  }, [query, scope, ws]);
 
   const [found, setFound] = useState<{ dataset: string; total: number | null }[]>([]);
   useEffect(() => {
@@ -529,26 +439,27 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (text.length < 2) { setFound([]); return; }
     const stop = new AbortController();
-    const timer = window.setTimeout(() => nz<{ groups: { dataset: string; total: number | null }[] }>(`/discover/universal?q=${encodeURIComponent(text)}`, { signal: stop.signal })
+    const timer = window.setTimeout(() => nz<{ groups: { dataset: string; total: number | null }[] }>(`/discover/universal?q=${encodeURIComponent(text)}${ws ? `&workspace=${ws}` : ""}`, { signal: stop.signal })
       .then((r) => setFound(r.groups.filter((g) => g.total)), () => undefined), 300);
     return () => { stop.abort(); window.clearTimeout(timer); };
-  }, [query]);
+  }, [query, ws]);
 
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   const commands = useMemo<Command[]>(() => {
+    const at = (href: string) => (ws ? wsHref(locale, ws, href) : `/${locale}${href}`);
     const list: Command[] = [];
     for (const item of items) if (item.href) list.push({ id: `nav-${item.id}`, group: t.palette.pages, label: item.label, run: () => go(item.href as string) });
     if (onMode) for (const value of modes) if (value !== mode) list.push({ id: `mode-${value}`, group: t.palette.actions, label: `${t.palette.switchMode}: ${t.modes[value].name}`, run: () => { onMode(value); onClose(); } });
     for (const value of themes) if (value !== theme) list.push({ id: `theme-${value}`, group: t.palette.actions, label: `${t.palette.switchTheme}: ${t.themes[value]}`, run: () => { onTheme(value); onClose(); } });
-    list.push({ id: "copilot", group: t.palette.actions, label: t.palette.openCopilot, run: () => { onCopilot(); onClose(); } });
+    if (onCopilot) list.push({ id: "copilot", group: t.palette.actions, label: t.palette.openCopilot, run: () => { onCopilot(); onClose(); } });
     if (onFullscreen) list.push({ id: "fullscreen", group: t.palette.actions, label: t.shell.fullscreen, run: () => { onFullscreen(); onClose(); } });
-    for (const asset of assets) list.push({ id: `asset-${asset.id}`, group: t.palette.devices, label: asset.name, hint: asset.address, run: () => go(`/${locale}/assets?asset=${asset.id}`) });
+    for (const asset of assets) list.push({ id: `asset-${asset.id}`, group: t.palette.devices, label: asset.name, hint: asset.address, run: () => go(at(`/assets?asset=${asset.id}`)) });
     for (const group of found) list.push({
       id: `found-${group.dataset}`, group: discoverTitle[locale], label: boardCopy[locale].datasets[group.dataset] ?? group.dataset, hint: String(group.total),
-      run: () => go(group.dataset === "users" ? `/${locale}/settings/access` : group.dataset === "dashboards" ? `/${locale}/dashboards` : `/${locale}/discover?ds=${group.dataset}&t=30d&q=${encodeURIComponent(query.trim())}`),
+      run: () => go(at(group.dataset === "users" ? "/settings/access" : group.dataset === "dashboards" ? "/dashboards" : `/discover?ds=${group.dataset}&t=30d&q=${encodeURIComponent(query.trim())}`)),
     });
     return list;
-  }, [items, found, query, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
+  }, [ws, items, found, query, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
 
   const needle = query.trim().toLowerCase();
   const shown = commands.filter((command) => command.group === t.palette.devices || command.group === discoverTitle[locale] || !needle || command.label.toLowerCase().includes(needle));
@@ -595,20 +506,15 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   );
 }
 
-/** Where am I: Home › zone › page. Shown on every inner page, with one click back home. */
-function Crumbs({ locale, pathname, groups, zones }: { locale: Locale; pathname: string; groups: ShellNavGroup[]; zones: ShellZone[] }) {
-  const h = homeCopy[locale];
-  const segment = pathname.split("/")[2] ?? "";
-  if (!segment) return null;
-  const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
-  const hub = zone && zone.href === `/${locale}/${segment}`;
-  const label = groups.flatMap((group) => group.items).find((item) => item.href === `/${locale}/${segment}`)?.label;
+/** Where am I inside this workspace: workspace › page. */
+function Crumbs({ locale, id, pathname, query, items }: { locale: Locale; id: WorkspaceId; pathname: string; query: URLSearchParams; items: ShellNavItem[] }) {
+  if (!pathname.split("/")[2]) return null;
+  const home = `/${locale}${workspaces[id].path}`;
+  const label = items.find((item) => item.id === activeItem(items, pathname, query))?.label;
   return (
-    <nav className="crumbs" aria-label={h.home}>
-      <Link href={`/${locale}`} className="crumb-home"><Icon name="home" /> {h.home}</Link>
-      {zone && <><span aria-hidden="true">›</span>
-        {hub ? <span aria-current="page">{zone.label}</span> : <Link href={zone.href} className={`crumb-zone zone-${zone.id}`}>{zone.label}</Link>}</>}
-      {!hub && label && <><span aria-hidden="true">›</span><span aria-current="page">{label}</span></>}
+    <nav className="crumbs" aria-label={say(workspaces[id].name, locale)}>
+      <Link href={home} className="crumb-zone"><Icon name={workspaces[id].icon} /> {say(workspaces[id].name, locale)}</Link>
+      {label && <><span aria-hidden="true">/</span><span aria-current="page">{label}</span></>}
     </nav>
   );
 }

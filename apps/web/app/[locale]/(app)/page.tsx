@@ -1,20 +1,15 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadAccess } from "../../api";
-import { Attention } from "../../boards/attention";
-import { boardCopy } from "../../boards/copy";
-import { loadAttention, loadBoard, loadDatasets, loadMe } from "../../boards/load";
-import { BoardView } from "../../boards/view";
+import { loadMe } from "../../boards/load";
 import { DemoDashboard } from "../../dashboards/DemoDashboard";
 import { isLocale } from "../../messages";
 import { NazarHome } from "../../nazar-home";
 import { currentSession } from "../../session";
+import { WorkspaceSelect } from "../../select";
 import { copy } from "../../ui-copy";
+import { isWorkspace, workspaceIds } from "../../workspaces";
 
-/**
- * Home: what needs attention now, then the dashboard that belongs to the person's role, on one screen.
- * `?view=zones` is the map of all sections.
- */
+/** Home of a signed-in person: choose a workspace. `?view=zones` is the older map of all sections. */
 export default async function Home({ params, searchParams }: {
   params: Promise<{ locale: string }>; searchParams: Promise<{ error?: string; view?: string }>;
 }) {
@@ -31,13 +26,5 @@ export default async function Home({ params, searchParams }: {
   }
   if (view === "zones") return <NazarHome locale={locale} />;
   const me = await loadMe();
-  const [attention, chosen, datasets] = await Promise.all([loadAttention(), loadBoard(me?.home_dashboard ?? "tpl:executive"), loadDatasets()]);
-  // A home dashboard that was deleted or made private falls back to the common one.
-  const board = chosen ?? await loadBoard("tpl:executive");
-  if (!board) return <NazarHome locale={locale} />;
-  return <>
-    <Attention locale={locale} initial={attention} />
-    <BoardView key={`${board.id}:${board.version}`} heading="h1" locale={locale} board={board} datasets={datasets}
-      tabs={<Link className="btn small" href={`/${locale}?view=zones`}>{boardCopy[locale].zones}</Link>} />
-  </>;
+  return <WorkspaceSelect locale={locale} ids={me ? me.workspaces.filter(isWorkspace) : workspaceIds} user={account.username} home={me?.home_workspace ? { id: me.home_workspace, board: me.home_dashboard } : null} />;
 }

@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import datasets, priority, sources
+from . import datasets, metrics, priority, sources
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
 from .board_templates import TEMPLATES, template
@@ -41,17 +41,26 @@ KEEP_VERSIONS = 50
 TRASH_DAYS = 30
 Short = Annotated[str, Field(max_length=60)]
 Viz = Literal[
-    "stat", "gauge", "line", "area", "stacked", "bars", "hbar", "donut", "treemap", "heatmap", "sankey", "table"
-]  # fmt: skip
-NEEDS_GROUPS = {"hbar": 1, "donut": 1, "treemap": 1, "heatmap": 2, "sankey": 2}
-OVER_TIME = {"line", "area", "stacked", "bars"}
+    "stat", "gauge", "line", "area", "stacked", "bars", "hbar", "donut", "treemap", "heatmap", "sankey", "table", "state", "map", "progress", "advice"]  # fmt: skip
+NEEDS_GROUPS = {
+    "state": 1,
+    "map": 1,
+    "progress": 1,
+    "hbar": 1,
+    "donut": 1,
+    "treemap": 1,
+    "heatmap": 2,
+    "sankey": 2,
+}
+OVER_TIME = {"line", "area", "stacked", "bars", "state"}
+Workspace = Literal["system", "blue", "red", "ai"]
 
 
 class Panel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: Annotated[str, Field(min_length=1, max_length=40)]
-    type: Literal["query", "source"] = "query"
+    type: Literal["query", "source", "metrics", "advice"] = "query"
     title: str | dict[Literal["uz", "ru", "en"], str]
     viz: Viz
     x: Annotated[int, Field(ge=0, le=23)] = 0
@@ -71,6 +80,14 @@ class Panel(BaseModel):
     all_time: bool = (
         False  # current state (open findings) rather than what happened in the window
     )
+    # Server metrics from Prometheus
+    series: (
+        Literal[
+            "traffic", "cpu_ram", "resources", "gpu", "servers",
+            "interfaces", "storage", "hardware", "services", "containers", "gpus",
+        ]
+        | None
+    ) = None  # fmt: skip
     # An external data source and its stored statement
     source_id: UUID | None = None
     statement: Annotated[str, Field(max_length=4000)] = ""
@@ -80,6 +97,8 @@ class Panel(BaseModel):
     critical: float | None = None
     good: Literal["up", "down"] | None = None
     pinned: bool = False
+    icon: Annotated[str, Field(pattern=r"^[a-z]{0,20}$")] = ""
+    tint: Literal["", "blue", "teal", "amber", "red", "purple", "green"] = ""
 
     @model_validator(mode="after")
     def shape(self):
@@ -96,6 +115,8 @@ class Panel(BaseModel):
             and len(self.by) < NEEDS_GROUPS.get(self.viz, 0)
         ):
             raise ValueError("groups")
+        if self.type == "metrics" and not self.series:
+            raise ValueError("series")
         if self.type == "source" and (not self.source_id or not self.statement.strip()):
             raise ValueError("source")
         return self
@@ -125,6 +146,7 @@ class BoardInput(BaseModel):
         list[Annotated[str, Field(min_length=1, max_length=30)]], Field(max_length=12)
     ] = []
     visibility: Literal["private", "org"] = "private"
+    workspace: Workspace = "system"
     layout: Annotated[list[Panel], Field(max_length=MAX_PANELS)] = []
     settings: Settings = Settings()
 
@@ -203,7 +225,7 @@ def upgrade(layout: list[dict]) -> list[dict]:
 def readable(member: Membership, layout: list[dict]) -> bool:
     """At least one panel's data must be open to this person."""
     return not layout or any(
-        p.get("type") == "source"
+        p.get("type") in ("source", "metrics", "advice")
         or (
             p.get("dataset") in datasets.DATASETS
             and member.can(datasets.DATASETS[p["dataset"]].module, "view")
@@ -212,7 +234,7 @@ def readable(member: Membership, layout: list[dict]) -> bool:
     )
 
 
-COLUMNS = """d.id, d.name, d.description, d.category, d.folder, d.tags, d.visibility, d.layout, d.settings, d.version,
+COLUMNS = """d.id, d.name, d.description, d.category, d.folder, d.tags, d.visibility, d.workspace, d.layout, d.settings, d.version,
     d.locked, d.archived_at, d.deleted_at, d.created_at, d.updated_at, d.created_by, o.username AS owner"""
 
 
@@ -290,6 +312,9 @@ class View(BaseModel):
         ]
         | None
     ) = None
+    workspace: Workspace | None = None
+    page: Annotated[int, Field(ge=0, le=1000)] = 0  # of table panels
+    size: Annotated[int, Field(ge=1, le=100)] | None = None
 
 
 class Preview(BaseModel):
@@ -300,12 +325,89 @@ class Preview(BaseModel):
     filters: Annotated[list[Filter], Field(max_length=30)] = []
 
 
+def metric_panel(member: Membership, panel: Panel, view: View) -> dict:
+    if not member.can("monitoring", "view") and not member.can("ai", "view"):
+        raise fail(403, "permission_denied", module="monitoring")
+    if member.units is not None:
+        raise fail(403, "scope_not_supported")
+    start, end = view.time.window()
+    skipped = [f.field for f in view.filters if f.enabled]
+    if panel.series == "servers" and panel.viz == "hbar":
+        rows = [
+            {"k": [r["name"]], "v": r["cpu"]}
+            for r in metrics.load(member)
+            if r["cpu"] is not None
+        ][: panel.limit]
+        return {
+            "kind": "chart", "rows": rows, "total": None, "records": len(rows), "from": start, "to": end,
+            "ignored": skipped, "took_ms": 0, "latest": end if rows else None,
+        }  # fmt: skip
+    if panel.series == "resources" and panel.viz in ("hbar", "progress"):
+        # The latest value of each resource, in a fixed order; what nobody exports is simply not listed.
+        latest = {
+            r["k"]: r["v"]
+            for r in metrics.series(
+                member, "resources", end.timestamp() - 600, end.timestamp(), 60
+            )
+            if r["v"] is not None
+        }
+        rows = [
+            {"k": [name], "v": latest.get(name)}
+            for name in ("GPU", "CPU", "RAM", "VRAM")
+        ]
+        return {
+            "kind": "chart", "rows": rows, "total": None, "records": len(latest), "from": start, "to": end,
+            "ignored": skipped, "took_ms": 0, "latest": end,
+        }  # fmt: skip
+    if panel.series == "servers" or panel.series in metrics.TABLES:
+        if panel.series == "servers":
+            columns = [
+                "server.name",
+                "server.cpu",
+                "server.memory",
+                "server.disk",
+                "status",
+            ]
+            rows = [
+                {
+                    "_id": r["instance"], "server.name": r["name"], "server.cpu": r["cpu"], "server.memory": r["memory"],
+                    "server.disk": r["disk"], "status": "online" if r["up"] else "offline",
+                }
+                for r in metrics.load(member)
+            ]  # fmt: skip
+        else:
+            columns, rows = metrics.table(member, panel.series, 100)
+        return {
+            "kind": "table", "columns": columns, "rows": rows, "total": len(rows),
+            "from": start, "to": end, "ignored": skipped, "took_ms": 0,
+        }  # fmt: skip
+    # Whole steps, so that samples of two refreshes land on the same places.
+    step = int(max(datasets.bucket_seconds(start, end, 120), 30))
+    rows = metrics.series(
+        member,
+        panel.series,
+        start.timestamp() // step * step,
+        end.timestamp() // step * step,
+        step,
+    )
+    points = [{**r, "t": datetime.fromtimestamp(r["t"], UTC)} for r in rows]
+    values = [r["v"] for r in rows if r["v"] is not None]
+    return {
+        "kind": "chart", "rows": points, "total": values[-1] if values else None, "records": len(values), "from": start, "to": end,
+        "bucket": step, "ignored": skipped, "took_ms": 0, "latest": points[-1]["t"] if points else None,
+    }  # fmt: skip
+
+
 def panel_data(member: Membership, panel: Panel, view: View) -> dict:
     if panel.type == "source":
         return {
             "kind": "source",
             **sources.run_saved(member, panel.source_id, panel.statement),
         }
+    if panel.type == "advice":
+        return {"kind": "advice", **ranked(member, view.workspace, 6)}
+    if panel.type == "metrics":
+        return metric_panel(member, panel, view)
     time = view.time
     if panel.all_time:
         now = datetime.now(UTC)
@@ -313,7 +415,7 @@ def panel_data(member: Membership, panel: Panel, view: View) -> dict:
     if panel.viz == "table":
         got = datasets.search(
             member, datasets.Query(dataset=panel.dataset, query=panel.query, filters=view.filters, time=time),
-            panel.columns, panel.sort, not panel.ascending, panel.limit, 0, lenient=True,
+            panel.columns, panel.sort, not panel.ascending, view.size or panel.limit, view.page * (view.size or panel.limit), lenient=True,
         )  # fmt: skip
         return {"kind": "table", **got}
     got = datasets.aggregate(
@@ -462,6 +564,7 @@ Section = Literal[
 def library(
     member: Member,
     section: Section = "all",
+    workspace: Workspace | None = None,
     q: str = Param("", max_length=100),
     category: str = Param("", max_length=40),
     folder: str = Param("", max_length=80),
@@ -506,6 +609,12 @@ def library(
             }
             for t in (template(key) for key in TEMPLATES)
             if readable(member, t["layout"])
+        ]
+    if workspace:
+        boards = [
+            b
+            for b in boards
+            if workspace in (b.get("workspaces") or [b.get("workspace")])
         ]
     rank(member, boards)
     now = datetime.now(UTC)
@@ -567,16 +676,20 @@ def library(
     }
 
 
-@router.get("/attention")
-def attention(member: Member, limit: int = Param(5, ge=1, le=10)) -> dict:
-    """The command centre: the few problems to look at first and the dashboard that shows each."""
+def ranked(member: Membership, workspace: str | None, limit: int) -> dict:
+    """The few problems to look at first and the dashboard that shows each, for one workspace or for all."""
     boards = [
         t for t in (template(key) for key in TEMPLATES) if readable(member, t["layout"])
     ]
+    if workspace:
+        boards = [
+            b for b in boards if workspace in b["workspaces"] and not b["overview"]
+        ]
     now, items, seen = datetime.now(UTC), [], set()
-    # Specific dashboards first: "Executive" repeats what the others already say.
+    # Specific dashboards first: an overview repeats what the others already say.
     for board in sorted(
-        rank(member, boards), key=lambda b: (-b["priority"]["score"], len(b["signals"]))
+        rank(member, boards),
+        key=lambda b: (-b["priority"]["score"], b["overview"], len(b["signals"])),
     ):
         got = board["priority"]
         main = board["signals"][0]
@@ -599,15 +712,24 @@ def attention(member: Member, limit: int = Param(5, ge=1, le=10)) -> dict:
         )
         if len(items) == limit:
             break
-    checked = {s for b in boards for s in b["signals"]}
-    unavailable = sorted({s for b in boards for s in b["priority"]["unavailable"]})
     return {
         "items": items,
-        "checked": sorted(checked),
-        "unavailable": unavailable,
+        "checked": sorted({s for b in boards for s in b["signals"]}),
+        "unavailable": sorted(
+            {s for b in boards for s in b["priority"]["unavailable"]}
+        ),
         "generated_at": now,
         "method": "rules",
     }
+
+
+@router.get("/attention")
+def attention(
+    member: Member,
+    workspace: Workspace | None = None,
+    limit: int = Param(5, ge=1, le=10),
+) -> dict:
+    return ranked(member, workspace, limit)
 
 
 @router.get("/priority/weights")
@@ -663,8 +785,10 @@ def get_board(board_id: str, member: Member) -> dict:
 
 @router.post("/{board_id}/panels/data")
 def board_data(board_id: str, payload: View, member: Member) -> dict:
+    board = load(member, board_id)
+    payload.workspace = payload.workspace or board["workspace"]
     return {
-        "panels": draw(member, load(member, board_id)["layout"], payload),
+        "panels": draw(member, board["layout"], payload),
         "at": datetime.now(UTC),
     }
 
@@ -697,9 +821,9 @@ def create_board(payload: BoardInput, member: Member) -> dict:
             raise fail(409, "too_many")
         c.execute(
             """INSERT INTO custom_dashboards (org_id, id, name, description, category, folder, tags, visibility,
-                   created_by, layout, settings) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   created_by, layout, settings, workspace) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (member.org_id, new, payload.name, payload.description, payload.category, payload.folder, payload.tags,
-             payload.visibility, member.actor_id, Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json()))),
+             payload.visibility, member.actor_id, Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json())), payload.workspace),
         )  # fmt: skip
 
     database(work)
@@ -716,6 +840,7 @@ class Copy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, Field(min_length=1, max_length=120)]
+    workspace: Workspace | None = None
 
 
 @router.post("/{board_id}/copy", status_code=201)
@@ -728,14 +853,14 @@ def copy_board(board_id: str, payload: Copy, member: Member) -> dict:
     mine = [
         p
         for p in layout
-        if p.type == "source" or member.can(datasets.DATASETS[p.dataset].module, "view")
+        if p.type != "query" or member.can(datasets.DATASETS[p.dataset].module, "view")
     ]
     check_sources(member, mine, row["layout"])
     new = uuid4()
     database(
         lambda c: c.execute(
-            """INSERT INTO custom_dashboards (org_id, id, name, description, category, visibility, created_by, layout, settings)
-               VALUES (%s, %s, %s, %s, %s, 'private', %s, %s, %s)""",
+            """INSERT INTO custom_dashboards (org_id, id, name, description, category, visibility, created_by, layout, settings, workspace)
+               VALUES (%s, %s, %s, %s, %s, 'private', %s, %s, %s, %s)""",
             (
                 member.org_id,
                 new,
@@ -745,6 +870,7 @@ def copy_board(board_id: str, payload: Copy, member: Member) -> dict:
                 member.actor_id,
                 Jsonb(dump(mine)),
                 Jsonb(row["settings"]),
+                payload.workspace or row["workspace"],
             ),
         )  # fmt: skip
     )
@@ -797,10 +923,10 @@ def update_board(board_id: str, payload: BoardUpdate, member: Member) -> dict:
         )
         c.execute(
             """UPDATE custom_dashboards SET name = %s, description = %s, category = %s, folder = %s, tags = %s,
-                      visibility = %s, layout = %s, settings = %s, locked = %s, version = version + 1, updated_at = now()
+                      visibility = %s, layout = %s, settings = %s, locked = %s, workspace = %s, version = version + 1, updated_at = now()
                WHERE org_id = %s AND id = %s""",
             (payload.name, payload.description, payload.category, payload.folder, payload.tags, payload.visibility,
-             Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json())), payload.locked,
+             Jsonb(dump(payload.layout)), Jsonb(json.loads(payload.settings.model_dump_json())), payload.locked, payload.workspace,
              member.org_id, current["id"]),
         )  # fmt: skip
 
@@ -906,6 +1032,7 @@ class Import(BaseModel):
     name: str | dict[Literal["uz", "ru", "en"], str]
     description: str | dict[Literal["uz", "ru", "en"], str] = ""
     category: str = "custom"
+    workspace: Workspace = "system"
     tags: list[str] = []
     settings: Settings = Settings()
     layout: Annotated[list[Panel], Field(max_length=MAX_PANELS)]
@@ -918,7 +1045,7 @@ def import_board(payload: Import, member: Member) -> dict:
         board = BoardInput(
             name=first(payload.name), description=first(payload.description),
             category=payload.category if re.fullmatch(r"[a-z_-]{2,40}", payload.category) else "custom",
-            tags=payload.tags, settings=payload.settings, layout=payload.layout,
+            tags=payload.tags, settings=payload.settings, layout=payload.layout, workspace=payload.workspace,
         )  # fmt: skip
     except ValidationError as error:
         raise fail(422, "bad_file") from error

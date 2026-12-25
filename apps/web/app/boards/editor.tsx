@@ -13,15 +13,15 @@ import { words, type Board, type Datasets, type MetricOp, type Panel, type Panel
 import { view } from "./view-state";
 
 const ROW = 26, GAP = 8;
-const VIZ: Viz[] = ["stat", "gauge", "bars", "line", "area", "stacked", "hbar", "donut", "treemap", "heatmap", "sankey", "table"];
-const GROUPS: Partial<Record<Viz, number>> = { hbar: 1, donut: 1, treemap: 1, heatmap: 2, sankey: 2 };
-const OPS: MetricOp[] = ["count", "unique", "sum", "avg", "min", "max", "median", "p95", "percent", "rate"];
+const VIZ: Viz[] = ["stat", "gauge", "bars", "line", "area", "stacked", "hbar", "donut", "treemap", "heatmap", "sankey", "map", "state", "progress", "table"];
+const GROUPS: Partial<Record<Viz, number>> = { hbar: 1, donut: 1, treemap: 1, heatmap: 2, sankey: 2, map: 1, state: 1, progress: 1 };
+const OPS: MetricOp[] = ["count", "unique", "sum", "avg", "min", "max", "median", "p95", "latency", "percent", "rate"];
 type Source = { id: string; name: string; kind: string };
 type Version = { version: number; name: string; saved_by: string; saved_at: string; panels: number };
 
 /** Drag, resize and configure panels. Everything also works from the keyboard. */
-export function Editor({ locale, board, datasets, data: first, onClose }: {
-  locale: Locale; board: Board; datasets: Datasets; data: Record<string, PanelData>; onClose: (saved: boolean) => void;
+export function Editor({ locale, board, datasets, data: first, adding = false, onClose }: {
+  locale: Locale; board: Board; datasets: Datasets; data: Record<string, PanelData>; adding?: boolean; onClose: (saved: boolean) => void;
 }) {
   const t = boardCopy[locale];
   const [name, setName] = useState(words(board.name, locale));
@@ -79,16 +79,18 @@ export function Editor({ locale, board, datasets, data: first, onClose }: {
   };
   const add = () => {
     const id = `p${Date.now().toString(36)}`;
-    const dataset = datasets.datasets[0]?.key ?? "events";
+    const dataset = (datasets.datasets.find((d) => d.workspaces.includes(board.workspace ?? "system")) ?? datasets.datasets[0])?.key ?? "events";
     commit([...layout, { id, type: "query", title: t.newName, viz: "stat", dataset, query: "", metric: { op: "count" }, by: [], limit: 10, x: 0, y: rowsOf(layout), w: 8, h: 8 }]);
     setChosen(id);
   };
+  const once = useRef(adding);
+  useEffect(() => { if (once.current) { once.current = false; add(); } }); // opened with "+ Panel"
   const save = async () => {
     setState("saving"); setError(null);
     try {
       await nz(`/dashboards/${board.id}`, { method: "PUT", body: {
         name: name.trim() || t.newName, description: words(board.description, locale), category: board.category, folder: board.folder, tags: board.tags,
-        visibility: org ? "org" : "private", locked: board.locked ?? false, version: board.version, layout, settings: board.settings,
+        visibility: org ? "org" : "private", workspace: board.workspace ?? "system", locked: board.locked ?? false, version: board.version, layout, settings: board.settings,
       } });
       onClose(true);
     } catch (e) { setState("idle"); setError(e instanceof NzError ? { code: e.code, detail: e.detail.detail } : { code: "error" }); }
@@ -123,7 +125,7 @@ export function Editor({ locale, board, datasets, data: first, onClose }: {
             <span className="nz-size" aria-hidden="true" onPointerDown={(e) => down(e, p, "size")} onPointerMove={move} onPointerUp={up} />
           </div>)}
         </div>
-        {panel && <Settings key={panel.id} locale={locale} panel={panel} datasets={datasets} onChange={change} onData={(d) => { setData((old) => ({ ...old, [panel.id]: d })); setNow(Date.now()); }} onClose={() => setChosen(null)} />}
+        {panel && <Settings key={panel.id} ws={board.workspace ?? "system"} locale={locale} panel={panel} datasets={datasets} onChange={change} onData={(d) => { setData((old) => ({ ...old, [panel.id]: d })); setNow(Date.now()); }} onClose={() => setChosen(null)} />}
       </div>
     </div>
   );
@@ -138,8 +140,8 @@ function Versions({ locale, board, onRestored }: { locale: Locale; board: Board;
       <button type="button" className="btn small" onClick={() => void nz(`/dashboards/${board.id}/versions/${v.version}/restore`, { method: "POST" }).then(onRestored)}>{t.restoreVersion}</button></li>)}</ul>}</Popover>;
 }
 
-function Settings({ locale, panel, datasets, onChange, onData, onClose }: {
-  locale: Locale; panel: Panel; datasets: Datasets; onChange: (next: Partial<Panel>) => void; onData: (data: PanelData) => void; onClose: () => void;
+function Settings({ locale, ws, panel, datasets, onChange, onData, onClose }: {
+  locale: Locale; ws: string; panel: Panel; datasets: Datasets; onChange: (next: Partial<Panel>) => void; onData: (data: PanelData) => void; onClose: () => void;
 }) {
   const t = boardCopy[locale];
   const [title, setTitle] = useState(words(panel.title, locale));
@@ -176,14 +178,14 @@ function Settings({ locale, panel, datasets, onChange, onData, onClose }: {
     <aside className="nz-settings" aria-label={t.panelSettings}>
       <header><h3>{t.panelSettings}</h3><button type="button" className="icon-btn" onClick={onClose} aria-label={t.done}><Icon name="close" size={16} /></button></header>
       <label>{t.panelTitle}<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={() => { if (title.trim() && title !== words(panel.title, locale)) onChange({ title: title.trim() }); }} /></label>
-      {sources && sources.length > 0 && <label>{t.source}<select value={panel.type} onChange={(e) => onChange(e.target.value === "source" ? { type: "source", source_id: sources[0].id, statement: panel.statement || "SELECT 1", viz: "table" } : { type: "query" })}><option value="query">{t.builtin}</option><option value="source">{t.external}</option></select></label>}
-      {panel.type === "source" ? <>
+      {sources && sources.length > 0 && panel.type !== "metrics" && panel.type !== "advice" && <label>{t.source}<select value={panel.type} onChange={(e) => onChange(e.target.value === "source" ? { type: "source", source_id: sources[0].id, statement: panel.statement || "SELECT 1", viz: "table" } : { type: "query" })}><option value="query">{t.builtin}</option><option value="source">{t.external}</option></select></label>}
+      {panel.type === "metrics" || panel.type === "advice" ? <p className="muted">{panel.type === "metrics" ? "Prometheus" : t.attention.rules}</p> : panel.type === "source" ? <>
         <label>{t.external}<select value={panel.source_id ?? ""} onChange={(e) => onChange({ source_id: e.target.value })}>{sources?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>{t.statement}<textarea rows={6} className="mono" value={statement} onChange={(e) => setStatement(e.target.value)} onBlur={() => statement !== panel.statement && onChange({ statement })} /></label>
       </> : <>
-        <label>{t.dataset}<select value={panel.dataset} onChange={(e) => { const next = datasets.datasets.find((d) => d.key === e.target.value)!; onChange({ dataset: next.key, by: next.fields.filter((f) => f.group).slice(0, need).map((f) => f.name), metric: { op: "count" }, columns: next.columns, sort: null }); }}>{datasets.datasets.map((d) => <option key={d.key} value={d.key}>{t.datasets[d.key]}</option>)}</select></label>
+        <label>{t.dataset}<select value={panel.dataset} onChange={(e) => { const next = datasets.datasets.find((d) => d.key === e.target.value)!; onChange({ dataset: next.key, by: next.fields.filter((f) => f.group).slice(0, need).map((f) => f.name), metric: { op: "count" }, columns: next.columns, sort: null }); }}>{datasets.datasets.filter((d) => d.workspaces.includes(ws) || d.key === panel.dataset).map((d) => <option key={d.key} value={d.key}>{t.datasets[d.key]}</option>)}</select></label>
         <label>{t.query}<textarea rows={3} className="mono" spellCheck={false} placeholder={t.queryHint} value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => query !== panel.query && onChange({ query })} /></label>
-        <fieldset><legend>{t.viz}</legend><div className="nz-vizs">{VIZ.filter((v) => info?.time || !["bars", "line", "area", "stacked"].includes(v)).map((v) => <button key={v} type="button" aria-pressed={panel.viz === v} onClick={() => viz(v)}>{t.vizs[v]}</button>)}</div></fieldset>
+        <fieldset><legend>{t.viz}</legend><div className="nz-vizs">{VIZ.filter((v) => info?.time || !["bars", "line", "area", "stacked", "state"].includes(v)).map((v) => <button key={v} type="button" aria-pressed={panel.viz === v} onClick={() => viz(v)}>{t.vizs[v]}</button>)}</div></fieldset>
         {panel.viz === "table" ? <fieldset><legend>{t.columns}</legend><div className="nz-checks">{info?.fields.map((f) => <label key={f.name}><input type="checkbox" checked={panel.columns?.includes(f.name) ?? false} onChange={(e) => onChange({ columns: e.target.checked ? [...(panel.columns ?? []), f.name].slice(0, 20) : (panel.columns ?? []).filter((c) => c !== f.name) })} />{fieldLabel(f.name, locale)}</label>)}</div></fieldset> : <>
           <label>{t.metric}<select value={op} onChange={(e) => { const next = e.target.value as MetricOp; const f = info?.fields.find((x) => (next === "percent" ? x.type === "bool" : next === "unique" ? x.group : x.type === "number")); onChange({ metric: { op: next, field: ["count", "rate"].includes(next) ? null : f?.name ?? null } }); }}>
             {OPS.filter((o) => ["count", "rate"].includes(o) || info?.fields.some((x) => (o === "percent" ? x.type === "bool" : o === "unique" ? x.group : x.type === "number"))).map((o) => <option key={o} value={o}>{t.metrics[o]}</option>)}</select></label>

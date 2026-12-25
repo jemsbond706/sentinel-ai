@@ -354,6 +354,35 @@ def get_vulnerability(vulnerability_id: UUID, member: Member):
     }
 
 
+class AssigneeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str | None = Field(default=None, max_length=64)
+
+
+@router.put("/{vulnerability_id}/assignee", status_code=204)
+def assign(vulnerability_id: UUID, payload: AssigneeInput, member: Admin) -> None:
+    """Name who has to fix the finding. Only people of the same organization can be named."""
+    with connect_postgres() as connection:
+        person = None
+        if payload.username:
+            row = connection.execute(
+                """SELECT a.id FROM local_accounts a JOIN memberships m ON m.account_id = a.id
+                   WHERE m.org_id = %s AND a.username = %s AND NOT a.disabled""",
+                (member.org_id, payload.username),
+            ).fetchone()
+            if not row:
+                raise problem(422, "unknown_person")
+            person = row[0]
+        changed = connection.execute(
+            "UPDATE vulnerabilities SET assignee_id = %s, updated_at = now() WHERE org_id = %s AND id = %s",
+            (person, member.org_id, vulnerability_id),
+        ).rowcount
+        if not changed:
+            raise HTTPException(404, "Vulnerability not found")
+        event(connection, member, vulnerability_id, "assigned", payload.username or "-")
+
+
 @router.post("/{vulnerability_id}/status")
 def change_status(vulnerability_id: UUID, payload: StatusInput, member: Admin):
     now = datetime.now(UTC)

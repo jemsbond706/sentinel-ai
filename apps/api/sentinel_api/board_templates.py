@@ -107,8 +107,281 @@ def _attacks(box, **extra):
     )
 
 
+def _m(title, box, series, viz, **extra) -> dict:
+    """A panel over the organization's own Prometheus."""
+    x, y, w, h = box
+    return {
+        "type": "metrics",
+        "title": title,
+        "series": series,
+        "viz": viz,
+        "x": x,
+        "y": y,
+        "w": w,
+        "h": h,
+        **extra,
+    }
+
+
+def _advice(box) -> dict:
+    x, y, w, h = box
+    return {
+        "type": "advice",
+        "title": T("AI tavsiyalari", "AI recommendations", "Рекомендации AI"),
+        "viz": "advice",
+        "x": x,
+        "y": y,
+        "w": w,
+        "h": h,
+    }
+
+
+def _five(*items) -> list[dict]:
+    """The five figures at the top of a workspace: (panel without a place)."""
+    widths = (5, 5, 5, 5, 4)
+    return [
+        {**p, "x": sum(widths[:i]), "y": 0, "w": widths[i], "h": 3}
+        for i, p in enumerate(items)
+    ]
+
+
+def _s(title, dataset, query="", metric="count", field=None, **extra) -> dict:
+    return _p(title, (0, 0, 4, 4), dataset, "stat", query, metric, field, **extra)
+
+
+ACTIVE_ALERTS = T("Faol alertlar", "Active alerts", "Активные оповещения")
+TRAFFIC = T("Tarmoq trafigi", "Network traffic", "Сетевой трафик")
+CPU_RAM = T("CPU va RAM", "CPU and RAM", "CPU и RAM")
+LOAD = T("Server yuklamasi", "Server load", "Загрузка серверов")
+CRITICAL = T("Kritik", "Critical", "Критические")
+AI_TIME = T("AI javob vaqti", "AI response time", "Время ответа AI")
+
 # key -> (title, description, category, signals (first is the main one), panels)
 TEMPLATES: dict[str, tuple[dict, dict, str, list[str], list[dict]]] = {
+    "system-main": (
+        T("Tizim monitoringi", "System monitoring", "Мониторинг систем"),
+        T("Qurilmalar, tarmoq va serverlar bitta ekranda", "Devices, network and servers on one screen", "Устройства, сеть и серверы на одном экране"),
+        "infrastructure",
+        ["availability", "vpn", "logs"],
+        [
+            *_five(
+                _s(T("Qurilmalar", "Devices", "Устройства"), "assets", icon="layers", tint="blue"),
+                _s(T("Online", "Online", "В сети"), "assets", "status:online", **UP, icon="monitor", tint="teal"),
+                _s(T("Offline", "Offline", "Не в сети"), "assets", "status:offline", good="down", warn=1, critical=3, icon="alert", tint="amber"),
+                _s(T("VPN", "VPN", "VPN"), "tunnels", "", "percent", "tunnel.up", unit="ratio", all_time=True, good="up", warn=100, icon="shieldalert", tint="red"),
+                _s(T("Uzluksizlik", "Uptime", "Доступность"), "availability", "", "percent", "device.up", good="up", unit="%", warn=99, critical=95, icon="activity", tint="blue"),
+            ),
+            _m(TRAFFIC, (0, 3, 14, 7), "traffic", "area", unit="bps"),
+            _p(T("Filiallar holati", "Branch status", "Состояние филиалов"), (14, 3, 10, 7), "availability", "state", "", "percent", "device.up", by=["site"], over=True, limit=8, ascending=True, unit="%"),
+            _m(CPU_RAM, (0, 10, 14, 7), "cpu_ram", "area", unit="%"),
+            _m(LOAD, (14, 10, 10, 7), "servers", "hbar", unit="%"),
+            _p(ACTIVE_ALERTS, (0, 17, 24, 7), "alerts", "table", "status:(open OR acknowledged)", columns=["time", "severity", "device.name", "alert.event", "status"], sort="time", limit=10, all_time=True),
+        ],
+    ),
+    "blue-main": (
+        T("SOC", "SOC", "SOC"),
+        T("Hodisalar, alertlar va incidentlar bitta ekranda", "Events, alerts and incidents on one screen", "События, оповещения и инциденты на одном экране"),
+        "soc",
+        ["attack", "incident"],
+        [
+            *_five(
+                _s(T("Hodisalar", "Events", "События"), "events", icon="layers", tint="blue"),
+                _s(T("Alertlar", "Alerts", "Оповещения"), "soc_alerts", **BAD, icon="bell", tint="teal"),
+                _s(T("Incidentlar", "Incidents", "Инциденты"), "incidents", "incident.active:true", **NOW, warn=1, icon="alert", tint="amber"),
+                _s(CRITICAL, "incidents", "incident.active:true AND severity:critical", **NOW, critical=1, icon="shieldalert", tint="red"),
+                _s(T("Tahlilda", "Investigating", "В работе"), "incidents", "status:investigating", **NOW, icon="search", tint="blue"),
+            ),
+            _p(T("Hodisalar dinamikasi", "Events over time", "Динамика событий"), (0, 3, 14, 7), "events", "bars", "", by=["severity"], over=True, limit=5),
+            _advice((14, 3, 10, 7)),
+            _p(T("Trafik geografiyasi", "Traffic geography", "География трафика"), (0, 10, 14, 7), "events", "map", ATT, by=["source.country"], limit=60),
+            _p(T("Top manbalar", "Top sources", "Топ источников"), (14, 10, 10, 7), "events", "hbar", ATT, by=["source.ip"], limit=5),
+            _p(ACTIVE_ALERTS, (0, 17, 24, 7), "soc_alerts", "table", "", columns=["time", "severity", "device.name", "event.name", "source.ip", "alert.events", "alert.state"], sort="severity", limit=10),
+        ],
+    ),
+    "red-main": (
+        T("Xavfsizlik auditlari", "Security audits", "Аудиты безопасности"),
+        T("Auditlar, topilmalar va tuzatish rejasi", "Audits, findings and the remediation plan", "Аудиты, находки и план устранения"),
+        "risk",
+        ["vuln", "overdue"],
+        [
+            *_five(
+                _s(T("Auditlar", "Audits", "Аудиты"), "audits", all_time=True, icon="clipboard", tint="red"),
+                _s(T("Ochiq topilmalar", "Open findings", "Открытые находки"), "vulnerabilities", "finding.active:true", **NOW, warn=1, icon="search", tint="blue"),
+                _s(CRITICAL, "vulnerabilities", "finding.active:true AND severity:critical", **NOW, critical=1, icon="shieldalert", tint="red"),
+                _s(T("Tuzatildi", "Fixed", "Устранено"), "vulnerabilities", "status:fixed", all_time=True, good="up", icon="check", tint="green"),
+                _s(T("Muddati o‘tgan", "Overdue", "Просрочено"), "vulnerabilities", "finding.overdue:true", **NOW, critical=1, icon="clock", tint="amber"),
+            ),
+            _p(T("Topilmalar dinamikasi", "Findings over time", "Динамика находок"), (0, 3, 14, 7), "vulnerabilities", "bars", "", by=["severity"], over=True, limit=5),
+            _p(T("Xavf darajasi", "Risk level", "Уровень риска"), (14, 3, 10, 7), "vulnerabilities", "donut", "finding.active:true", by=["severity"], all_time=True),
+            _p(T("Auditlar bajarilishi", "Audit completion", "Выполнение аудитов"), (0, 10, 14, 7), "audits", "progress", "", "percent", "audit.done", by=["audit.kind"], all_time=True, unit="%"),
+            _advice((14, 10, 10, 7)),
+            _p(T("Tuzatish rejasi", "Remediation plan", "План устранения"), (0, 17, 24, 7), "vulnerabilities", "table", "finding.active:true", columns=["device.name", "finding.title", "severity", "finding.assignee", "finding.due", "status"], sort="severity", limit=10, all_time=True),
+        ],
+    ),
+    "ai-main": (
+        T("AI markazi", "AI center", "Центр AI"),
+        T("Modellar, agentlar va so‘rovlar bitta ekranda", "Models, agents and requests on one screen", "Модели, агенты и запросы на одном экране"),
+        "ai",
+        ["ai_errors", "ai_threats", "ai_agents"],
+        [
+            *_five(
+                _s(T("Modellar", "Models", "Модели"), "ai_models", icon="layers", tint="purple"),
+                _s(T("Faol agentlar", "Active agents", "Активные агенты"), "ai_agents", "status:approved", icon="bot", tint="teal"),
+                _s(T("So‘rovlar", "Requests", "Запросы"), "ai_requests", icon="chat", tint="amber"),
+                _s(T("Javob vaqti", "Response time", "Время ответа"), "ai_requests", "", "avg", "ai.duration", unit="ms", good="down", icon="bolt", tint="red"),
+                _m(T("GPU", "GPU", "GPU"), (0, 0, 4, 4), "gpu", "stat", unit="%", icon="cpu", tint="purple"),
+            ),
+            _p(T("So‘rovlar dinamikasi", "Requests over time", "Динамика запросов"), (0, 3, 14, 7), "ai_requests", "bars", "", by=["ai.outcome"], over=True, limit=2),
+            _m(T("Resurslar", "Resources", "Ресурсы"), (14, 3, 10, 7), "resources",
+                "progress", unit="%"),
+            _p(AI_TIME, (0, 10, 14, 7), "ai_requests", "line", "ai.ok:true", "latency", "ai.duration", over=True, unit="ms"),
+            _p(T("Agentlar holati", "Agent status", "Состояние агентов"), (14, 10, 10, 7), "ai_agents", "table", "", columns=["agent.name", "status", "ai.requests", "agent.last"], sort="ai.requests", limit=20),
+            _p(T("AI modellari", "AI models", "Модели AI"), (0, 17, 24, 7), "ai_models", "table", "", columns=["ai.model", "ai.origin", "ai.requests", "ai.duration", "ai.outcome"], sort="ai.requests", limit=10),
+        ],
+    ),
+    "ai-performance": (
+        T("Model samaradorligi", "Model performance", "Производительность моделей"),
+        T("Javob vaqti, tokenlar va xatolar", "Response time, tokens and errors", "Время ответа, токены и ошибки"),
+        "ai",
+        ["ai_errors"],
+        [
+            *_five(
+                _s(T("So‘rovlar", "Requests", "Запросы"), "ai_requests"),
+                _s(T("Muvaffaqiyat", "Success rate", "Успешность"), "ai_requests", "", "percent", "ai.ok", unit="%", good="up", warn=95, critical=80),
+                _s(T("Xatolar", "Errors", "Ошибки"), "ai_requests", "ai.outcome:error", good="down", warn=1),
+                _s(T("P95 javob vaqti", "P95 response time", "P95 времени ответа"), "ai_requests", "", "p95", "ai.duration", unit="ms", good="down"),
+                _s(T("Tokenlar", "Tokens", "Токены"), "ai_requests", "", "sum", "ai.tokens"),
+            ),
+            _p(AI_TIME, (0, 3, 14, 7), "ai_requests", "line", "ai.ok:true", "latency", "ai.duration", over=True, unit="ms"),
+            _p(T("Model bo‘yicha o‘rtacha vaqt", "Average time by model", "Среднее время по моделям"), (14, 3, 10, 7), "ai_requests", "hbar", "ai.ok:true", "avg", "ai.duration", by=["ai.model"], limit=8, unit="ms"),
+            _p(T("Tokenlar vaqt bo‘yicha", "Tokens over time", "Токены по времени"), (0, 10, 14, 7), "ai_requests", "area", "", "sum", "ai.tokens", over=True),
+            _p(T("Xato sabablari", "Error reasons", "Причины ошибок"), (14, 10, 10, 7), "ai_requests", "hbar", "ai.outcome:error", by=["ai.error"], limit=8),
+        ],
+    ),
+    "ai-requests": (
+        T("AI so‘rovlari", "AI requests", "Запросы AI"),
+        T("Kim, qaysi model va qanday natija. Matnlar saqlanmaydi", "Who, which model and what outcome. Texts are not stored", "Кто, какая модель и результат. Тексты не хранятся"),
+        "ai",
+        ["ai_errors"],
+        [
+            _p(T("So‘rovlar dinamikasi", "Requests over time", "Динамика запросов"), (0, 0, 16, 8), "ai_requests", "bars", "", by=["ai.outcome"], over=True, limit=2),
+            _p(T("Foydalanuvchilar", "People", "Пользователи"), (16, 0, 8, 8), "ai_requests", "hbar", "", by=["user.name"], limit=8),
+            _p(T("So‘nggi so‘rovlar", "Latest requests", "Последние запросы"), (0, 8, 24, 12), "ai_requests", "table", "", columns=["time", "ai.model", "ai.operation", "ai.outcome", "ai.duration", "ai.tokens", "user.name"], sort="time", limit=20),
+        ],
+    ),
+    "ai-resources": (
+        T("Resurslar va GPU", "Resources and GPU", "Ресурсы и GPU"),
+        T("GPU, VRAM, CPU va RAM (Prometheus)", "GPU, VRAM, CPU and RAM (Prometheus)", "GPU, VRAM, CPU и RAM (Prometheus)"),
+        "ai",
+        ["ai_errors"],
+        [
+            _m(T("Resurslar", "Resources", "Ресурсы"), (0, 0, 16, 10), "resources", "line", unit="%"),
+            _m(LOAD, (16, 0, 8, 10), "servers", "hbar", unit="%"),
+            _m(T("GPU qurilmalari", "GPU devices", "Устройства GPU"), (0, 10, 12, 10), "gpus", "table"),
+            _m(T("Serverlar", "Servers", "Серверы"), (12, 10, 12, 10), "servers", "table"),
+        ],
+    ),
+    "ai-threats": (
+        T("AI himoyasi", "AI defense", "Защита AI"),
+        T("AI firewall aniqlagan tahdidlar", "Threats the AI firewall found", "Угрозы, найденные AI firewall"),
+        "ai",
+        ["ai_threats"],
+        [
+            _p(T("Tahdidlar dinamikasi", "Threats over time", "Динамика угроз"), (0, 0, 14, 8), "ai_events", "bars", "", by=["severity"], over=True, limit=4),
+            _p(T("Turlar", "Types", "Типы"), (14, 0, 10, 8), "ai_events", "hbar", "", by=["event.category"], limit=8),
+            _p(T("So‘nggi tahdidlar", "Latest threats", "Последние угрозы"), (0, 8, 24, 12), "ai_events", "table", "", columns=["time", "severity", "event.name", "event.category", "event.action", "status"], sort="time", limit=20),
+        ],
+    ),
+    "remediation": (
+        T("Tuzatish rejasi", "Remediation plan", "План устранения"),
+        T("Kim, nimani va qachongacha tuzatadi", "Who fixes what, and by when", "Кто, что и к какому сроку исправляет"),
+        "risk",
+        ["overdue"],
+        [
+            *_five(
+                _s(T("Muddati o‘tgan", "Overdue", "Просрочено"), "vulnerabilities", "finding.overdue:true", **NOW, critical=1),
+                _s(T("Mas’ulsiz", "No owner", "Без ответственного"), "vulnerabilities", "finding.active:true AND NOT finding.assignee:*", **NOW, warn=1),
+                _s(T("Jarayonda", "In progress", "В работе"), "vulnerabilities", "status:in_progress", all_time=True),
+                _s(T("Tuzatildi", "Fixed", "Устранено"), "vulnerabilities", "status:fixed", all_time=True, good="up"),
+                _s(T("Yopilgan ulush", "Closed share", "Доля закрытых"), "vulnerabilities", "", "percent", "finding.closed", all_time=True, unit="%", good="up"),
+            ),
+            _p(T("Mas’ullar bo‘yicha", "By owner", "По ответственным"), (0, 3, 12, 6), "vulnerabilities", "hbar", "finding.active:true", by=["finding.assignee"], limit=8, all_time=True),
+            _p(T("Qurilmalarda yopilgan ulush", "Closed share by asset", "Доля закрытых по устройствам"), (12, 3, 12, 6), "vulnerabilities", "progress", "", "percent", "finding.closed", by=["device.name"], limit=8, all_time=True, unit="%", ascending=True),
+            _p(T("Reja", "Plan", "План"), (0, 9, 24, 9), "vulnerabilities", "table", "finding.active:true", columns=["device.name", "finding.title", "severity", "finding.assignee", "finding.due", "status"], sort="finding.due", ascending=True, limit=20, all_time=True),
+        ],
+    ),
+    "ownership": (
+        T("Topilmalar mas’uliyati", "Finding ownership", "Ответственность за находки"),
+        T("Mas’uli yo‘q ochiq topilmalar", "Open findings nobody owns", "Открытые находки без ответственного"),
+        "risk",
+        ["unowned"],
+        [
+            _p(T("Mas’ulsiz, daraja bo‘yicha", "No owner, by severity", "Без ответственного, по уровню"), (0, 0, 8, 8), "vulnerabilities", "donut", "finding.active:true AND NOT finding.assignee:*", by=["severity"], all_time=True),
+            _p(T("Mas’ulsiz, qurilma bo‘yicha", "No owner, by asset", "Без ответственного, по устройствам"), (8, 0, 16, 8), "vulnerabilities", "hbar", "finding.active:true AND NOT finding.assignee:*", by=["device.name"], limit=8, all_time=True),
+            _p(T("Mas’ul kutayotgan topilmalar", "Findings waiting for an owner", "Находки, ждущие ответственного"), (0, 8, 24, 12), "vulnerabilities", "table", "finding.active:true AND NOT finding.assignee:*", columns=["severity", "device.name", "finding.title", "finding.due", "status"], sort="severity", limit=20, all_time=True),
+        ],
+    ),
+    "audits": (
+        T("Auditlar tarixi", "Audit history", "История аудитов"),
+        T("Pentest, nazorat auditi va veb skanerlar", "Pentests, control audits and web scans", "Пентесты, аудит контролей и веб-сканы"),
+        "risk",
+        ["vuln"],
+        [
+            _p(T("Turlari", "Types", "Типы"), (0, 0, 7, 8), "audits", "donut", "", by=["audit.kind"], all_time=True),
+            _p(T("Holati", "Status", "Статус"), (7, 0, 7, 8), "audits", "hbar", "", by=["status"], all_time=True, limit=8),
+            _p(T("Oylar bo‘yicha", "Over time", "По времени"), (14, 0, 10, 8), "audits", "bars", "", by=["audit.kind"], over=True, all_time=True, limit=3),
+            _p(T("Barcha auditlar", "All audits", "Все аудиты"), (0, 8, 24, 12), "audits", "table", "", columns=["time", "audit.kind", "audit.name", "status", "audit.lead", "audit.score"], sort="time", limit=20, all_time=True),
+        ],
+    ),
+    "servers": (
+        T("Serverlar", "Servers", "Серверы"),
+        T("CPU, RAM va disk (Prometheus)", "CPU, RAM and disk (Prometheus)", "CPU, RAM и диск (Prometheus)"),
+        "infrastructure",
+        ["availability"],
+        [
+            _m(CPU_RAM, (0, 0, 14, 9), "cpu_ram", "line", unit="%"),
+            _m(LOAD, (14, 0, 10, 9), "servers", "hbar", unit="%"),
+            _m(T("Barcha serverlar", "All servers", "Все серверы"), (0, 9, 24, 11), "servers", "table"),
+        ],
+    ),
+    "interfaces": (
+        T("Interfeyslar", "Interfaces", "Интерфейсы"),
+        T("Server interfeyslari: holat, tezlik va xatolar", "Server interfaces: state, rate and errors", "Интерфейсы серверов: состояние, скорость, ошибки"),
+        "network",
+        ["availability"],
+        [
+            _m(TRAFFIC, (0, 0, 24, 8), "traffic", "area", unit="bps"),
+            _m(T("Interfeyslar", "Interfaces", "Интерфейсы"), (0, 8, 24, 12), "interfaces", "table"),
+        ],
+    ),
+    "storage": (
+        T("Storage", "Storage", "Хранилище"),
+        T("Disklar bandligi va bo‘sh joy", "Disk usage and free space", "Заполнение дисков"),
+        "infrastructure",
+        ["availability"],
+        [_m(T("Storage", "Storage", "Хранилище"), (0, 0, 24, 18), "storage", "table")],
+    ),
+    "hardware": (
+        T("Hardware Health", "Hardware health", "Состояние оборудования"),
+        T("Sensorlar harorati", "Sensor temperatures", "Температура датчиков"),
+        "infrastructure",
+        ["availability"],
+        [_m(T("Hardware Health", "Hardware health", "Состояние оборудования"), (0, 0, 24, 18), "hardware", "table")],
+    ),
+    "services": (
+        T("Xizmatlar", "Services", "Службы"),
+        T("systemd xizmatlari holati", "systemd service state", "Состояние служб systemd"),
+        "infrastructure",
+        ["availability"],
+        [_m(T("Xizmatlar", "Services", "Службы"), (0, 0, 24, 18), "services", "table")],
+    ),
+    "containers": (
+        T("Containers", "Containers", "Контейнеры"),
+        T("Konteynerlar yuklamasi (cAdvisor)", "Container load (cAdvisor)", "Нагрузка контейнеров (cAdvisor)"),
+        "infrastructure",
+        ["availability"],
+        [_m(T("Containers", "Containers", "Контейнеры"), (0, 0, 24, 18), "containers", "table")],
+    ),
     "executive": (
         T("Rahbar uchun umumiy ko‘rinish", "Executive overview", "Обзор для руководителя"),
         T("Infratuzilma va xavfsizlik holati bitta ekranda", "Infrastructure and security on one screen", "Инфраструктура и безопасность на одном экране"),
@@ -275,6 +548,21 @@ TEMPLATES: dict[str, tuple[dict, dict, str, list[str], list[dict]]] = {
 }  # fmt: skip
 
 
+# Which workspaces offer each ready dashboard. The first one listed is its home.
+WORKSPACES: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(
+        ("system-main", "infrastructure", "network", "vpn", "servers", "interfaces", "storage", "hardware",
+         "services", "containers", "platform-health", "executive"), ("system",)),
+    **dict.fromkeys(
+        ("blue-main", "soc-overview", "attack-analytics", "threat-geography", "authentication", "incidents"), ("blue",)),
+    **dict.fromkeys(("red-main", "risk-findings", "remediation", "ownership", "audits"), ("red",)),
+    **dict.fromkeys(("ai-main", "ai-performance", "ai-requests", "ai-resources", "ai-threats"), ("ai",)),
+    "log-analytics": ("system", "blue"),
+}  # fmt: skip
+WORKSPACES["vpn"] = ("system", "blue")
+WORKSPACES["executive"] = ("system", "blue", "red")
+
+
 def template(key: str) -> dict | None:
     got = TEMPLATES.get(key)
     if not got:
@@ -286,6 +574,10 @@ def template(key: str) -> dict | None:
         "description": description,
         "category": category,
         "signals": signals,
+        "workspaces": list(WORKSPACES[key]),
+        "workspace": WORKSPACES[key][0],
+        "overview": key
+        in ("executive", "system-main", "blue-main", "red-main", "ai-main"),
         "layout": [{**p, "id": f"p{i}"} for i, p in enumerate(panels)],
         "settings": {"last": "24h", "refresh": 60},
     }

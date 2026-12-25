@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { loadDatasets } from "../../../boards/load";
+import { currentWorkspace, loadDatasets } from "../../../boards/load";
 import { Discover } from "../../../discover/Discover";
 import { isLocale } from "../../../messages";
 import { currentSession } from "../../../session";
@@ -11,8 +11,10 @@ export default async function DiscoverPage({ params, searchParams }: { params: P
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   const query = await searchParams;
   const one = (name: string) => (typeof query[name] === "string" ? (query[name] as string).slice(0, 2000) : undefined);
-  const meta = await loadDatasets();
+  const [all, ws] = await Promise.all([loadDatasets(), currentWorkspace(one("ws"))]);
+  // The workspace's own data sets; a link to another one still opens, if the person may read it.
+  const meta = { ...all, datasets: all.datasets.filter((d) => d.workspaces.includes(ws) || d.key === one("ds")) };
   if (!meta.datasets.length) return <div className="nz-state"><h1>Discover</h1><p>{boardCopy[locale].errors.permission_denied}</p></div>;
   // A link from another page opens its own query, not the one left on screen.
-  return <Discover key={`${one("ds")}|${one("q")}|${one("id")}`} locale={locale} meta={meta} start={{ ds: one("ds"), q: one("q"), id: one("id") }} />;
+  return <Discover key={`${ws}|${one("ds")}|${one("q")}|${one("id")}`} locale={locale} meta={meta} start={{ ds: one("ds"), q: one("q"), id: one("id") }} />;
 }

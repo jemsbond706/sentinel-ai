@@ -10,6 +10,7 @@ import type { Pick } from "../boards/options";
 import { download, Value } from "../boards/panel";
 import { FilterBar, Popover, TimeControl } from "../boards/toolbar";
 import type { Cell, ChartData, Datasets, FieldInfo, Panel } from "../boards/types";
+import { personalKey, useWorkspace } from "../shell/workspace-context";
 import { readView, useView, view } from "../boards/view-state";
 import type { Locale } from "../messages";
 import { isAbort, nz, NzError, nzRaw } from "../nz";
@@ -38,6 +39,7 @@ export function suggest(text: string, cursor: number, fields: FieldInfo[]): { fr
 export function Discover({ locale, meta, start }: { locale: Locale; meta: Datasets; start: { ds?: string; q?: string; id?: string } }) {
   const t = discoverCopy[locale], c = boardCopy[locale];
   const router = useRouter();
+  const context = useWorkspace(), viewKey = personalKey("view", context);
   const state = useView();
   const [ds, setDs] = useState(meta.datasets.some((d) => d.key === start.ds) ? start.ds! : meta.datasets[0]?.key ?? "");
   const info = meta.datasets.find((d) => d.key === ds)!;
@@ -58,7 +60,7 @@ export function Discover({ locale, meta, start }: { locale: Locale; meta: Datase
   const [hint, setHint] = useState<number | null>(null);
   const [typing, setTyping] = useState(false);
 
-  useEffect(() => { readView(); }, []);
+  useEffect(() => { readView(viewKey); }, [viewKey]);
   const zone = () => ({ ...view.get().time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   const body = useMemo(() => ({ dataset: ds, query, filters: state.filters.filter((f) => info.fields.some((x) => x.name === f.field)), columns, sort: sort.field, descending: sort.descending }), [ds, query, state.filters, columns, sort, info]);
   const key = JSON.stringify([body, state.time, offset]);

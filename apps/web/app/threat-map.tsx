@@ -286,9 +286,9 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
         </div>
         {demo && <p className="map-note" role="note">{t.demoNote}</p>}
         <dl className="map-counters">
-          <div><dt>{t.total}</dt><dd>{totals.total.toLocaleString(locale)}</dd></div>
-          {SEVERITIES.map((s) => <div key={s} className={`sev-${s}`}><dt>{t.severity[s]}</dt><dd>{totals[s].toLocaleString(locale)}</dd></div>)}
-          {!demo && totals.unlocated > 0 && <div><dt>{t.unlocated}</dt><dd>{totals.unlocated.toLocaleString(locale)}</dd></div>}
+          <div><dt>{t.total}</dt><dd>{totals.total.toLocaleString("en-US").replaceAll(",", " ")}</dd></div>
+          {SEVERITIES.map((s) => <div key={s} className={`sev-${s}`}><dt>{t.severity[s]}</dt><dd>{totals[s].toLocaleString("en-US").replaceAll(",", " ")}</dd></div>)}
+          {!demo && totals.unlocated > 0 && <div><dt>{t.unlocated}</dt><dd>{totals.unlocated.toLocaleString("en-US").replaceAll(",", " ")}</dd></div>}
         </dl>
       </div>
       <div className="map-side">
@@ -302,7 +302,7 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
                 <span className="country-bar" aria-hidden="true">
                   {SEVERITIES.map((s) => <span key={s} className={`sev-${s}`} style={{ width: `${(row[s] / row.events) * 100}%` }} />)}
                 </span>
-                <strong>{row.events.toLocaleString(locale)}</strong>
+                <strong>{row.events.toLocaleString("en-US").replaceAll(",", " ")}</strong>
               </li>
             ))}
           </ol>}
@@ -335,7 +335,7 @@ export function ThreatMap({ locale, initial, t, demo, fullscreenLabels }: {
                   <span className="sev-critical" style={{ width: `${(row.serious / row.events) * 100}%` }} />
                   <span className="sev-low" style={{ width: `${(1 - row.serious / row.events) * 100}%` }} />
                 </span>
-                <strong>{row.events.toLocaleString(locale)}</strong>
+                <strong>{row.events.toLocaleString("en-US").replaceAll(",", " ")}</strong>
                 <small>{t.blocked.replace("{n}", String(row.blocked))}</small>
               </li>
             ))}

@@ -21,6 +21,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 
+from .board_templates import WORKSPACES
 from . import approvals, permissions
 from .activity import write_event
 from .auth import BoundedBodyRoute, Mode, no_cache, revoke_sessions, session_index
@@ -81,14 +82,18 @@ def me(member: Member) -> dict:
     row = database(
         lambda c: c.execute(
             """SELECT a.username, a.first_name, a.last_name, a.middle_name, a.email, a.position, a.experience_mode AS mode,
-                      a.session_minutes, a.expires_at, m.role, m.role_key, m.scope, m.home_dashboard, m.modules,
-                      r.name AS custom_role, r.dashboard AS custom_dashboard, coalesce(o.display_name, o.slug) AS organization
+                      a.session_minutes, a.expires_at, m.role, m.role_key, m.scope, m.home_dashboard, m.modules, m.workspaces,
+                      r.name AS custom_role, r.dashboard AS custom_dashboard, coalesce(o.display_name, o.slug) AS organization,
+                      EXISTS (SELECT 1 FROM assets s WHERE s.org_id = m.org_id AND s.simulated) AS simulated,
+                      (SELECT d.workspace FROM custom_dashboards d WHERE d.org_id = m.org_id
+                          AND d.id::text = coalesce(m.home_dashboard, r.dashboard)) AS home_workspace
                FROM local_accounts a JOIN memberships m ON m.account_id = a.id JOIN organizations o ON o.id = m.org_id
                LEFT JOIN org_roles r ON r.org_id = m.org_id AND r.id = m.custom_role_id WHERE a.id = %s""",
             (member.actor_id,),
         ).fetchone()
     )
     key = row["role_key"] or ("org_admin" if row["role"] == "admin" else "viewer")
+    chosen = row["home_dashboard"] or row["custom_dashboard"] or ""
     home = row["home_dashboard"] or row["custom_dashboard"] or permissions.ROLES[key][1]
     return {
         **{
@@ -110,7 +115,12 @@ def me(member: Member) -> dict:
         "role_key": None if row["custom_role"] else key,
         "role_name": row["custom_role"],
         "home_dashboard": home,
+        # Set only when an administrator picked the dashboard: the workspace it opens in.
+        "home_workspace": row["home_workspace"]
+        or (WORKSPACES.get(chosen.removeprefix("tpl:")) or (None,))[0],
+        "simulated": row["simulated"],
         "permissions": {m: sorted(a) for m, a in member.matrix.items()},
+        "workspaces": permissions.workspaces_of(member.matrix),
     }
 
 
@@ -383,6 +393,10 @@ class Person(BaseModel):
     scope: Literal["organization", "units"] = "organization"
     units: Annotated[list[UUID], Field(max_length=200)] = []
     modules: Annotated[list[str], Field(max_length=40)] | None = None
+    workspaces: (
+        Annotated[list[Literal["system", "blue", "red", "ai"]], Field(max_length=4)]
+        | None
+    ) = None
     allow_export: bool = True
     allow_ai: bool = True
     expires_at: AwareDatetime | None = None
@@ -412,7 +426,7 @@ class NewPerson(Person):
 PEOPLE = """SELECT a.id, a.username, a.first_name, a.last_name, a.middle_name, a.email, a.phone, a.employee_id, a.position,
        a.experience_mode AS mode, a.disabled, a.must_change_password, a.expires_at, a.session_minutes, a.platform_operator,
        a.created_at, m.role, coalesce(m.role_key, CASE WHEN m.role = 'admin' THEN 'org_admin' ELSE 'viewer' END) AS role_key,
-       m.custom_role_id, r.name AS custom_role, m.scope, m.modules, m.allow_export, m.allow_ai, m.home_dashboard,
+       m.custom_role_id, r.name AS custom_role, m.scope, m.modules, m.workspaces, m.allow_export, m.allow_ai, m.home_dashboard,
        coalesce((SELECT array_agg(u.unit_id) FROM member_units u WHERE u.account_id = a.id AND u.org_id = m.org_id), '{}') AS units
   FROM memberships m JOIN local_accounts a ON a.id = m.account_id
   LEFT JOIN org_roles r ON r.org_id = m.org_id AND r.id = m.custom_role_id WHERE m.org_id = %(o)s"""
@@ -476,12 +490,12 @@ def write_membership(
 ) -> None:
     c.execute(
         """INSERT INTO memberships (account_id, org_id, role, role_key, custom_role_id, scope, modules, allow_export,
-               allow_ai, home_dashboard) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               allow_ai, home_dashboard, workspaces) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (account_id) DO UPDATE SET role = EXCLUDED.role, role_key = EXCLUDED.role_key,
                custom_role_id = EXCLUDED.custom_role_id, scope = EXCLUDED.scope, modules = EXCLUDED.modules,
-               allow_export = EXCLUDED.allow_export, allow_ai = EXCLUDED.allow_ai, home_dashboard = EXCLUDED.home_dashboard""",
+               allow_export = EXCLUDED.allow_export, allow_ai = EXCLUDED.allow_ai, home_dashboard = EXCLUDED.home_dashboard, workspaces = EXCLUDED.workspaces""",
         (account_id, org_id, legacy, key, payload.custom_role_id, payload.scope, payload.modules, payload.allow_export,
-         payload.allow_ai, payload.home_dashboard),
+         payload.allow_ai, payload.home_dashboard, payload.workspaces),
     )  # fmt: skip
     c.execute("DELETE FROM member_units WHERE account_id = %s", (account_id,))
     for unit in set(payload.units) if payload.scope == "units" else ():
@@ -595,6 +609,9 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
             payload.scope,
             sorted(payload.units),
             payload.modules,
+            sorted(payload.workspaces or [])
+            if payload.workspaces is not None
+            else None,
             payload.allow_export,
             payload.allow_ai,
             payload.disabled,
@@ -606,6 +623,7 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
             old["scope"],
             sorted(old["units"]),
             old["modules"],
+            sorted(old["workspaces"]) if old["workspaces"] is not None else None,
             old["allow_export"],
             old["allow_ai"],
             old["disabled"],

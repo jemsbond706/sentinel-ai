@@ -59,6 +59,11 @@ def list_datasets(member: Member) -> dict:
                 "time": bool(d.time),
                 "columns": d.columns,
                 "sort": d.sort,
+                "workspaces": [
+                    w
+                    for w, keys in datasets.WORKSPACE_DATASETS.items()
+                    if d.key in keys
+                ],
                 "fields": [
                     {
                         "name": f.name,
@@ -234,12 +239,15 @@ def universal(
     member: Member,
     q: str = Param(min_length=2, max_length=200),
     last: Literal["24h", "7d", "30d", "90d"] = "30d",
+    workspace: Literal["system", "blue", "red", "ai"] | None = None,
 ) -> dict:
     text = q.strip()
     allowed = [
         d
         for d in DATASETS.values()
-        if d.key != "availability" and member.can(d.module, "view")
+        if d.key not in ("availability", "ai_models")
+        and member.can(d.module, "view")
+        and (not workspace or d.key in datasets.WORKSPACE_DATASETS[workspace])
     ]
 
     def one(data) -> dict:
@@ -273,8 +281,13 @@ def universal(
             lambda c: c.execute(
                 """SELECT id::text AS _id, name, category FROM custom_dashboards
                    WHERE org_id = %(o)s AND deleted_at IS NULL AND (visibility = 'org' OR created_by = %(a)s)
-                     AND name ILIKE %(q)s ORDER BY updated_at DESC LIMIT 5""",
-                {"o": member.org_id, "a": member.actor_id, "q": f"%{nql.like(text)}%"},
+                     AND (%(w)s::text IS NULL OR workspace = %(w)s) AND name ILIKE %(q)s ORDER BY updated_at DESC LIMIT 5""",
+                {
+                    "o": member.org_id,
+                    "a": member.actor_id,
+                    "q": f"%{nql.like(text)}%",
+                    "w": workspace,
+                },
             ).fetchall()
         )
         groups.append(

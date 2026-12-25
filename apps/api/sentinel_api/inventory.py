@@ -39,7 +39,7 @@ class Membership(BaseModel):
 
 
 MEMBERSHIP_SQL = """SELECT m.org_id, m.role, m.role_key, r.permissions, m.scope, m.modules,
-       m.allow_export, m.allow_ai, m.custom_role_id
+       m.allow_export, m.allow_ai, m.custom_role_id, m.workspaces
   FROM memberships m
   LEFT JOIN org_roles r ON r.org_id = m.org_id AND r.id = m.custom_role_id
  WHERE m.account_id = %s"""
@@ -81,6 +81,7 @@ def membership(
         row[6],
         row[7],
     )
+    matrix = permissions.within_workspaces(matrix, row[9])
     path = request.scope["route"].path
     need = permissions.required(request.method, path)
     if need is None:

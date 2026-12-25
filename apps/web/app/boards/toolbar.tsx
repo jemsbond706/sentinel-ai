@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../messages";
 import { Icon } from "../shell/Icon";
+import { nz } from "../nz";
 import { boardCopy, fieldLabel, valueLabel } from "./copy";
 import { when } from "./format";
 import type { DatasetInfo, Filter } from "./types";
@@ -33,7 +34,7 @@ export function TimeControl({ locale, onRefresh, busy }: { locale: Locale; onRef
   const label = time.last ? t.ranges[time.last] ?? time.last : `${when(time.start!)} – ${when(time.end!)}`;
   const every = (s: number) => (s === 0 ? t.off : s < 60 ? `${s} s` : `${s / 60} min`);
   return <>
-    <Popover className="nz-time" title={t.time} label={<><Icon name="clock" size={14} />{label}</>}>{(close) => <>
+    <Popover className="nz-time" title={t.time} label={<><Icon name="calendar" size={16} />{label}<Icon name="down" size={14} /></>}>{(close) => <>
       <ul className="nz-ranges" role="list">{Object.entries(t.ranges).map(([key, text]) => <li key={key}><button type="button" aria-pressed={time.last === key} onClick={() => { view.setTime({ last: key }); close(); }}>{text}</button></li>)}</ul>
       <form className="nz-custom" onSubmit={(event) => {
         event.preventDefault();
@@ -49,6 +50,23 @@ export function TimeControl({ locale, onRefresh, busy }: { locale: Locale; onRef
       <select value={refresh} title={t.autoRefresh} onChange={(event) => view.setRefresh(Number(event.target.value))}>{REFRESH.map((s) => <option key={s} value={s}>{every(s)}</option>)}</select></label>
     <button type="button" className={`btn small nz-reload${busy ? " busy" : ""}`} onClick={onRefresh} title={t.refresh} aria-label={t.refresh}>↻</button>
   </>;
+}
+
+/** One branch or all of them. The choice is an ordinary filter, so it also shows, undoes and links like one. */
+export function BranchFilter({ locale }: { locale: Locale }) {
+  const t = boardCopy[locale];
+  const { filters } = useView();
+  const [branches, setBranches] = useState<string[]>([]);
+  useEffect(() => {
+    const stop = new AbortController();
+    void nz<{ top: { value: string }[] }>("/discover/field", { body: { dataset: "assets", field: "location" }, signal: stop.signal }).then((r) => setBranches(r.top.map((v) => v.value).sort()), () => undefined);
+    return () => stop.abort();
+  }, []);
+  const at = filters.findIndex((f) => f.field === "location" && f.op === "is" && !f.negate), value = at >= 0 ? String(filters[at].value) : "";
+  const rest = filters.filter((_, i) => i !== at);
+  return <label className="nz-branch"><Icon name="building" size={16} /><span className="sr-only">{t.branch}</span>
+    <select value={value} title={t.branch} onChange={(event) => view.setFilters(event.target.value ? [...rest, { field: "location", op: "is", value: event.target.value, enabled: true, pinned: true }] : rest)}>
+      <option value="">{t.allBranches}</option>{[...new Set([...branches, ...(value ? [value] : [])])].map((b) => <option key={b}>{b}</option>)}</select></label>;
 }
 
 export const filterText = (f: Filter, locale: Locale) => {

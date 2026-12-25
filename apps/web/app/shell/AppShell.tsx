@@ -8,15 +8,13 @@ import { modeCookie, parseMode, parseTheme, themeCookie } from "../preferences";
 import { references } from "../monitoring/navigation";
 import { currentSession, sessionScope, signOut } from "../session";
 import { copy } from "../ui-copy";
-import { roadmapModules } from "../modules-copy";
-import { navLabels } from "./labels";
-import { mainLabel, mainNav, navModule, roleName } from "./main-nav";
-import { navEntries, type NavId } from "./nav";
+import { navModule, roleName } from "./main-nav";
+import { navEntries } from "./nav";
 import { loadMe } from "../boards/load";
-import { ShellClient, type ShellNavGroup, type ShellNavItem, type ShellZone } from "./ShellClient";
-import { operatorOnlyItems, settingsItems, visibleIn, zoneIds, zones } from "../zones";
-import { zonesCopy } from "../zones-copy";
+import { ShellClient, type ShellMenu, type ShellNavItem } from "./ShellClient";
+import { visibleIn } from "../zones";
 import { loadLive } from "../live-data";
+import { isWorkspace, menus, say, workspaceCookie, workspaceIds, wsHref, type MenuItem, type WorkspaceId } from "../workspaces";
 
 /** Server half of the application shell: resolves identity, preferences and live status, then hands plain data to the client shell. */
 export async function AppShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -30,33 +28,19 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   ]);
   // Modules an administrator has switched off are hidden from the navigation (opt-out; default all on).
   const disabled = new Set(features?.disabled ?? []);
-
-  const labels = navLabels(locale, mode);
-  const operator = Boolean(account && "platform_operator" in account && account.platform_operator);
-  const z = zonesCopy[locale];
-  const item = (id: NavId, label = labels[id]): ShellNavItem => {
-    const entry = navEntries[id];
-    // A planned entry links to its roadmap page once one exists; until then it stays an inert placeholder.
-    const href = entry.planned && !(roadmapModules as readonly NavId[]).includes(id) ? undefined : `/${locale}${entry.path}`;
-    return { id, icon: entry.icon, label, planned: entry.planned, href };
-  };
   // Hiding is only a courtesy: the API refuses the data behind a section the role does not include.
-  const allowed = (id: NavId) => { const need = navModule[id]; return !need || !me || Boolean(me.permissions[need]?.includes("view")); };
-  const shown = (id: NavId) => visibleIn(mode, id, Boolean(navEntries[id].planned)) && !disabled.has(id) && allowed(id);
-  const zoneNav: ShellZone[] = zoneIds.map((id) => ({
-    id, label: z.zones[id].title, icon: zones[id].icon, href: `/${locale}${zones[id].path}`,
-    groups: zones[id].groups.map((group) => ({
-      id: `${id}-${group.id}`, label: z.groups[group.id],
-      items: group.items.filter(shown).map((nav) => item(nav, nav === zones[id].hub ? z.overview : labels[nav])),
-    })).filter((group) => group.items.length),
-  }));
-  const settings: ShellNavGroup = {
-    id: "settings", label: z.settings,
-    items: settingsItems.filter((id) => (operator || !operatorOnlyItems.includes(id)) && allowed(id)).map((id) => item(id)),
+  const shown = ({ nav, module }: MenuItem) => {
+    if (nav && (disabled.has(nav) || !visibleIn(mode, nav, Boolean(navEntries[nav].planned)))) return false;
+    const need = nav ? navModule[nav] : module;
+    return !need || !me || Boolean(me.permissions[need]?.includes("view"));
   };
-  // Every reachable page, for the command palette and breadcrumbs.
-  const main = mainNav.filter(({ id }) => allowed(id) && !disabled.has(id)).map((entry) => ({ ...item(entry.id, mainLabel(locale, entry.id)), zone: entry.zone }));
-  const groups: ShellNavGroup[] = [{ id: "main", label: z.overview, items: [item("dashboards"), item("discover")].filter((entry) => allowed(entry.id)) }, ...zoneNav.flatMap((zone) => zone.groups), settings];
+  const allowed = me ? me.workspaces.filter(isWorkspace) : workspaceIds;
+  const menuOf = (id: WorkspaceId): ShellMenu => {
+    const item = (entry: MenuItem): ShellNavItem => ({ id: `${id}.${entry.id}`, icon: entry.icon, label: say(entry.label, locale), href: wsHref(locale, id, entry.href), planned: Boolean(entry.nav && navEntries[entry.nav].planned) });
+    const list = (entries: MenuItem[]) => entries.filter(shown).map(item);
+    return { top: list(menus[id].top), bottom: list(menus[id].bottom), groups: menus[id].groups.map((group) => ({ id: `${id}.${group.id}`, label: say(group.label, locale), items: list(group.items) })).filter((group) => group.items.length) };
+  };
+  const saved = store.get(workspaceCookie)?.value;
 
   const now = isOk(alerts) ? alerts.at : health.at;
   const open = isOk(alerts) ? openAlerts(alerts.data) : null;
@@ -65,11 +49,11 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
     : Object.entries(health.checks).filter(([, value]) => value === "down").map(([name]) => name).join(", ") || t.shell.healthDetailDown;
 
   return (
-    <ShellClient key={scope} scope={scope}
-      locale={locale} mode={mode} theme={theme} groups={groups} zones={zoneNav} settings={settings}
-      main={main} person={me && {
-        name: [me.last_name, me.first_name, me.middle_name].filter(Boolean).join(" ") || me.username, role: me.role_name ?? roleName(locale, me.role_key ?? "viewer"),
-        position: me.position, organization: me.organization, minutes: me.session_minutes, expires: me.expires_at, branch: me.scope === "units",
+    <ShellClient key={scope} scope={scope} locale={locale} mode={mode} theme={theme}
+      menus={Object.fromEntries(allowed.map((id) => [id, menuOf(id)]))} remembered={isWorkspace(saved) && allowed.includes(saved) ? saved : null}
+      person={me && {
+        name: [me.first_name, me.last_name].filter(Boolean).join(" ") || me.username, role: me.role_name ?? roleName(locale, me.role_key ?? "viewer"),
+        position: me.position, organization: me.organization, minutes: me.session_minutes, expires: me.expires_at, branch: me.scope === "units", simulated: me.simulated,
       }}
       account={account} role={isOk(access) ? access.data.role : null}
       health={{ api: health.api, detail }}

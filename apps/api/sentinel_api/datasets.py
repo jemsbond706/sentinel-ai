@@ -92,6 +92,12 @@ DATASETS: dict[str, Dataset] = {
                 F("destination.port", "number", "e.dst_port"),
                 F("event.subject", "keyword", "e.subject"),
                 F("event.repeats", "number", "e.repeats"),
+                # Repeats of the same thing by the same source on the same device are one alert, not many.
+                F(
+                    "alert.key",
+                    "keyword",
+                    "concat_ws('|', e.name, host(e.src_ip), e.device)",
+                ),
                 F("log.source", "keyword", "s.name"),
                 F("message", "text", "e.message", group=False),
             ),
@@ -193,6 +199,7 @@ DATASETS: dict[str, Dataset] = {
                 F("device.name", "keyword", "a.name"),
                 F("device.ip", "ip", "a.address"),
                 F("device.kind", "keyword", "a.kind"),
+                F("site", "keyword", "coalesce(u.name, a.name)"),
                 F("location", "keyword", "u.name"),
                 F("network.latency", "number", "p.latency_ms"),
                 F("device.up", "bool", "p.reachable"),
@@ -218,6 +225,14 @@ DATASETS: dict[str, Dataset] = {
             _fields(
                 F("time", "date", "n.opened_at", group=False),
                 F("device.name", "keyword", "n.device_name"),
+                # How much depends on the device stands in for a severity the outage record does not have.
+                F(
+                    "severity",
+                    "keyword",
+                    "CASE WHEN a.kind IN ('firewall', 'router', 'switch') THEN 'critical' WHEN a.kind = 'server' THEN 'high' ELSE 'medium' END",
+                    SEVERITIES[:3],
+                ),
+                F("alert.event", "keyword", "'unreachable'::text", ("unreachable",)),
                 F("device.ip", "ip", "a.address"),
                 F(
                     "status",
@@ -298,7 +313,7 @@ DATASETS: dict[str, Dataset] = {
         Dataset(
             "vulnerabilities",
             "vulnerabilities",
-            f"vulnerabilities v LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id {UNIT}",
+            f"vulnerabilities v LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id {UNIT} LEFT JOIN local_accounts w ON w.id = v.assignee_id",
             "v.org_id",
             "v.first_seen",
             "v.id",
@@ -319,6 +334,13 @@ DATASETS: dict[str, Dataset] = {
                     "bool",
                     "(v.status IN ('open', 'in_progress') AND v.due_at < now())",
                 ),
+                F(
+                    "finding.closed",
+                    "bool",
+                    "(v.status IN ('fixed', 'false_positive'))",
+                ),
+                F("finding.assignee", "keyword", "w.username"),
+                F("device.kind", "keyword", "a.kind"),
                 F("finding.cve", "keyword", "v.cve[1]"),
                 F("finding.cvss", "number", "v.cvss"),
                 F("finding.due", "date", "v.due_at", group=False),
@@ -338,7 +360,294 @@ DATASETS: dict[str, Dataset] = {
             ],
             "finding.cvss",
         ),
+        Dataset(
+            "tunnels",
+            "monitoring",
+            # The latest word about each VPN tunnel, from the operator's own syslog.
+            """(SELECT DISTINCT ON (device, subject) org_id, md5(concat_ws('|', device, subject)) AS id, device, subject,
+                       state, occurred_at, count(*) FILTER (WHERE state = 'problem') OVER (PARTITION BY device, subject) AS drops
+                  FROM security_events WHERE org_id = %(o)s AND category = 'vpn' AND subject <> '' AND state IN ('problem', 'recovered')
+                   AND occurred_at >= %(from)s AND occurred_at < %(to)s
+                 ORDER BY device, subject, occurred_at DESC) n""",
+            "n.org_id",
+            "n.occurred_at",
+            "n.id",
+            f"""lower(n.device) IN ({MY_ASSETS.format(c="lower(x.name)")})""",
+            _fields(
+                F("time", "date", "n.occurred_at", group=False),
+                F("tunnel.name", "keyword", "n.subject"),
+                F("device.name", "keyword", "n.device"),
+                F(
+                    "status",
+                    "keyword",
+                    "CASE WHEN n.state = 'problem' THEN 'down' ELSE 'up' END",
+                    ("up", "down"),
+                ),
+                F("tunnel.up", "bool", "(n.state = 'recovered')"),
+                F("tunnel.drops", "number", "n.drops"),
+            ),
+            ["n.subject", "n.device"],
+            ["tunnel.name", "device.name", "status", "tunnel.drops", "time"],
+            "status",
+        ),
+        Dataset(
+            "soc_alerts",
+            "siem",
+            # One row per alert: the same event from the same source on the same device, with how often it came.
+            """(SELECT org_id, md5(concat_ws('|', name, host(src_ip), device)) AS id, name, device, src_ip,
+                       max(src_country) AS country, max(category) AS category, max(vendor) AS vendor,
+                       min(array_position(ARRAY['critical', 'high', 'medium', 'low', 'information'], severity)) AS rank,
+                       count(*) AS events, count(DISTINCT dst_ip) AS targets, min(occurred_at) AS first_at, max(occurred_at) AS last_at,
+                       (array_agg(dst_ip ORDER BY occurred_at DESC))[1] AS dst_ip
+                  FROM security_events WHERE org_id = %(o)s AND family = 'attack' AND occurred_at >= %(from)s AND occurred_at < %(to)s
+                 GROUP BY org_id, name, device, src_ip) g""",
+            "g.org_id",
+            "g.last_at",
+            "g.id",
+            f"""(lower(g.device) IN ({MY_ASSETS.format(c="lower(x.name)")}) OR g.dst_ip IN ({MY_ASSETS.format(c="x.address")}))""",
+            _fields(
+                F("time", "date", "g.last_at", group=False),
+                F("alert.first", "date", "g.first_at", group=False),
+                F(
+                    "severity",
+                    "keyword",
+                    "(ARRAY['critical', 'high', 'medium', 'low', 'information'])[g.rank]",
+                    SEVERITIES,
+                ),
+                F("event.name", "keyword", "g.name"),
+                F("event.category", "keyword", "g.category"),
+                F("device.name", "keyword", "g.device"),
+                F("vendor", "keyword", "g.vendor"),
+                F("source.ip", "ip", "g.src_ip"),
+                F("source.country", "keyword", "g.country"),
+                F("destination.ip", "ip", "g.dst_ip"),
+                F("alert.events", "number", "g.events"),
+                F("alert.targets", "number", "g.targets"),
+                F(
+                    "alert.state",
+                    "keyword",
+                    "CASE WHEN g.last_at > now() - interval '1 hour' THEN 'active' ELSE 'quiet' END",
+                    ("active", "quiet"),
+                ),
+            ),
+            ["g.name", "g.device", "host(g.src_ip)", "host(g.dst_ip)"],
+            [
+                "time",
+                "severity",
+                "device.name",
+                "event.name",
+                "source.ip",
+                "alert.events",
+                "alert.state",
+            ],
+            "severity",
+        ),
+        Dataset(
+            "audits",
+            "redteam",
+            """(SELECT org_id, id::text AS id, 'pentest' AS kind, title AS name, state, lead AS lead, created_at, closed_at, NULL::int AS score,
+                       (state = 'closed') AS done FROM pentest_engagements
+                UNION ALL SELECT org_id, id::text, 'control_audit', name, verdict, NULL, created_at, created_at, score, true FROM control_audits
+                UNION ALL SELECT org_id, id::text, 'web_scan', target_url, state, requested_by, requested_at, finished_at, NULL, state = 'done' FROM web_scans) u""",
+            "u.org_id",
+            "u.created_at",
+            "u.id",
+            "false",  # audits are not tied to a branch, so a branch member is shown none
+            _fields(
+                F("time", "date", "u.created_at", group=False),
+                F(
+                    "audit.kind",
+                    "keyword",
+                    "u.kind",
+                    ("pentest", "control_audit", "web_scan"),
+                ),
+                F("audit.name", "text", "u.name", group=False),
+                F("status", "keyword", "u.state"),
+                F("audit.done", "bool", "u.done"),
+                F("audit.lead", "keyword", "u.lead"),
+                F("audit.score", "number", "u.score"),
+            ),
+            ["u.name", "u.lead"],
+            ["time", "audit.kind", "audit.name", "status", "audit.lead", "audit.score"],
+            "time",
+        ),
+        Dataset(
+            "ai_requests",
+            "ai",
+            "ai_usage q LEFT JOIN local_accounts w ON w.id = q.actor_id",
+            "q.org_id",
+            "q.occurred_at",
+            "q.id",
+            "false",
+            _fields(
+                F("time", "date", "q.occurred_at", group=False),
+                F("ai.model", "keyword", "q.model"),
+                F("ai.operation", "keyword", "q.operation", ("chat", "embed")),
+                F("ai.outcome", "keyword", "q.outcome", ("ok", "error")),
+                F("ai.ok", "bool", "(q.outcome = 'ok')"),
+                F("ai.error", "keyword", "q.error"),
+                F("ai.duration", "number", "q.duration_ms"),
+                F("ai.tokens", "number", "(q.prompt_tokens + q.completion_tokens)"),
+                F("user.name", "keyword", "w.username"),
+            ),
+            ["q.model", "q.error", "w.username"],
+            [
+                "time",
+                "ai.model",
+                "ai.operation",
+                "ai.outcome",
+                "ai.duration",
+                "ai.tokens",
+                "user.name",
+            ],
+            "time",
+        ),
+        Dataset(
+            "ai_models",
+            "ai",
+            """(SELECT org_id, model AS id, model, count(*) AS requests, round(avg(duration_ms)) AS avg_ms,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms, count(*) FILTER (WHERE outcome = 'error') AS errors,
+                       max(occurred_at) AS last_at, (array_agg(outcome ORDER BY occurred_at DESC))[1] AS last_outcome
+                  FROM ai_usage WHERE org_id = %(o)s AND occurred_at >= %(from)s AND occurred_at < %(to)s GROUP BY org_id, model) z""",
+            "z.org_id",
+            "z.last_at",
+            "z.id",
+            "false",
+            _fields(
+                F("time", "date", "z.last_at", group=False),
+                F("ai.model", "keyword", "z.model"),
+                # Only local model servers can be connected; the built-in stand-in is named as such.
+                F(
+                    "ai.origin",
+                    "keyword",
+                    "CASE WHEN z.model LIKE 'mock-%%' THEN 'mock' ELSE 'local' END",
+                    ("local", "mock"),
+                ),
+                F("ai.requests", "number", "z.requests"),
+                F("ai.duration", "number", "z.avg_ms"),
+                F("ai.duration_p95", "number", "z.p95_ms"),
+                F("ai.errors", "number", "z.errors"),
+                F("ai.outcome", "keyword", "z.last_outcome", ("ok", "error")),
+            ),
+            ["z.model"],
+            [
+                "ai.model",
+                "ai.origin",
+                "ai.requests",
+                "ai.duration",
+                "ai.duration_p95",
+                "ai.errors",
+                "ai.outcome",
+                "time",
+            ],
+            "ai.requests",
+        ),
+        Dataset(
+            "ai_agents",
+            "ai",
+            # Nazar's own SOC agent (its proposals) and the agents and MCP servers a person registered.
+            """(SELECT o.id AS org_id, 'nazar' AS id, 'Nazar SOC agent' AS name, 'builtin' AS origin, 'approved' AS state,
+                       (SELECT count(*) FROM agent_proposals p WHERE p.org_id = o.id) AS requests,
+                       (SELECT max(created_at) FROM agent_proposals p WHERE p.org_id = o.id) AS last_at FROM organizations o
+                UNION ALL SELECT org_id, id::text, name, kind, CASE WHEN approved THEN 'approved' ELSE 'unapproved' END, NULL, NULL
+                  FROM ai_assets WHERE kind IN ('agent', 'mcp_server')) y""",
+            "y.org_id",
+            None,
+            "y.id",
+            "false",
+            _fields(
+                F("agent.name", "keyword", "y.name"),
+                F(
+                    "agent.origin",
+                    "keyword",
+                    "y.origin",
+                    ("builtin", "agent", "mcp_server"),
+                ),
+                F("status", "keyword", "y.state", ("approved", "unapproved")),
+                F("ai.requests", "number", "y.requests"),
+                F("agent.last", "date", "y.last_at", group=False),
+            ),
+            ["y.name"],
+            ["agent.name", "status", "ai.requests", "agent.last"],
+            "ai.requests",
+        ),
+        Dataset(
+            "ai_events",
+            "ai_defense",
+            "(SELECT * FROM ai_events WHERE NOT is_demo) x",
+            "x.org_id",
+            "x.created_at",
+            "x.id",
+            "false",
+            _fields(
+                F("time", "date", "x.created_at", group=False),
+                F("severity", "keyword", "x.severity", SEVERITIES[:4]),
+                F("event.category", "keyword", "x.category"),
+                F("event.name", "text", "x.title", group=False),
+                F("event.action", "keyword", "x.action"),
+                F(
+                    "status",
+                    "keyword",
+                    "x.status",
+                    ("open", "acknowledged", "resolved", "false_positive"),
+                ),
+                F(
+                    "log.source",
+                    "keyword",
+                    "x.source",
+                    ("ai_firewall", "manual"),
+                ),
+            ),
+            ["x.title"],
+            [
+                "time",
+                "severity",
+                "event.name",
+                "event.category",
+                "event.action",
+                "status",
+            ],
+            "time",
+        ),
+        Dataset(
+            "documents",
+            "knowledge",
+            "knowledge_documents d",
+            "d.org_id",
+            None,
+            "d.id",
+            "false",
+            _fields(
+                F("document.title", "keyword", "d.title"),
+                F("document.category", "keyword", "d.category"),
+                F(
+                    "status",
+                    "keyword",
+                    "d.status",
+                    ("processing", "indexed", "keyword_only"),
+                ),
+                F("document.chunks", "number", "d.chunk_count"),
+                F("document.added", "date", "d.uploaded_at", group=False),
+            ),
+            ["d.title", "d.filename"],
+            [
+                "document.title",
+                "document.category",
+                "status",
+                "document.chunks",
+                "document.added",
+            ],
+            "document.added",
+        ),
     )
+}
+
+# Data sets each workspace searches and offers in its builder.
+WORKSPACE_DATASETS = {
+    "system": ("assets", "availability", "alerts", "tunnels", "logs"),
+    "blue": ("events", "soc_alerts", "incidents", "logs", "assets"),
+    "red": ("vulnerabilities", "audits", "assets"),
+    "ai": ("ai_requests", "ai_models", "ai_agents", "ai_events", "documents"),
 }
 
 # Spellings people bring from other products (ECS and the product specification).
@@ -429,6 +738,7 @@ class Metric(BaseModel):
         "p95",
         "percent",
         "rate",
+        "latency",
     ] = "count"
     field: Annotated[str, Field(max_length=60)] | None = None
 
@@ -579,6 +889,7 @@ def metric_sql(data: Dataset, metric: Metric, seconds: float) -> str:
         "max": f"max({f.sql})",
         "median": f"percentile_cont(0.5) WITHIN GROUP (ORDER BY {f.sql})",
         "p95": f"percentile_cont(0.95) WITHIN GROUP (ORDER BY {f.sql})",
+        "latency": f"percentile_cont(0.5) WITHIN GROUP (ORDER BY {f.sql})",
     }[metric.op]
 
 
@@ -640,6 +951,17 @@ def aggregate(member: Membership, q: Aggregate, lenient: bool = False) -> dict:
             ).fetchall()
             out["rows"] = [
                 {"t": r["t"], "k": r["k"], "v": number(r["v"])} for r in rows
+            ]
+        elif q.over_time and q.metric.op == "latency":
+            tail = metric_sql(data, Metric(op="p95", field=q.metric.field), seconds)
+            rows = cursor.execute(
+                f"SELECT {slot} AS t, {value} AS p50, {tail} AS p95 {base} GROUP BY 1 ORDER BY 1",
+                params,
+            ).fetchall()
+            out["rows"] = [
+                {"t": r["t"], "k": k, "v": number(r[c])}
+                for r in rows
+                for k, c in (("P50", "p50"), ("P95", "p95"))
             ]
         elif q.over_time:
             rows = cursor.execute(

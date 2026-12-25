@@ -36,7 +36,7 @@ export function colorScheme(theme: Theme): "light" | "dark" {
 }
 
 /** Browser-side write of a (non-secret) preference cookie. Synchronous, so rapid changes can never be reordered. */
-export function rememberPreference(name: typeof modeCookie | typeof themeCookie, value: Mode | Theme) {
+export function rememberPreference(name: typeof modeCookie | typeof themeCookie | "nazar_ws", value: string) {
   if (typeof document === "undefined") return;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${name}=${value}; Path=/; Max-Age=${preferenceMaxAge}; SameSite=Lax${secure}`;

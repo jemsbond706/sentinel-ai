@@ -1,4 +1,4 @@
-import { Hub, HubTabs } from "../../../boards/hub";
+import { Hub } from "../../../boards/hub";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -28,7 +28,7 @@ export default async function Blue({ params, searchParams }: { params: Promise<{
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   if ((await searchParams).view !== "details") {
-    const hub = await Hub({ locale, path: "/blue", board: "tpl:soc-overview", title: zonesCopy[locale].zones.blue.title });
+    const hub = await Hub({ locale, id: "blue" });
     if (hub) return hub;
   }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
@@ -66,7 +66,6 @@ export default async function Blue({ params, searchParams }: { params: Promise<{
   );
   return (
     <>
-      <HubTabs locale={locale} path="/blue" on="details" />
       <Direction locale={locale} id="blue" after={<KnowledgeAsk locale={locale} category="cyber_defense" title={k.ask} />}>
         {hero}
         <dl className="sec-kpis">
