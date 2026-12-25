@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Asset } from "../../../api";
 import { intelCopy } from "../../../intel-copy";
 import { isLocale } from "../../../messages";
-import { changeVulnerabilityStatus, createVulnerability } from "../../../secops-actions";
+import { assignVulnerability, changeVulnerabilityStatus, createVulnerability } from "../../../secops-actions";
 import { resultOf, secopsCopy, severities, vulnStatuses, type Vulnerability, type VulnStats } from "../../../secops-copy";
 import Link from "next/link";
 import { AutoFilter } from "../../../page-tools";
@@ -44,7 +44,7 @@ export default async function Vulnerabilities({ params, searchParams }: {
   if (asset) query.set("asset_id", asset);
   if (active) query.set("active", "true");
   const [response, assetsResponse] = await Promise.all([inventoryRequest(`/vulnerabilities?${query}`), inventoryRequest("/assets?limit=100")]);
-  const body: { vulnerabilities: Vulnerability[]; stats: VulnStats; sla_days: Record<string, number>; role: "admin" | "viewer" } | null =
+  const body: { vulnerabilities: Vulnerability[]; stats: VulnStats; sla_days: Record<string, number>; role: "admin" | "viewer"; members: string[] } | null =
     response?.ok ? await response.json() : null;
   const assets: Asset[] = assetsResponse?.ok ? await assetsResponse.json() : [];
   const admin = body?.role === "admin";
@@ -139,12 +139,18 @@ export default async function Vulnerabilities({ params, searchParams }: {
                     {item.cvss_vector && <div><dt>CVSS</dt><dd><code>{item.cvss_vector}</code></dd></div>}
                     <div><dt>{v.due}</dt><dd>{day.format(new Date(item.due_at))}</dd></div>
                     {item.accepted_until && <div><dt>{v.acceptedUntil}</dt><dd>{day.format(new Date(item.accepted_until))}</dd></div>}
+                    <div><dt>{t.incidents.assignee}</dt><dd>{item.assignee ?? t.incidents.unassigned}</dd></div>
                     <div><dt>{v.firstSeen}</dt><dd>{when(item.first_seen)}</dd></div>
                     <div><dt>{v.lastSeen}</dt><dd>{when(item.last_seen)} · {v.occurrences} {item.occurrences} {v.times}</dd></div>
                     {item.description && <div><dt>{t.common.description}</dt><dd className="pre">{item.description}</dd></div>}
                     {item.remediation && <div><dt>{v.remediation}</dt><dd className="pre">{item.remediation}</dd></div>}
                     <div><dt>{t.common.by}</dt><dd>{item.created_by ?? t.common.none}</dd></div>
                   </dl>
+                  {admin && <form className="inventory-form scope-form" action={assignVulnerability.bind(null, locale, item.id)}>
+                    <label>{t.incidents.assignee}<select name="assignee" defaultValue={item.assignee ?? ""}><option value="">{t.incidents.unassigned}</option>
+                      {body?.members.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+                    <Submit label={t.common.save} pending={t.common.saving} className="btn" />
+                  </form>}
                   {admin && <form className="inventory-form scope-form" action={changeVulnerabilityStatus.bind(null, locale, item.id)}>
                     <label>{v.change}<select name="status">
                       {transitions[item.status].map((s) => <option key={s} value={s}>{v.status[s]}</option>)}

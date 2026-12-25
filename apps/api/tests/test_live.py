@@ -125,7 +125,7 @@ class Live(unittest.TestCase):
             ]
             for table in ("approvals", "approval_policy", "iam_audit", "data_sources", "saved_searches", "dashboard_marks", "dashboard_priority", "custom_dashboards",
                           "incidents",
-                "vulnerabilities", "security_events", "monitoring_samples",
+                "vulnerability_events", "vulnerabilities", "security_events", "monitoring_samples",
                 "monitoring_schedules", "monitoring_alerts", "asset_events", "org_features", "assets", "member_units", "memberships", "org_roles", "org_units"):  # fmt: skip
                 c.execute(f"DELETE FROM {table} WHERE org_id = ANY(%s::uuid[])", (ids,))  # type: ignore[arg-type]
             c.execute("DELETE FROM local_accounts WHERE id = ANY(%s)", (people,))
@@ -490,10 +490,140 @@ class Live(unittest.TestCase):
                 self.admin, "POST", f"/dashboards/{board['id']}/panels/data", {}, 200
             ).json()
             self.assertEqual(
-                {k: v["error"] for k, v in data["panels"].items() if "error" in v},
+                # The test server has no Prometheus: those panels must say exactly that.
+                {
+                    k: v["error"]
+                    for k, v in data["panels"].items()
+                    if v.get("error", {}).get("code")
+                    not in (None, "metrics_not_configured")
+                },
                 {},
                 board["id"],
             )
+
+    def test_workspaces_open_only_what_was_given(self):
+        person = self.person("soc_manager")
+        everything = self.call(person, "GET", "/iam/me", expect=200).json()[
+            "workspaces"
+        ]
+        self.assertIn("blue", everything)
+        with connect_postgres() as c:
+            c.execute(
+                "UPDATE memberships SET workspaces = '{red}' WHERE account_id = %s",
+                (person["id"],),
+            )
+        me = self.call(person, "GET", "/iam/me", expect=200).json()
+        self.assertNotIn("blue", me["workspaces"])
+        # The menu is a courtesy; the refusal is here.
+        self.call(person, "GET", "/incidents", expect=403)
+        self.call(person, "POST", "/discover/search", {"dataset": "events"}, expect=403)
+        self.call(person, "GET", "/dashboards/tpl:attack-analytics", expect=404)
+
+    def test_each_workspace_has_its_own_library_search_and_advice(self):
+        for workspace in permissions.WORKSPACES:
+            got = self.call(
+                self.admin,
+                "GET",
+                f"/dashboards?section=templates&workspace={workspace}",
+                expect=200,
+            ).json()
+            self.assertIn(f"tpl:{workspace}-main", {d["id"] for d in got["dashboards"]})
+            for other in set(permissions.WORKSPACES) - {workspace}:
+                self.assertNotIn(
+                    f"tpl:{other}-main", {d["id"] for d in got["dashboards"]}
+                )
+        blue = self.call(
+            self.admin, "GET", "/dashboards/attention?workspace=blue", expect=200
+        ).json()["items"]
+        self.assertEqual(blue[0]["id"], "tpl:incidents")
+        red = self.call(
+            self.admin, "GET", "/dashboards/attention?workspace=red", expect=200
+        ).json()["items"]
+        self.assertNotIn("tpl:incidents", {i["id"] for i in red})
+        made = self.call(
+            self.admin,
+            "POST",
+            "/dashboards",
+            {"name": "Only red", "workspace": "red"},
+            expect=201,
+        ).json()["id"]
+        for workspace, seen in (("red", True), ("ai", False)):
+            ids = {
+                d["id"]
+                for d in self.call(
+                    self.admin, "GET", f"/dashboards?workspace={workspace}"
+                ).json()["dashboards"]
+            }
+            self.assertEqual(made in ids, seen)
+            groups = {
+                g["dataset"]: g
+                for g in self.call(
+                    self.admin,
+                    "GET",
+                    f"/discover/universal?q=Only&workspace={workspace}",
+                ).json()["groups"]
+            }
+            self.assertNotIn("events", groups)
+            self.assertEqual(groups["dashboards"]["total"], int(seen))
+
+    def test_a_finding_gets_an_owner_from_the_same_organization_only(self):
+        found = uuid4()
+        with connect_postgres() as c:
+            c.execute(
+                "INSERT INTO vulnerabilities (org_id, id, fingerprint, title, severity, due_at) VALUES (%s, %s, %s, 'Owner test', 'low', now())",
+                (self.org, found, "f" * 64),
+            )
+        path = f"/vulnerabilities/{found}/assignee"
+        self.call(
+            self.admin, "PUT", path, {"username": self.foreign["name"]}, expect=422
+        )
+        self.call(
+            self.people["viewer"],
+            "PUT",
+            path,
+            {"username": self.admin["name"]},
+            expect=403,
+        )
+        self.call(
+            self.foreign, "PUT", path, {"username": self.foreign["name"]}, expect=404
+        )
+        self.call(self.admin, "PUT", path, {"username": self.admin["name"]}, expect=204)
+        got = self.call(self.admin, "POST", "/discover/search", {"dataset": "vulnerabilities", "query": 'finding.title:"Owner test"', "columns": ["finding.assignee"], "time": {"last": "90d"}}, expect=200).json()  # fmt: skip
+        self.assertEqual(got["rows"][0]["finding.assignee"], self.admin["name"])
+
+    def test_table_pages_do_not_repeat_or_skip(self):
+        view = {"time": {"last": "30d"}, "panels": ["p9"], "size": 7}
+        seen = []
+        for page in range(3):
+            got = self.call(
+                self.admin,
+                "POST",
+                "/dashboards/tpl:blue-main/panels/data",
+                {**view, "page": page},
+                expect=200,
+            ).json()["panels"]["p9"]
+            seen += [r["_id"] for r in got["rows"]]
+        self.assertEqual((len(seen), len(set(seen))), (21, 21))
+
+    def test_server_figures_are_shared_only_with_the_named_organization(self):
+        body = {"time": {"last": "1h"}}
+        with mock.patch.dict(
+            os.environ,
+            {
+                "PROMETHEUS_URL": "http://127.0.0.1:1",
+                "PROMETHEUS_ORGS": "somebody-else",
+            },
+        ):
+            got = self.call(
+                self.admin,
+                "POST",
+                "/dashboards/tpl:servers/panels/data",
+                body,
+                expect=200,
+            ).json()["panels"]
+        self.assertEqual(
+            {p["error"]["code"] for p in got.values()}, {"metrics_not_shared"}
+        )
 
     def test_old_open_findings_are_never_hidden_by_the_time_filter(self):
         with connect_postgres() as c:

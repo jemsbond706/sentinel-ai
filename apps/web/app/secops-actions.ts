@@ -102,6 +102,13 @@ export async function createVulnerability(locale: Locale, form: FormData) {
   redirect(`${target}?result=${(await errorCode(response)).code}`);
 }
 
+export async function assignVulnerability(locale: Locale, id: string, form: FormData) {
+  const target = vulnPath(locale);
+  await guard(target);
+  const response = await inventoryRequest(`/vulnerabilities/${encodeURIComponent(id)}/assignee`, json("PUT", { username: text(form.get("assignee")) || null }));
+  redirect(`${target}?result=${response?.ok ? "saved" : (await errorCode(response)).code}&open=${encodeURIComponent(id)}#${encodeURIComponent(id)}`);
+}
+
 export async function changeVulnerabilityStatus(locale: Locale, id: string, form: FormData) {
   const target = vulnPath(locale);
   await guard(target);

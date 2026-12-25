@@ -118,13 +118,14 @@ def due(severity: str, start: datetime) -> datetime:
 FIELDS = """v.id, v.seq, v.title, v.description, v.remediation, v.severity, v.cvss::float AS cvss,
     v.cvss_vector, v.cve, v.cwe, v.asset_id, v.source, v.status, v.accepted_until, v.due_at, v.occurrences,
     v.first_seen, v.last_seen, v.resolved_at, v.updated_at, a.name AS asset_name,
-    host(a.address) AS asset_address, creator.username AS created_by,
+    host(a.address) AS asset_address, creator.username AS created_by, owner.username AS assignee,
     (SELECT coalesce(array_agg(k.cve ORDER BY k.cve), '{}') FROM kev k WHERE k.cve = ANY(v.cve)) AS kev,
     (SELECT bool_or(k.ransomware) FROM kev k WHERE k.cve = ANY(v.cve)) AS kev_ransomware,
     (SELECT max(e.score)::float FROM epss e WHERE e.cve = ANY(v.cve)) AS epss,
     (SELECT max(e.percentile)::float FROM epss e WHERE e.cve = ANY(v.cve)) AS epss_percentile"""
 JOINS = """LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id
-    LEFT JOIN local_accounts creator ON creator.id = v.created_by"""
+    LEFT JOIN local_accounts creator ON creator.id = v.created_by
+    LEFT JOIN local_accounts owner ON owner.id = v.assignee_id"""
 
 
 def shaped(row: dict, now: datetime) -> dict:
@@ -276,7 +277,13 @@ def list_vulnerabilities(
                FROM vulnerabilities WHERE org_id = %s""",
             (member.org_id,),
         ).fetchone()
+        people = cursor.execute(
+            """SELECT a.username FROM memberships m JOIN local_accounts a ON a.id = m.account_id
+               WHERE m.org_id = %s AND NOT a.disabled ORDER BY 1 LIMIT 500""",
+            (member.org_id,),
+        ).fetchall()
     return {
+        "members": [p["username"] for p in people] if member.role == "admin" else [],
         "vulnerabilities": [shaped(r, now) for r in rows],
         "stats": summary,
         "sla_days": SLA_DAYS,

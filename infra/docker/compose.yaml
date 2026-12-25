@@ -56,6 +56,9 @@ services:
       KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-10}
       ACTIVITY_LOG_DIR: /var/log/sentinel
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      # Outside data sources: the key that encrypts their passwords, and the only networks they may be in.
+      NAZAR_SECRET_KEY: ${NAZAR_SECRET_KEY:-}
+      DATASOURCE_ALLOWED_CIDRS: ${DATASOURCE_ALLOWED_CIDRS:-}
       # Real metrics (optional): empty means "not connected". Only members of the listed organizations see them.
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}

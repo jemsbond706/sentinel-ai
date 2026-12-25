@@ -225,7 +225,11 @@ def upgrade(layout: list[dict]) -> list[dict]:
 def readable(member: Membership, layout: list[dict]) -> bool:
     """At least one panel's data must be open to this person."""
     return not layout or any(
-        p.get("type") in ("source", "metrics", "advice")
+        p.get("type") == "source"
+        or (
+            p.get("type") == "metrics"
+            and (member.can("monitoring", "view") or member.can("ai", "view"))
+        )
         or (
             p.get("dataset") in datasets.DATASETS
             and member.can(datasets.DATASETS[p["dataset"]].module, "view")
