@@ -10,3 +10,4 @@
 | 6 | Integratsiyadan kelgan topilma qurilmaga bog‘lanmaydi | Purple’da “qurilma noma’lum” |
 | 7 | Yordamchi faqat 15 mavzuni tushunadi | Boshqa savolga “javob yo‘q” deydi |
 | 8 | Telefon yo‘qolsa, ikki bosqichli kirishni faqat server orqali o‘chirish mumkin: `python -m sentinel_api.accounts reset-mfa LOGIN` | Administratorga serverga kirish kerak |
+| 9 | `pillow` kutubxonasida tuzatilmagan CVE bor (`SECURITY_REVIEW.md`) | Nazar zaif qismni ishlatmaydi; yangi versiya chiqsa, yangilang |

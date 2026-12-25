@@ -13,7 +13,8 @@ O‘z kodimizni o‘zimiz ko‘rib chiqdik. Mustaqil pentest o‘tkazilmagan.
 | Tashqi manbaga yozish | Rad etiladi (`DELETE` sinab ko‘rildi) |
 | Sessiya almashsa | Eski ekran yopiladi. Ctrl+K qidiruvi, jumladan umumiy ma’lumot qidiruvi, 409 oladi |
 | CSV in’yeksiya | `= + - @` bilan boshlangan katak zararsizlantiriladi |
-| `npm audit --omit=dev`, `pip-audit` | Ma’lum zaiflik topilmadi (2026-12-25) |
+| `npm audit --omit=dev` | Ma’lum zaiflik topilmadi (2026-12-25) |
+| `pip-audit` | 1 ta: `pillow 13.0.0`, CVE-2026-137940, tuzatilgan versiyasi hali yo‘q. U hisobot kutubxonalari bilan keladi. Zaif qism (ImageMath) Nazar’da chaqirilmaydi va Nazar rasm fayllarini ochmaydi |
 | `security-smoke.mjs` | 11/11 |
 
 ## Yangi modullar
