@@ -87,7 +87,7 @@ jobs:
           test -f node_modules/next/dist/bin/next
           export BROWSER_BIN="$(command -v google-chrome)"
           test -x "$BROWSER_BIN"
-          node --test scripts/monitoring-center.mjs
+          npm run test:browser:monitoring
 
   compose:
     runs-on: ubuntu-latest
@@ -156,7 +156,7 @@ jobs:
           sleep 61
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
-            BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
+            BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser:compose
           # Runs last so its logins do not push the browser suite over the per-account login limit.
           node --test apps/web/scripts/knowledge-smoke.mjs
           # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
