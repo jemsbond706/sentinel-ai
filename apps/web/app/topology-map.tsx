@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import type { Locale } from "./messages";
 import { addLink, removeLink, resetLayout, restoreLinks, saveLayout } from "./topology-actions";
 import { topologyCopy } from "./topology-copy";
+import { TOPO_ICONS } from "./topology-visual";
 
 export type Health = "ok" | "warning" | "critical" | "down" | "unknown";
 type Kind = "server" | "router" | "switch" | "firewall" | "vm" | "other";
@@ -77,16 +78,7 @@ function autoLayout(nodes: MapNode[], links: MapLink[]): Record<string, Point> {
   return pos;
 }
 
-const ICONS: Record<Kind | "internet" | "red", string> = {
-  firewall: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
-  router: "M4 14h16v5H4z M8 16.5h.01 M12 16.5h.01 M7 10a7 7 0 0 1 10 0 M9.5 12a3.5 3.5 0 0 1 5 0",
-  switch: "M3 8h18v8H3z M7 12h.01 M11 12h.01 M15 12h.01 M19 12h.01",
-  server: "M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01",
-  vm: "M3 5h18v11H3z M8 20h8 M12 16v4",
-  other: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M12 9v3l2 2",
-  internet: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18",
-  red: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10 M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
-};
+const ICONS = TOPO_ICONS;
 
 type Step = { stage: 0 | 1 | 2 | 3 | 4; text: string; probe?: string; finding?: string; scope?: boolean };
 
