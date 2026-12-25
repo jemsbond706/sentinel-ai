@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard builder clears the previous proposal on edits and retries. The request text stays fixed while generating or saving so the visible panels always belong to it.
+
 - Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,
   the launcher reports an error instead of offering every workspace. The legacy map requires all four.
   The web CI job runs the synthetic workspace and monitoring checks immediately after building Next.

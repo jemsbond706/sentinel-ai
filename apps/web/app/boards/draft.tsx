@@ -18,6 +18,8 @@ export function DraftDialog({ workspace, onClose }: { workspace: WorkspaceId; on
   const run = async (work: () => Promise<void>) => { setBusy(true); setError(null); try { await work(); } catch (e) { setError(errorWords(e, locale)); } finally { setBusy(false); } };
   const ask = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
+    setDraft(null);
     const mine = ++turn.current;
     void run(async () => {
       const got = await nz<Draft>("/insight/dashboard", { body: { question: text.trim(), language: locale, workspace } });
@@ -30,7 +32,7 @@ export function DraftDialog({ workspace, onClose }: { workspace: WorkspaceId; on
     router.push(wsHref(locale, workspace, `/dashboards/${made.id}?edit=1`));
   });
   return <Dialog title={t("draft_title")} onClose={onClose}>
-    <form className="in-row" onSubmit={ask}><input className="nz-name" style={{ flex: "1 1 16rem", fontWeight: 400 }} aria-label={t("draft_what")} placeholder={t("draft_hint")} minLength={2} maxLength={500} required value={text} onChange={(e) => setText(e.target.value)} /><button className="btn small primary" disabled={busy}>{t("draft_make")}</button></form>
+    <form className="in-row" onSubmit={ask}><input className="nz-name" style={{ flex: "1 1 16rem", fontWeight: 400 }} aria-label={t("draft_what")} placeholder={t("draft_hint")} minLength={2} maxLength={500} required disabled={busy} value={text} onChange={(e) => { setText(e.target.value); setDraft(null); setError(null); }} /><button className="btn small primary" disabled={busy}>{t("draft_make")}</button></form>
     <p className="muted">{t("draft_note")}</p>
     {busy && <p role="status">{t("model_thinks")}</p>}
     {error && <p className="error" role="alert">{error}</p>}
