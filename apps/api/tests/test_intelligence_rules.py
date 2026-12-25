@@ -219,5 +219,31 @@ class Questions(unittest.TestCase):
             self.assertEqual(insight.intent(text), want, text)
 
 
+class StandsOut(unittest.TestCase):
+    def test_each_subject_names_what_matters_and_stays_silent_otherwise(self):
+        from datetime import UTC, datetime, timedelta
+
+        from sentinel_api import insight
+
+        ago = datetime.now(UTC) - timedelta(days=9, hours=1)
+        table = lambda *rows: [{"kind": "table", "rows": list(rows)}]  # noqa: E731
+        codes = lambda name, blocks: [x["code"] for x in insight.stands_out(name, blocks)]  # noqa: E731  # fmt: skip
+        figure = lambda now, before: {"figure": "attacks", "now": now, "before": before}  # noqa: E731  # fmt: skip
+        self.assertEqual(codes("summary", table(figure(60, 10))), ["so_more"])
+        self.assertEqual(codes("summary", table(figure(1, 40))), ["so_less"])
+        # From zero to two is not news, and neither is a tenth more of a large number.
+        self.assertEqual(codes("summary", table(figure(2, 0), figure(110, 100))), ["so_same"])  # fmt: skip
+        case = {"id": "#1", "title": "x", "severity": "critical", "since": ago}
+        got = insight.stands_out("incidents", table(case))
+        self.assertEqual([(x["code"], x.get("days")) for x in got], [("so_critical", None), ("so_oldest", 9)])  # fmt: skip
+        self.assertEqual(codes("findings", table({"title": "x", "due": ago})), ["so_late"])  # fmt: skip
+        self.assertEqual(codes("devices", table({"name": "a", "status": "online"})), [])
+        self.assertEqual(codes("score", table({"score": "backup", "value": None}, {"score": "health", "value": 0})), ["so_lowest", "so_unmeasured"])  # fmt: skip
+        flat = [{"kind": "chart", "figure": "down", "points": [{"day": "2026-01-01", "value": 0}]}]  # fmt: skip
+        self.assertEqual(codes("charts", flat), [])
+        for name in insight.INTENTS:
+            self.assertEqual(insight.stands_out(name, []), [], name)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -141,6 +141,8 @@ test("a question is answered from data, an unknown one says so", { skip }, async
   await ready(page); const input = page.locator(".in form input");
   for (const [q, want] of [["Qaysi kritik incidentlar hali yopilmagan?", /Yopilmagan incidentlar: \d+/], ["Monitoring qamrovim qancha?", /qurilmadan \d+ tasi/], ["Menga grafiklarini yarat", /kunlar bo‘yicha/], ["Ob-havo qanday?", /tayyor javob topilmadi/]]) {
     await input.fill(q); await page.locator(".in form button").click(); await page.getByText(want).waitFor();
+    if (q.includes("incidentlar")) { await page.getByTestId("stands-out").getByText(/Eng jiddiysi/).waitFor(); assert.equal(await page.locator(".in-answer td").getByText("Ochish", { exact: true }).count(), 0, "a state is not a button"); }
+    assert.equal(await page.getByRole("button", { name: "Izohlab bering" }).count(), 0, "free text of a model is off unless the server allows it");
   }
   await context.close();
 });

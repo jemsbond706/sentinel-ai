@@ -73,6 +73,9 @@ class Assistant(unittest.TestCase):
             patch = mock.patch.object(ai, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        text = mock.patch.dict("os.environ", {"AI_ASSISTANT_TEXT": "true"})
+        text.start()
+        self.addCleanup(text.stop)
         limit = mock.patch.object(knowledge, "limit_questions")
         limit.start()
         self.addCleanup(limit.stop)
@@ -84,6 +87,7 @@ class Assistant(unittest.TestCase):
         got = self.ask("Ochiq incidentlar nechta?")
         self.assertEqual((got["engine"], got["intent"], Model.asked), ("rules", "incidents", []))  # fmt: skip
         self.assertTrue(got["can_explain"])
+        self.assertIn("so_critical", [x["code"] for x in got["insights"]])
 
     def test_the_model_recognizes_an_unusual_question_and_rules_count(self):
         Model.says = {"subject": "summary"}
@@ -140,6 +144,14 @@ class Assistant(unittest.TestCase):
             Model.says = {"explanation": text, "actions": []}
             got = self.ask(path="explain", **question)
             self.assertEqual((got["explanation"], got["ai_error"]), (None, problem))
+
+    def test_the_model_writes_nothing_until_the_server_allows_it(self):
+        for value in ("", "false", "1"):
+            with mock.patch.dict("os.environ", {"AI_ASSISTANT_TEXT": value}):
+                self.assertFalse(self.ask("Ochiq incidentlar nechta?")["can_explain"])
+                got = self.ask("Ochiq incidentlar nechta?", path="explain", intent="incidents")  # fmt: skip
+                self.assertEqual((got["explanation"], got["ai_error"]), (None, "disabled"))  # fmt: skip
+        self.assertEqual(Model.asked, [])
 
     def test_the_language_check_knows_the_three_languages(self):
         for language, text in (

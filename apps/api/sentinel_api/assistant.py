@@ -1,15 +1,19 @@
 """The assistant's language model (`/insight/ask`, `/insight/explain`, `/insight/dashboard`).
 
-The figures always come from the rules in insight.py. A model on the organization's own server, when one is connected,
-does three things the rules cannot: it recognizes a question asked in unusual words, explains an answer in sentences,
-and picks panels for a dashboard. It chooses from lists given to it and its sentences may only repeat numbers that are
+The figures, and what stands out in them, always come from the rules in insight.py. A model on the organization's own
+server, when one is connected, does what the rules cannot: it recognizes a question asked in unusual words and picks
+panels for a dashboard. It chooses from lists given to it and its sentences may only repeat numbers that are
 in the data. It cannot write SQL, call anything or change anything, and what it says is dropped when it breaks a rule.
-Without a model every one of the three still works, with less understanding, and says so (`engine`).
+Without a model both still work, with less understanding, and say so (`engine`).
+
+Free sentences (`/insight/explain`) are off unless AI_ASSISTANT_TEXT=true. The two open models tried so far recognized
+questions well but wrote poor Uzbek and now and then a claim the data does not support, which no check can always catch.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from datetime import datetime
@@ -47,6 +51,11 @@ SUBJECTS = {
 # What the model may recommend. The words shown to people are the interface's own.
 ACTIONS = ("connect_monitoring", "check_collector", "send_logs", "check_device", "check_channel", "fix_findings", "assign_incident", "check_backup", "record_backup", "check_connector", "set_owner", "do_planned")  # fmt: skip
 MOST_PANELS = 8
+
+
+def writes() -> bool:
+    """Whether the owner of this server has allowed the model to write its own sentences."""
+    return os.getenv("AI_ASSISTANT_TEXT", "").lower() == "true" and ai.provider() is not None  # fmt: skip
 
 
 class Refused(Exception):
@@ -125,7 +134,7 @@ def ask(payload: insight.Question, member: Member) -> dict:
     got = insight.reply(member, name, payload.question, payload.language)
     got.pop("values")
     # The model only recognized the subject; the figures below it are counted by rules either way.
-    return {**got, "engine": "model" if model and name != "none" else "rules", "model": model, "ai_error": problem, "can_explain": ai.provider() is not None and bool(got["blocks"])}  # fmt: skip
+    return {**got, "engine": "model" if model and name != "none" else "rules", "model": model, "ai_error": problem, "can_explain": writes() and bool(got["blocks"])}  # fmt: skip
 
 
 # ---------- explain ----------
@@ -217,7 +226,7 @@ class Explain(insight.Question):
 def explain(payload: Explain, member: Member) -> dict:
     """Sentences about an answer. The server counts the figures again: nothing the browser sends is taken as fact."""
     base = {"explanation": None, "actions": [], "model": None, "ai_error": None}
-    if ai.provider() is None:
+    if not writes():
         return {**base, "ai_error": "disabled"}
     knowledge.limit_questions(member.org_id)
     name = payload.intent if payload.intent in insight.INTENTS else insight.intent(payload.question)  # fmt: skip

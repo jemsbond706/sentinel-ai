@@ -348,13 +348,73 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
     return {}, blocks, "/insight"
 
 
+def stands_out(name: str, blocks: list[dict]) -> list[dict]:
+    """What to notice in an answer and what to do about it: computed from the answer's own rows, worded by the interface."""
+    out: list[dict] = []
+
+    def add(code: str, action: str | None = None, **facts):
+        out.append({"code": code, "action": action, **facts})
+
+    rows = blocks[0]["rows"] if blocks and blocks[0]["kind"] == "table" else []
+    days = lambda at: max((now() - at).days, 0)  # noqa: E731
+    if name in ("summary", "compare", "briefing"):
+        for r in rows:
+            more = r["now"] - r["before"]
+            # A change worth a word: at least half as much again, and not one event more than one.
+            if abs(more) >= max(3, r["before"] / 2):
+                add("so_more" if more > 0 else "so_less", None, figure=r["figure"], now=r["now"], before=r["before"])  # fmt: skip
+        if rows and not out:
+            add("so_same")
+    if name == "incidents" and rows:
+        if worst := [r for r in rows if r["severity"] == "critical"]:
+            add("so_critical", None, name=f"{worst[0]['id']} {worst[0]['title']}")
+        old = min(rows, key=lambda r: r["since"])
+        if days(old["since"]):
+            add("so_oldest", None, name=f"{old['id']} {old['title']}", days=days(old["since"]))  # fmt: skip
+    if name == "findings" and (late := [r for r in rows if r["due"] < now()]):
+        add("so_late", "fix_findings", name=late[0]["title"], days=days(late[0]["due"]))
+    if name == "devices":
+        down = [r for r in rows if r["status"] == "offline"]
+        if down:
+            add("so_down", "check_device", names=", ".join(r["name"] for r in down[:3]))
+        if never := sum(r["status"] == "unknown" for r in rows):
+            add("so_never", "connect_monitoring", n=never)
+    if name == "outages" and rows:
+        add("so_most_outages", "check_channel", name=rows[0]["device"], n=rows[0]["count"])  # fmt: skip
+    if name == "silent" and (never := [r["name"] for r in rows if not r["last"]]):
+        add("so_never_logged", "send_logs", names=", ".join(never[:3]))
+    if name == "backup" and (bad := [r["name"] for r in rows if r["backup"] == "failed"]):  # fmt: skip
+        add("so_backup", "check_backup", names=", ".join(bad[:3]))
+    if name == "coverage" and rows:
+        add("so_unwatched", "connect_monitoring", names=", ".join(r["name"] for r in rows[:3]))  # fmt: skip
+    if name == "score":
+        known = [r for r in rows if r["value"] is not None and r["score"] != "overall"]
+        if known:
+            low = min(known, key=lambda r: r["value"])
+            add("so_lowest", None, figure=low["score"], n=low["value"])
+        if blank := [r["score"] for r in rows if r["value"] is None]:
+            add("so_unmeasured", None, n=len(blank))
+    if name == "attackers" and len(rows) > 1:
+        whole = sum(r["count"] for r in rows)
+        add("so_top_source", None, name=rows[0]["address"], n=round(100 * rows[0]["count"] / whole))  # fmt: skip
+    if name == "impact" and rows:
+        first = max(rows, key=lambda r: r["services"].count(",") + 1)
+        add("so_single", None, name=first["name"], names=first["services"])
+    if name == "charts":
+        for b in blocks:
+            top = max(b["points"], key=lambda p: p["value"])
+            if top["value"]:
+                add("so_peak", None, figure=b["figure"], day=str(top["day"]), n=top["value"])  # fmt: skip
+    return out[:4]
+
+
 WHOLE_ONLY = ("impact", "address")
 
 
 def reply(member, name: str, question: str, language: str) -> dict:
     """The prepared answer of one subject, within the person's rights and branches."""
     at = AT[language]
-    base = {"intent": name, "engine": "rules", "at": now(), "blocks": [], "link": None, "values": {}}  # fmt: skip
+    base = {"intent": name, "engine": "rules", "at": now(), "blocks": [], "link": None, "values": {}, "insights": []}  # fmt: skip
     if name in WHOLE_ONLY and member.units is not None:
         return {**base, "text": SAY["no_scope"][at]}
     if name == "address":
@@ -368,7 +428,7 @@ def reply(member, name: str, question: str, language: str) -> dict:
         values, blocks, link = database(lambda c: answer(c, member, name, question))
     except LookupError:
         return {**base, "text": SAY["no_data"][at]}
-    return {**base, "text": SAY[name][at].format(**values), "values": values, "blocks": blocks, "link": link}  # fmt: skip
+    return {**base, "text": SAY[name][at].format(**values), "values": values, "blocks": blocks, "link": link, "insights": stands_out(name, blocks)}  # fmt: skip
 
 
 def subjects(member) -> list[str]:

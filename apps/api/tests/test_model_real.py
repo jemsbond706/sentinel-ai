@@ -91,9 +91,13 @@ class RealModel(unittest.TestCase):
         self.assertGreaterEqual(asked, 14)
         self.assertGreaterEqual(right / asked, 0.6)
 
-    def test_its_explanations_are_shown_only_when_every_number_is_real(self):
+    def test_its_own_sentences_are_printed_for_a_person_to_judge(self):
+        """No pass mark: whether they are good enough to switch AI_ASSISTANT_TEXT on is a person's decision."""
         shown, reasons = 0, []
         cases = [(s, lang) for lang in ("uz", "ru", "en") for s in ("incidents", "devices", "summary", "coverage")]  # fmt: skip
+        allowed = mock.patch.dict("os.environ", {"AI_ASSISTANT_TEXT": "true"})
+        allowed.start()
+        self.addCleanup(allowed.stop)
         raw: list = []
         real = assistant.consult
         spy = mock.patch.object(assistant, "consult", lambda *a: raw.append(real(*a)) or raw[-1])  # fmt: skip
@@ -104,11 +108,11 @@ class RealModel(unittest.TestCase):
             got = self.ask("explain", question=subject, intent=subject, language=language)  # fmt: skip
             if got["explanation"]:
                 shown += 1
+                self.assertTrue(assistant.speaks(got["explanation"], language))
                 print(f"\n[{language}] {subject}: {got['explanation']} {got['actions']}")  # fmt: skip
             else:
                 reasons.append((subject, language, got["ai_error"], raw and raw[-1].get("explanation")))  # fmt: skip
         print(f"\nreal model: {shown} of {len(cases)} explanations passed the check; refused: {reasons}")  # fmt: skip
-        self.assertGreaterEqual(shown, len(cases) // 2)
 
     def test_it_drafts_a_dashboard_from_panels_that_exist(self):
         for question, workspace in (

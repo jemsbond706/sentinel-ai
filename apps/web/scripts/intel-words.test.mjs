@@ -30,6 +30,7 @@ test("every code the API can answer with has words", () => {
   for (const [, key] of api("investigate").matchAll(/causes\.append\(\s*\{\s*"code": "(\w+)"/g)) known(key);
   for (const [, key] of api("investigate").matchAll(/(?:actions|questions)\.append\("(\w+)"\)/g)) known(key);
   for (const [, key] of api("twin").matchAll(/actions\.append\("(\w+)"\)/g)) known(key);
+  for (const [, code, action] of api("insight").matchAll(/"(so_\w+)"(?:, "(\w+)")?/g)) { known(code); if (action && !action.startsWith("so_")) known(action); }
   for (const code of ["disabled", "unreachable", "timeout", "model_missing", "bad_response", "http_error", "busy"]) known(`ai_${code}`); // ProviderError codes
   for (const [, a, b, c] of api("assistant").matchAll(/Refused\("(\w+)"\)|"ai_error": "(\w+)"|problem = "(\w+)"/g)) known(`ai_${a ?? b ?? c}`);
   for (const [, list] of api("assistant").matchAll(/^ACTIONS = \(([^)]+)\)/gm)) for (const [, action] of list.matchAll(/"(\w+)"/g)) known(action);
