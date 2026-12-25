@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { nz } from "../nz";
-import { Act, At, Box, Dialog, Figures, Form, Go, Mark, Page, Pairs, Table, Tabs, useLoad, useWords, type Tone } from "./kit";
+import { Act, At, Box, Dialog, Figures, Form, Go, Mark, Page, Pairs, Table, Tabs, errorWords, useLoad, useWords, type Tone } from "./kit";
 
 type Words = [string, string, string];
 type Counts = { total: number; assessed: number; met: number; not_met: number; outdated: number; waiting_approval: number; not_assessed: number; coverage: number };
@@ -19,14 +19,47 @@ export function Assurance({ start }: { start: string }) {
   const { t } = useWords();
   const load = useLoad<{ standards: Standard[]; references: { name: string; edition: string; source: string; license: string; opens: string | null }[]; due: { id: string; standard: string; control_id: string; subject: string; asset: string | null; owner: string | null; due_on: string | null; retest_on: string | null; standing: string; risk: string }[]; exercises: { scenarios: number; tested: number; passed: number; approved: number } }>("/assurance");
   const [open, setOpen] = useState<string | null>(start || null), [tab, setTab] = useState("standards"), d = load.data;
-  if (open) return <ControlList key={open} id={open} onBack={() => { setOpen(null); load.reload(); }} />;
+  const [selectedControl, setSelectedControl] = useState<string | null>(null);
+  const openControl = (standard: string, control: string | null = null) => { setSelectedControl(control); setOpen(standard); };
+  if (open) return <ControlList key={open} id={open} startControl={selectedControl} onBack={() => { setOpen(null); setSelectedControl(null); load.reload(); }} />;
   return <Page title={t("assurance")} note={t("assurance_note")} load={load}>{d && <>
     <Figures items={[{ label: t("assessed"), value: d.standards.reduce((n, s) => n + s.assessed, 0) }, { label: t("met"), value: d.standards.reduce((n, s) => n + s.met, 0), tone: "good" }, { label: t("not_met"), value: d.standards.reduce((n, s) => n + s.not_met, 0) }, { label: t("outdated"), value: d.standards.reduce((n, s) => n + s.outdated, 0) }, { label: t("exercises"), value: `${d.exercises.passed}/${d.exercises.scenarios}` }]} />
-    <Tabs value={tab} onChange={setTab} items={[["standards", t("standard")], ["due", `${t("late_n")} (${d.due.length})`], ["references", t("references")], ["practice", t("practice")]]} />
-    {tab === "standards" && <Box><Table rows={d.standards} id={(s) => s.key} onRow={(s) => setOpen(s.key)} columns={[{ key: "n", label: t("standard"), cell: (s) => s.name }, { key: "e", label: t("edition"), cell: (s) => s.edition }, { key: "t", label: t("total"), cell: (s) => s.total }, { key: "a", label: t("assessed"), cell: (s) => s.assessed }, { key: "m", label: t("met"), cell: (s) => `${s.met} (${s.coverage}%)` }, { key: "u", label: t("updated"), cell: (s) => s.checked ?? "—" }, { key: "l", label: t("license_word"), cell: (s) => s.license, wide: true }]} /></Box>}
-    {tab === "due" && <Box><Table rows={d.due} id={(r) => r.id} onRow={(r) => setOpen(r.standard)} columns={[{ key: "c", label: t("rule"), cell: (r) => r.control_id }, { key: "s", label: t("subject"), cell: (r) => [r.subject, r.asset].filter(Boolean).join(" · ") || "—" }, { key: "t", label: t("state"), cell: (r) => <Standing value={r.standing} /> }, { key: "r", label: t("risk"), cell: (r) => <Mark value={r.risk} /> }, { key: "d", label: t("due"), cell: (r) => r.due_on ?? r.retest_on ?? "—" }, { key: "o", label: t("owner"), cell: (r) => r.owner ?? "—" }]} /></Box>}
+    <Tabs value={tab} onChange={setTab} items={[["standards", t("standard")], ["queue", t("assessment_queue")], ["due", `${t("late_n")} (${d.due.length})`], ["references", t("references")], ["practice", t("practice")]]} />
+    {tab === "standards" && <Box><Table rows={d.standards} id={(s) => s.key} onRow={(s) => openControl(s.key)} columns={[{ key: "n", label: t("standard"), cell: (s) => s.name }, { key: "e", label: t("edition"), cell: (s) => s.edition }, { key: "t", label: t("total"), cell: (s) => s.total }, { key: "a", label: t("assessed"), cell: (s) => s.assessed }, { key: "m", label: t("met"), cell: (s) => `${s.met} (${s.coverage}%)` }, { key: "u", label: t("updated"), cell: (s) => s.checked ?? "—" }, { key: "l", label: t("license_word"), cell: (s) => s.license, wide: true }]} /></Box>}
+    {tab === "due" && <Box><Table rows={d.due} id={(r) => r.id} onRow={(r) => openControl(r.standard, r.control_id)} columns={[{ key: "c", label: t("rule"), cell: (r) => r.control_id }, { key: "s", label: t("subject"), cell: (r) => [r.subject, r.asset].filter(Boolean).join(" · ") || "—" }, { key: "t", label: t("state"), cell: (r) => <Standing value={r.standing} /> }, { key: "r", label: t("risk"), cell: (r) => <Mark value={r.risk} /> }, { key: "d", label: t("due"), cell: (r) => r.due_on ?? r.retest_on ?? "—" }, { key: "o", label: t("owner"), cell: (r) => r.owner ?? "—" }]} /></Box>}
+    {tab === "queue" && <AssessmentQueue onOpen={openControl} />}
     {tab === "references" && <Box><Table rows={d.references} id={(r) => r.name} columns={[{ key: "n", label: t("name"), cell: (r) => r.opens ? <Go to={r.opens === "/knowledge" ? "/kb" : r.opens}>{r.name}</Go> : r.name }, { key: "e", label: t("edition"), cell: (r) => r.edition }, { key: "s", label: t("source"), cell: (r) => <span className="mono">{r.source}</span> }, { key: "l", label: t("license_word"), cell: (r) => r.license, wide: true }]} /></Box>}
     {tab === "practice" && <Practice />}</>}</Page>;
+}
+
+type QueueRow = Pick<Rec, "id" | "standard" | "control_id" | "subject" | "asset" | "owner" | "standing" | "risk"> & { deadline: string | null; overdue: boolean };
+type QueuePage = { items: QueueRow[]; total: number; page: number; pages: number };
+
+function AssessmentQueue({ onOpen }: { onOpen: (standard: string, control: string) => void }) {
+  const { t, locale } = useWords();
+  const [page, setPage] = useState(1), [risk, setRisk] = useState("all"), [state, setState] = useState("all"), [draft, setDraft] = useState(""), [query, setQuery] = useState("");
+  const params = new URLSearchParams({ page: String(page), size: "6", risk, state, q: query });
+  const load = useLoad<QueuePage>(`/assurance/queue?${params}`), d = load.data;
+  return <Box title={t("assessment_queue")}>
+    <p className="muted in-note">{t("assessment_queue_note")}</p>
+    <form className="in-row" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(draft.trim()); }}>
+      <label className="nz-find"><input type="search" aria-label={t("search")} placeholder={t("search")} maxLength={150} value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
+      <button type="submit" className="btn small">{t("search")}</button>
+      <label className="nz-inline">{t("risk")}<select value={risk} onChange={(e) => { setRisk(e.target.value); setPage(1); }}>{["all", "critical", "high", "medium", "low"].map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
+      <label className="nz-inline">{t("state")}<select value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>{["all", "not_met", "outdated", "retest_due", "partly", "waiting_approval"].map((s) => <option key={s} value={s}>{t(s)}</option>)}</select></label>
+    </form>
+    {load.error ? <p className="error" role="alert">{errorWords(load.error, locale)} <button type="button" className="btn small" onClick={load.reload}>{t("retry")}</button></p> : load.loading ? <p role="status">{t("loading")}…</p> : d && <>
+      <Table rows={d.items} id={(r) => r.id} onRow={(r) => onOpen(r.standard, r.control_id)} columns={[
+        { key: "c", label: t("rule"), cell: (r) => `${r.standard} · ${r.control_id}` },
+        { key: "s", label: t("subject"), cell: (r) => [r.subject, r.asset].filter(Boolean).join(" · ") || "—", wide: true },
+        { key: "r", label: t("risk"), cell: (r) => <Mark value={r.risk} /> },
+        { key: "t", label: t("state"), cell: (r) => <Standing value={r.standing} /> },
+        { key: "d", label: t("due"), cell: (r) => <>{r.deadline ?? "—"} {r.overdue && <Mark value="" tone="warn" label={t("overdue")} />}</> },
+        { key: "o", label: t("owner"), cell: (r) => r.owner ?? "—" }
+      ]} />
+      <p className="in-pages"><button type="button" className="btn small" aria-label={t("previous_page")} disabled={d.page <= 1} onClick={() => setPage(d.page - 1)}>‹</button><span>{d.page}/{d.pages} · {t("total")} {d.total}</span><button type="button" className="btn small" aria-label={t("next_page")} disabled={d.page >= d.pages} onClick={() => setPage(d.page + 1)}>›</button></p>
+    </>}
+  </Box>;
 }
 
 function Practice() {
@@ -35,10 +68,10 @@ function Practice() {
   return <Page title="" load={load}><p className="muted in-note">{t("practice_note")} <span className="mono">{load.data?.source}</span></p><div className="in-grid">{load.data?.levels.map((l) => <Box key={l.level} title={`${l.level}. ${l.name}`}><Table size={10} rows={l.projects} id={(p) => String(p.id)} columns={[{ key: "i", label: "№", cell: (p) => p.id }, { key: "n", label: t("name"), cell: (p) => p.name }, { key: "o", label: "", cell: (p) => p.offensive ? <Mark value="" tone="warn" label={t("lab_only")} /> : null }]} /></Box>)}</div></Page>;
 }
 
-function ControlList({ id, onBack }: { id: string; onBack: () => void }) {
+function ControlList({ id, startControl, onBack }: { id: string; startControl: string | null; onBack: () => void }) {
   const { t, locale } = useWords();
   const load = useLoad<Catalogue>(`/assurance/standards/${id}`), d = load.data;
-  const [q, setQ] = useState(""), [state, setState] = useState(""), [open, setOpen] = useState<string | null>(null), [form, setForm] = useState<{ control: string; record?: Rec } | null>(null), [past, setPast] = useState<Rec | null>(null), [retest, setRetest] = useState<Rec | null>(null);
+  const [q, setQ] = useState(""), [state, setState] = useState(""), [open, setOpen] = useState<string | null>(startControl), [form, setForm] = useState<{ control: string; record?: Rec } | null>(null), [past, setPast] = useState<Rec | null>(null), [retest, setRetest] = useState<Rec | null>(null);
   const word = (c: Control) => c.means ? c.means[at[locale]] : "", rows = (d?.controls ?? []).filter((c) => (!state || c.standing === state) && `${c.id} ${c.name} ${c.group ?? ""} ${word(c)}`.toLowerCase().includes(q.toLowerCase()));
   const control = d?.controls.find((c) => c.id === open);
   return <Page title={d ? `${d.name} ${d.edition}` : t("assurance")} note={d ? `${t("license_word")}: ${d.license}. ${d.source}` : undefined} load={load} tools={<><label className="nz-find"><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} /></label><label className="nz-inline">{t("state")}<select value={state} onChange={(e) => setState(e.target.value)}><option value="">{t("all")}</option>{Object.keys(tone).map((s) => <option key={s} value={s}>{t(s)}</option>)}</select></label><button type="button" className="btn small" onClick={onBack}>{t("back")}</button></>}>{d && <>
