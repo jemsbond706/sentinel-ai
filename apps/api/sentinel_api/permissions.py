@@ -38,6 +38,7 @@ MODULES = (
     "assets",
     "topology",
     "monitoring",
+    "datacenter",
     "collectors",
     "siem",
     "logs",
@@ -118,6 +119,13 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/collectors?/(audit|events)", "audit", "view"),
     ("GET", r"/collectors?", "collectors", "view"),
     (".*", r"/collectors?.*", "collectors", "configure"),
+    # Data centre
+    ("GET", r"/datacenter.*", "datacenter", "view"),
+    ("POST", r"/datacenter/alarms/.*", "datacenter", "acknowledge"),
+    (".*", r"/datacenter/sources.*", "datacenter", "configure"),
+    ("PUT", r"/datacenter/equipment/\{[^/]*\}/points", "datacenter", "configure"),
+    ("DELETE", r"/datacenter/\{what\}/.*", "datacenter", "delete"),
+    (".*", r"/datacenter/.*", "datacenter", "edit"),
     # Detection and response
     ("GET", r"/siem/search", "logs", "search"),
     ("GET", r"/siem/.*", "siem", "view"),
@@ -268,7 +276,7 @@ def _read(*modules: str, export: bool = False) -> Matrix:
     return {module: RX if export else R for module in modules}
 
 
-_OPS = ("overview", "dashboards", "discover", "assets", "topology", "monitoring")
+_OPS = ("overview", "dashboards", "discover", "assets", "topology", "monitoring", "datacenter")  # fmt: skip
 _SEC = ("siem", "logs", "incidents", "knowledge")
 _AI_ASK = {"ai": ("view", "execute")}
 _BOARDS = {
@@ -486,6 +494,29 @@ ROLES: dict[str, tuple[str, str, Matrix]] = {
             "vulnerabilities": ("view", "search", "resolve"),
         },
     ),
+    "datacenter_engineer": (
+        "professional",
+        "tpl:infrastructure",
+        {
+            **_read(*_OPS, "logs", "collectors", "knowledge", "reports", export=True),
+            **_BOARDS,
+            **_AI_ASK,
+            "datacenter": (
+                "view",
+                "search",
+                "create",
+                "edit",
+                "delete",
+                "acknowledge",
+                "configure",
+                "export",
+            ),
+            "monitoring": ("view", "search", "acknowledge"),
+            "assets": ("view", "search", "create", "edit", "export"),
+            "topology": ("view", "search", "edit"),
+            "incidents": ("view", "search", "create", "edit"),
+        },  # fmt: skip
+    ),
     "database_admin": (
         "professional",
         "tpl:infrastructure",
@@ -666,6 +697,7 @@ WORKSPACES = ("system", "blue", "red", "ai")
 WORKSPACE_OF = {
     "monitoring": {"system"},
     "topology": {"system"},
+    "datacenter": {"system"},
     "collectors": {"system"},
     "logs": {"system", "blue"},
     "siem": {"blue"},

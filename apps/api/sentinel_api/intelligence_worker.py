@@ -7,7 +7,7 @@ import signal
 import threading
 import time
 
-from . import coverage, engine, healing, passport
+from . import coverage, datacenter, engine, healing, passport
 from .common import database
 from .monitoring_worker import heartbeat
 
@@ -33,7 +33,11 @@ def run(stop: threading.Event) -> None:
     last = 0.0
     while not stop.is_set():
         healthy = True
-        for name, job in (("connectors", engine.due), ("healing", healing.tend)):
+        for name, job in (
+            ("connectors", engine.due),
+            ("datacenter", datacenter.due),
+            ("healing", healing.tend),
+        ):
             try:
                 job()
             except Exception:  # noqa: BLE001
@@ -41,6 +45,7 @@ def run(stop: threading.Event) -> None:
                 logger.exception("%s failed", name)
         if time.monotonic() - last > SNAPSHOT or not last:
             snapshots()
+            datacenter.tidy()
             last = time.monotonic()
         try:
             database(lambda c: c.execute("INSERT INTO intelligence_status VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()"))  # fmt: skip

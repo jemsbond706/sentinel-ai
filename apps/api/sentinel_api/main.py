@@ -63,6 +63,7 @@ from . import (
     cache,
     casework,
     coverage,
+    datacenter,
     detections,
     engine,
     healing,
@@ -146,7 +147,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (passport, coverage, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
+for module in (passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 
@@ -191,6 +192,7 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/approvals",
             "/passport",
             "/coverage",
+            "/datacenter",
             "/twin",
             "/detections",
             "/investigations",

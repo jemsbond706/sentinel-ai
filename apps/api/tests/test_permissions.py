@@ -86,7 +86,7 @@ class Coverage(unittest.TestCase):
 class Roles(unittest.TestCase):
     def test_every_assignable_role_is_well_formed(self):
         # 25 in the specification; Super Administrator is the platform operator flag (server CLI only).
-        self.assertEqual(len(p.ROLES), 24)
+        self.assertEqual(len(p.ROLES), 25)
         for key, (mode, board, matrix) in p.ROLES.items():
             self.assertIn(mode, ("easy", "professional", "expert"), key)
             self.assertTrue(board.startswith("tpl:"), key)
