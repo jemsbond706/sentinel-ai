@@ -1,0 +1,24 @@
+{
+ "key": "owasp-top10",
+ "name": "OWASP Top 10",
+ "edition": "2025",
+ "published": "2025",
+ "checked": "2026-12-25",
+ "source": "https://owasp.org/Top10/2025/",
+ "repository": "https://github.com/OWASP/Top10",
+ "license": "CC BY-SA 4.0",
+ "holds": "names",
+ "kind": "category",
+ "controls": [
+  {"id": "A01", "name": "Broken Access Control", "means": ["Foydalanuvchi o‘ziga tegishli bo‘lmagan ma’lumot yoki amalga yeta oladi", "Пользователь получает чужие данные или действия", "A person reaches data or actions that are not theirs"], "asvs": ["V8"]},
+  {"id": "A02", "name": "Security Misconfiguration", "means": ["Tizim xavfsiz bo‘lmagan sozlamalar bilan ishlaydi", "Система работает с небезопасными настройками", "The system runs with unsafe settings"], "asvs": ["V13"]},
+  {"id": "A03", "name": "Software Supply Chain Failures", "means": ["Uchinchi tomon komponenti yoki yig‘ish jarayoni xavf tug‘diradi", "Опасность исходит от стороннего компонента или сборки", "A third-party component or the build brings the danger in"], "asvs": ["V15.2"]},
+  {"id": "A04", "name": "Cryptographic Failures", "means": ["Ma’lumot zaif yoki umuman shifrlanmagan", "Данные зашифрованы слабо или не зашифрованы", "Data is weakly encrypted or not at all"], "asvs": ["V11", "V12"]},
+  {"id": "A05", "name": "Injection", "means": ["Kiritilgan matn buyruq sifatida bajariladi", "Введённый текст выполняется как команда", "Entered text is executed as a command"], "asvs": ["V1.2"]},
+  {"id": "A06", "name": "Insecure Design", "means": ["Xavfsizlik loyihalash bosqichida o‘ylanmagan", "Безопасность не продумана при проектировании", "Security was not considered in the design"], "asvs": ["V2.1", "V15.1"]},
+  {"id": "A07", "name": "Authentication Failures", "means": ["Kirish va sessiya himoyasi zaif", "Слабая защита входа и сеанса", "Sign-in and sessions are weakly protected"], "asvs": ["V6", "V7"]},
+  {"id": "A08", "name": "Software or Data Integrity Failures", "means": ["Dastur yoki ma’lumot o‘zgartirilgani tekshirilmaydi", "Целостность программ и данных не проверяется", "Nobody checks whether software or data was altered"]},
+  {"id": "A09", "name": "Logging & Alerting Failures", "means": ["Hujum yozilmaydi yoki ogohlantirish bermaydi", "Атака не записывается или не вызывает оповещения", "An attack is not recorded or raises no alert"], "asvs": ["V16.2", "V16.3"]},
+  {"id": "A10", "name": "Mishandling of Exceptional Conditions", "means": ["Kutilmagan holatda tizim xavfsiz to‘xtamaydi", "В нештатной ситуации система не отказывает безопасно", "The system does not fail safely when something unexpected happens"], "asvs": ["V16.5"]}
+ ]
+}

@@ -41,3 +41,32 @@ Nima o‘zgardi: natija 20 soniya umumiy (`cache.py`, bitta hisob, qolganlar kut
 | Haftalik hisobot | 1467 | 1499 |
 
 Sinov dastur ichida (TestClient) o‘tkazildi, tarmoq va brauzer vaqti kirmaydi.
+
+## 2026-12-26: haqiqiy HTTP orqali P50/P95/P99
+
+Muhit: 2 yadro, 8 GB. PostgreSQL, Redis, API va yuklama generatori bitta mashinada. 10 000 qurilma, 105 000 hodisa, 18 000 alert guruhi, 6 000 tergov, 200 rack. Buyruq: `scripts/bench_http.py`. 15 manzil, xato javob 0.
+
+| | So‘rov | P50 | P95 | P99 |
+|---|---|---|---|---|
+| 1 foydalanuvchi, 2 worker (sovuq kesh bilan) | 300 | 60 ms | 182 ms | 458 ms |
+| 20 foydalanuvchi, 2 worker | 3000 | 377 ms | 813 ms | 1080 ms |
+| 1 foydalanuvchi, 1 worker | 300 | 14 ms | 110 ms | 160 ms |
+| 20 foydalanuvchi, 1 worker | 3000 | 347 ms | 711 ms | 1002 ms |
+
+20 foydalanuvchi tanaffussiz so‘raydi, bu odatdagi ishdan og‘irroq. Ikkinchi worker tezlik bermadi: mashinada bo‘sh yadro yo‘q edi. Eng sekini: tavsiyalar va Digital Twin, P99 2,7–2,8 s. API xotirasi: 1 worker bilan 261 MB.
+
+**Guruhlash (`autopilot.correlate`)**, 75 000 mos hodisa, 10 000 qurilmaga tasodifiy tarqalgan:
+
+| | Oldin | Hozir |
+|---|---|---|
+| Birinchi to‘liq ishlov | 500 s da tugamadi, natija saqlanmadi | 142 s, 4 bo‘lakda, har bo‘lak saqlanadi |
+| Yangi 1000 hodisa (5 o‘lchov) | — | 3,1–3,5 s |
+| 200 ochiq ishni yangilash | — | 0,5 s |
+
+O‘lchov bir ishga tushirishda 20 soniyalik chegara bilan olingan, hozir chegara 10 soniya: bo‘laklar soni ko‘payadi, umumiy vaqt qayta o‘lchanmagan.
+
+**Sahifalar orasida o‘tish** (brauzer, 20 o‘tish): mediana 85 ms, P95 180 ms. GitHub serverida 199 va 1208 ms. Oq kadr 0, menyu qayta yaratilishi 0, bir soniya ichida takroriy so‘rov 0 (9 sahifa, 2 o‘lcham).
+
+**Yengil profil** `compose.light.yaml` tuzilishi tekshirildi, 4 GB serverda o‘lchanmagan.
+
+**QA P1 tuzatishlaridan keyin** (xuddi shu baza va buyruq, 2 worker, 20 foydalanuvchi, 3000 so‘rov): P50 386, P95 896, P99 1460 ms, xato 0. Avval 377, 813, 1080 edi. Alert guruhlari ro‘yxati P50 693 → 760 ms: filial va kelib chiqish tekshiruvi qo‘shildi. Bir martalik o‘lchov, farqning bir qismi tasodifiy bo‘lishi mumkin.

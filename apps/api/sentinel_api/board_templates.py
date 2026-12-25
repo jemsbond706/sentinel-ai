@@ -424,6 +424,17 @@ TEMPLATES: dict[str, tuple[dict, dict, str, list[str], list[dict]]] = {
             _p(T("So‘nggi kritik hodisalar", "Latest critical events", "Последние критические события"), (12, 13, 12, 7), "events", "table", ATT + " AND severity:critical", columns=["time", "event.name", "source.ip", "destination.ip", "event.action"], limit=30),
         ],
     ),
+    "attack-bars": (
+        T("Hujumlar 3D", "Attacks in 3D", "Атаки в 3D"),
+        T("Balandlik hodisalar sonini bildiradi, har ustunda raqami yozilgan", "Height is the number of events; the figure stands on every bar", "Высота означает число событий, на каждом столбце указана цифра"),
+        "security",
+        ["attack", "3d"],
+        [
+            *k("attacks", "attackers", "severe"),
+            _p(T("Davlat va daraja", "Country by severity", "Страна и уровень"), (0, 4, 12, 13), "events", "bars3d", ATT, by=["source.country", "severity"], limit=50),
+            _p(T("Qurilma va daraja", "Device by severity", "Устройство и уровень"), (12, 4, 12, 13), "events", "bars3d", ATT, by=["device.name", "severity"], limit=50),
+        ],
+    ),
     "threat-geography": (
         T("Hujumlar geografiyasi", "Threat geography", "География атак"),
         T("IP joylashuvi taxminiy; hujumchi shaxsini bildirmaydi", "IP location is approximate and does not identify an attacker", "Геолокация IP приблизительна и не указывает на личность"),
@@ -554,7 +565,7 @@ WORKSPACES: dict[str, tuple[str, ...]] = {
         ("system-main", "infrastructure", "network", "vpn", "servers", "interfaces", "storage", "hardware",
          "services", "containers", "platform-health", "executive"), ("system",)),
     **dict.fromkeys(
-        ("blue-main", "soc-overview", "attack-analytics", "threat-geography", "authentication", "incidents"), ("blue",)),
+        ("blue-main", "soc-overview", "attack-analytics", "attack-bars", "threat-geography", "authentication", "incidents"), ("blue",)),
     **dict.fromkeys(("red-main", "risk-findings", "remediation", "ownership", "audits"), ("red",)),
     **dict.fromkeys(("ai-main", "ai-performance", "ai-requests", "ai-resources", "ai-threats"), ("ai",)),
     "log-analytics": ("system", "blue"),

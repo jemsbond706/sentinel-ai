@@ -59,18 +59,25 @@ from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
 from . import (
     assistant,
+    assurance,
+    autopilot,
     briefing,
     cache,
     casework,
     coverage,
+    datacenter,
     detections,
     engine,
+    exchange,
+    forecast,
     healing,
     insight,
     investigate,
     mfa,
     passport,
     purple,
+    schedule,
+    second_look,
     twin,
 )
 from .storage import connect_postgres, connect_redis
@@ -83,9 +90,18 @@ DOC_PATHS = ("/docs", "/redoc")
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 
+@app.exception_handler(psycopg.DataError)
+def wrong_value(_: Request, __: Exception) -> JSONResponse:
+    """Text the database cannot hold (a NUL byte) is a mistake in the request, not a failure of the server."""
+    return JSONResponse({"detail": {"code": "invalid_value"}}, status_code=422)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    if b"%00" in request.scope.get("query_string", b"") or "\x00" in request.url.path:
+        response = wrong_value(request, ValueError())
+    else:
+        response = await call_next(request)
     changed = getattr(request.state, "changed_org", None)
     if changed and response.status_code < 400:
         cache.forget(changed)
@@ -146,9 +162,10 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (passport, coverage, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
+for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
+app.include_router(assurance.exercises)
 
 
 @app.exception_handler(RequestValidationError)
@@ -191,6 +208,12 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/approvals",
             "/passport",
             "/coverage",
+            "/datacenter",
+            "/alert-groups",
+            "/maintenance",
+            "/schedule",
+            "/assurance",
+            "/exercises",
             "/twin",
             "/detections",
             "/investigations",

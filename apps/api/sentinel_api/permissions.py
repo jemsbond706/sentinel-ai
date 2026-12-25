@@ -38,6 +38,8 @@ MODULES = (
     "assets",
     "topology",
     "monitoring",
+    "datacenter",
+    "alerts",
     "collectors",
     "siem",
     "logs",
@@ -118,6 +120,22 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/collectors?/(audit|events)", "audit", "view"),
     ("GET", r"/collectors?", "collectors", "view"),
     (".*", r"/collectors?.*", "collectors", "configure"),
+    # Data centre
+    ("GET", r"/datacenter.*", "datacenter", "view"),
+    ("POST", r"/datacenter/alarms/.*", "datacenter", "acknowledge"),
+    (".*", r"/datacenter/sources.*", "datacenter", "configure"),
+    ("PUT", r"/datacenter/equipment/\{[^/]*\}/points", "datacenter", "configure"),
+    ("DELETE", r"/datacenter/\{what\}/.*", "datacenter", "delete"),
+    (".*", r"/datacenter/.*", "datacenter", "edit"),
+    # Alert groups and planned work
+    ("GET", r"/(alert-groups|maintenance).*", "alerts", "view"),
+    ("POST", r"/alert-groups/.*/(acknowledge|reopen)", "alerts", "acknowledge"),
+    ("PUT", r"/alert-groups/.*/owner", "alerts", "assign"),
+    ("POST", r"/alert-groups/.*/close", "alerts", "resolve"),
+    (".*", r"/maintenance.*", "alerts", "configure"),
+    ("GET", r"/schedule.*", "settings", "view"),
+    (".*", r"/schedule.*", "settings", "configure"),
+    ("GET", r"/forecasts", "datacenter", "view"),
     # Detection and response
     ("GET", r"/siem/search", "logs", "search"),
     ("GET", r"/siem/.*", "siem", "view"),
@@ -180,6 +198,16 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/purple/blue", "siem", "view"),
     ("GET", r"/replay", "siem", "view"),
     ("GET", r"/evidence/.*/file", "incidents", "export"),
+    ("GET", r"/assurance.*", "redteam", "view"),
+    ("POST", r"/assurance/records/.*/approve", "redteam", "approve"),
+    (".*", r"/assurance.*", "redteam", "edit"),
+    ("GET", r"/exercises/navigator", "siem", "export"),
+    ("GET", r"/exercises.*", "siem", "view"),
+    ("POST", r"/exercises/scenarios/.*/rule", "automation", "configure"),
+    ("POST", r"/exercises/runs/.*/approve", "incidents", "resolve"),
+    (".*", r"/exercises.*", "siem", "execute"),
+    ("POST", r"/investigations/.*/look", "ai", "execute"),
+    ("GET", r"/investigations/.*/(report|exchange)", "incidents", "export"),
     ("GET", r"/(investigations|evidence|lessons|handovers).*", "incidents", "view"),
     (".*", r"/(investigations|evidence|lessons|handovers).*", "incidents", "edit"),
     ("GET", r"/calendar", "overview", "view"),
@@ -238,6 +266,11 @@ SCOPE_AWARE = [
         r"GET /purple/(red|blue)",
         r"GET /insight/(baseline|changes|advice|device/\{asset_id\})",
         r"POST /insight/(ask|explain|dashboard)",
+        r"GET /alert-groups(/.*)?",
+        r"(POST|PUT) /alert-groups/.*/(acknowledge|owner|close|reopen)",
+        r"GET /datacenter(/catalog|/equipment/\{equipment_id\})?",
+        r"POST /datacenter/alarms/\{alarm_id\}/acknowledge",
+        r"GET /forecasts",
     )
 ]
 
@@ -268,7 +301,7 @@ def _read(*modules: str, export: bool = False) -> Matrix:
     return {module: RX if export else R for module in modules}
 
 
-_OPS = ("overview", "dashboards", "discover", "assets", "topology", "monitoring")
+_OPS = ("overview", "dashboards", "discover", "assets", "topology", "monitoring", "datacenter")  # fmt: skip
 _SEC = ("siem", "logs", "incidents", "knowledge")
 _AI_ASK = {"ai": ("view", "execute")}
 _BOARDS = {
@@ -486,6 +519,29 @@ ROLES: dict[str, tuple[str, str, Matrix]] = {
             "vulnerabilities": ("view", "search", "resolve"),
         },
     ),
+    "datacenter_engineer": (
+        "professional",
+        "tpl:infrastructure",
+        {
+            **_read(*_OPS, "logs", "collectors", "knowledge", "reports", export=True),
+            **_BOARDS,
+            **_AI_ASK,
+            "datacenter": (
+                "view",
+                "search",
+                "create",
+                "edit",
+                "delete",
+                "acknowledge",
+                "configure",
+                "export",
+            ),
+            "monitoring": ("view", "search", "acknowledge"),
+            "assets": ("view", "search", "create", "edit", "export"),
+            "topology": ("view", "search", "edit"),
+            "incidents": ("view", "search", "create", "edit"),
+        },  # fmt: skip
+    ),
     "database_admin": (
         "professional",
         "tpl:infrastructure",
@@ -616,6 +672,28 @@ ROLES: dict[str, tuple[str, str, Matrix]] = {
 }
 
 
+def _alerts(matrix: Matrix) -> tuple[str, ...]:
+    """Alert groups stand on incidents, monitoring and the data centre: nobody can do more to a group than to those."""
+    has = lambda action, *modules: any(action in matrix.get(m, ()) for m in modules)  # noqa: E731
+    if not has("view", "siem", "monitoring", "datacenter", "incidents"):
+        return ()
+    out = ["view", "search"]
+    if has("acknowledge", "incidents", "monitoring", "datacenter"):
+        out.append("acknowledge")
+    if has("assign", "incidents"):
+        out.append("assign")
+    if has("resolve", "incidents") or has("configure", "datacenter"):
+        out.append("resolve")
+    if has("configure", "monitoring", "datacenter"):
+        out.append("configure")
+    return tuple(out)
+
+
+for _role in ROLES.values():
+    if "alerts" not in _role[2] and _alerts(_role[2]):
+        _role[2]["alerts"] = _alerts(_role[2])
+
+
 def clean_matrix(value: dict) -> dict[str, list[str]]:
     """Validate a custom role's matrix. Raises ValueError on anything unknown."""
     if not isinstance(value, dict) or not value:
@@ -666,6 +744,8 @@ WORKSPACES = ("system", "blue", "red", "ai")
 WORKSPACE_OF = {
     "monitoring": {"system"},
     "topology": {"system"},
+    "datacenter": {"system"},
+    "alerts": {"system", "blue"},
     "collectors": {"system"},
     "logs": {"system", "blue"},
     "siem": {"blue"},

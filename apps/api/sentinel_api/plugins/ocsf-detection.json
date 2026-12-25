@@ -1,0 +1,154 @@
+{
+ "id": "nazar.ocsf-detection",
+ "name": "OCSF Detection Finding",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "OCSF 1.x class 2004, one object per line (Prowler, Security Lake, Amazon Security Hub). Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "only": {
+  "path": "class_uid",
+  "is": "2004"
+ },
+ "map": {
+  "id": {
+   "path": "finding_info.uid"
+  },
+  "time": {
+   "first": [
+    "time_dt",
+    "finding_info.created_time_dt",
+    "time",
+    "finding_info.created_time"
+   ]
+  },
+  "severity": {
+   "path": "severity_id",
+   "map": {
+    "6": "critical",
+    "5": "critical",
+    "4": "high",
+    "3": "medium",
+    "2": "low",
+    "1": "information",
+    "0": "information",
+    "99": "information"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "finding_info.title"
+  },
+  "category": {
+   "first": [
+    "finding_info.types[0]",
+    "class_name"
+   ]
+  },
+  "device": {
+   "first": [
+    "device.hostname",
+    "device.name",
+    "resources[0].name"
+   ]
+  },
+  "src_ip": {
+   "first": [
+    "src_endpoint.ip",
+    "evidences[0].src_endpoint.ip"
+   ]
+  },
+  "dst_ip": {
+   "first": [
+    "dst_endpoint.ip",
+    "evidences[0].dst_endpoint.ip",
+    "device.ip"
+   ]
+  },
+  "dst_port": {
+   "first": [
+    "dst_endpoint.port",
+    "evidences[0].dst_endpoint.port"
+   ]
+  },
+  "subject": {
+   "first": [
+    "actor.user.name",
+    "evidences[0].actor.user.name"
+   ]
+  },
+  "action": {
+   "first": [
+    "action",
+    "disposition"
+   ]
+  },
+  "message": {
+   "first": [
+    "message",
+    "finding_info.desc"
+   ]
+  },
+  "vendor": {
+   "first": [
+    "metadata.product.name",
+    "metadata.product.vendor_name"
+   ]
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "class_uid": 2004,
+   "severity_id": 4,
+   "time": 1767323045000,
+   "action": "Denied",
+   "message": "many failed sign-ins",
+   "finding_info": {
+    "uid": "f-1",
+    "title": "Password guessing",
+    "types": [
+     "login"
+    ]
+   },
+   "metadata": {
+    "version": "1.4.0",
+    "product": {
+     "name": "Acme NDR"
+    }
+   },
+   "evidences": [
+    {
+     "src_endpoint": {
+      "ip": "203.0.113.9"
+     },
+     "dst_endpoint": {
+      "ip": "192.0.2.10",
+      "port": 22
+     }
+    }
+   ],
+   "device": {
+    "hostname": "gw-1"
+   }
+  },
+  "expect": {
+   "severity": "high",
+   "name": "Password guessing",
+   "device": "gw-1",
+   "dst_port": 22,
+   "vendor": "Acme NDR"
+  }
+ }
+}

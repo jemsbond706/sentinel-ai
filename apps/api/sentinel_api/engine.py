@@ -857,7 +857,8 @@ def deliver(connector_id: UUID, authorization: str, body: bytes) -> dict:
     row = database(
         lambda c: c.execute("SELECT * FROM connectors WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone()
     )  # fmt: skip
-    if not row:
+    room = None if row else database(lambda c: c.execute("SELECT enabled FROM dc_sources WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone())  # fmt: skip
+    if not row and not room:
         raise fail(401, "unauthorized")
     try:
         with connect_redis() as client:
@@ -868,6 +869,13 @@ def deliver(connector_id: UUID, authorization: str, body: bytes) -> dict:
         raise fail(503, "database_unavailable") from error
     if count > PER_MINUTE:
         raise fail(429, "rate_limited")
+    if room:
+        from . import datacenter
+
+        try:
+            return datacenter.deliver(connector_id, digest(token), body.decode("utf-8")) or {}  # fmt: skip
+        except UnicodeDecodeError as error:
+            raise fail(422, "unreadable", where="utf-8") from error
     if not row["enabled"]:
         raise fail(409, "disabled")
     plugin = database(lambda c: plugins(c, row["org_id"])).get(row["plugin_id"])

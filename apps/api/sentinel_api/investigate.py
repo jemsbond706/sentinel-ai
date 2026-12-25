@@ -12,13 +12,12 @@ from ipaddress import ip_address
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from psycopg.types.json import Jsonb
 
-
-from . import passport
+from . import autopilot, case_report, documents, passport
 from .auth import BoundedBodyRoute, no_cache
-from .common import RANK, Strict, Text, database, fail, log, now, one
+from .common import RANK, Strict, Text, database, fail, log, now, one, person
 from .inventory import Member
 
 router = APIRouter(tags=["investigation"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
@@ -224,15 +223,23 @@ def lookup(
     return got
 
 
+# What the machine opened is listed only for a reader of at least one of its signals, under a name from those signals.
+AUTO = """LEFT JOIN LATERAL (SELECT m.name FROM alert_members m WHERE m.org_id = i.org_id AND m.group_id = i.group_id AND m.source = ANY(%(mine)s)
+    ORDER BY array_position(ARRAY['critical', 'high', 'medium', 'low', 'information'], m.severity), m.count DESC LIMIT 1) x ON true"""
+
+
 @router.get("/investigations")
 def listing(member: Member) -> dict:
+    p = {"o": member.org_id, "mine": autopilot.sees(member)}
     return {
         "cases": database(
             lambda c: c.execute(
-                """SELECT i.id, i.seq, i.kind, i.value, i.title, i.state, i.created_at, i.closed_at, u.username AS author,
+                f"""SELECT i.id, i.seq, i.kind, i.value, CASE WHEN i.origin = 'auto' THEN x.name ELSE i.title END AS title, i.state, i.created_at, i.closed_at, i.origin, i.version, i.updated_at, i.reopened_at, i.group_id,
+                          g.score, g.severity, coalesce(i.due_at, g.due_at) AS due_at, g.state AS group_state, coalesce(g.origin, 'production') AS telemetry, i.stage, i.paused_at, coalesce(w.username, o.username) AS owner, u.username AS author, i.findings->>'confidence' AS confidence,
                           (SELECT count(*) FROM investigation_notes n WHERE n.org_id = i.org_id AND n.investigation_id = i.id) AS notes
-                   FROM investigations i LEFT JOIN local_accounts u ON u.id = i.created_by WHERE i.org_id = %s ORDER BY i.seq DESC LIMIT 200""",
-                (member.org_id,),
+                   FROM investigations i LEFT JOIN local_accounts u ON u.id = i.created_by LEFT JOIN alert_groups g ON g.org_id = i.org_id AND g.id = i.group_id LEFT JOIN local_accounts o ON o.id = g.owner_id LEFT JOIN local_accounts w ON w.id = i.owner_id {AUTO}
+                   WHERE i.org_id = %(o)s AND (i.origin <> 'auto' OR x.name IS NOT NULL) ORDER BY i.state = 'closed', coalesce(i.updated_at, i.created_at) DESC LIMIT 300""",
+                p,
             ).fetchall()
         ),
         "can_edit": member.can("incidents", "edit"),
@@ -258,10 +265,24 @@ def open_case(payload: CaseInput, member: Member) -> dict:
     return {"id": new}
 
 
+def readable(c, member, case_id: UUID) -> dict:
+    case = one(c, "investigations", member.org_id, case_id)
+    if case["origin"] == "auto":
+        row = c.execute(f"SELECT x.name FROM investigations i {AUTO} WHERE i.org_id = %(o)s AND i.id = %(i)s", {"o": member.org_id, "i": case_id, "mine": autopilot.sees(member)}).fetchone()  # fmt: skip
+        if not row or not row["name"]:
+            raise fail(404, "not_found")
+        case["title"] = row["name"]
+    case["findings"] = autopilot.visible(member, case["findings"])
+    return case
+
+
 @router.get("/investigations/{case_id}")
 def read_case(case_id: UUID, member: Member) -> dict:
     def work(c):
-        case = one(c, "investigations", member.org_id, case_id)
+        case = readable(c, member, case_id)
+        versions = c.execute("SELECT version, at, why, findings FROM investigation_versions WHERE org_id = %s AND investigation_id = %s ORDER BY version DESC LIMIT 100", (member.org_id, case_id)).fetchall()  # fmt: skip
+        for v in versions:
+            v["findings"] = autopilot.visible(member, v["findings"])
         notes = c.execute(
             "SELECT n.id, n.text, n.reference, n.at, u.username AS author FROM investigation_notes n LEFT JOIN local_accounts u ON u.id = n.author_id WHERE n.org_id = %s AND n.investigation_id = %s ORDER BY n.id",
             (member.org_id, case_id),
@@ -271,7 +292,10 @@ def read_case(case_id: UUID, member: Member) -> dict:
             (member.org_id, case_id),
         ).fetchall()
         case.pop("org_id")
-        return {**case, "notes": notes, "evidence": items, "can_edit": member.can("incidents", "edit")}  # fmt: skip
+        history = c.execute("SELECT l.at, l.action, l.detail, u.username AS actor FROM investigation_log l LEFT JOIN local_accounts u ON u.id = l.actor_id WHERE l.org_id = %s AND l.investigation_id = %s ORDER BY l.id", (member.org_id, case_id)).fetchall()  # fmt: skip
+        group = c.execute("SELECT seq, score, severity, parts, state, due_at, origin FROM alert_groups WHERE org_id = %s AND id = %s", (member.org_id, case["group_id"])).fetchone() if case["group_id"] else None  # fmt: skip
+        people = c.execute("SELECT m.account_id AS id, u.username AS name FROM memberships m JOIN local_accounts u ON u.id = m.account_id WHERE m.org_id = %s AND NOT u.disabled ORDER BY 2 LIMIT 500", (member.org_id,)).fetchall()  # fmt: skip
+        return {**case, "history": history, "group": group, "people": people, "notes": notes, "evidence": items, "versions": versions, "can_export": member.can("incidents", "export"), "can_edit": member.can("incidents", "edit")}  # fmt: skip
 
     return database(work)
 
@@ -285,7 +309,7 @@ class NoteInput(Strict):
 @router.post("/investigations/{case_id}/notes", status_code=201)
 def add_note(case_id: UUID, payload: NoteInput, member: Member) -> dict:
     def work(c):
-        if one(c, "investigations", member.org_id, case_id)["state"] != "open":
+        if readable(c, member, case_id)["state"] != "open":
             raise fail(409, "closed")
         c.execute(
             "INSERT INTO investigation_notes (org_id, investigation_id, author_id, text, reference) VALUES (%s, %s, %s, %s, %s)",
@@ -303,14 +327,94 @@ class Conclusion(Strict):
 @router.post("/investigations/{case_id}/close", status_code=204)
 def close_case(case_id: UUID, payload: Conclusion, member: Member) -> None:
     def work(c):
-        one(c, "investigations", member.org_id, case_id, lock=True)
+        readable(c, member, case_id)
         c.execute(
-            "UPDATE investigations SET state = 'closed', conclusion = %s, closed_at = now() WHERE org_id = %s AND id = %s",
+            "UPDATE investigations SET state = 'closed', stage = 'closed', conclusion = %s, closed_at = now() WHERE org_id = %s AND id = %s",
             (payload.conclusion, member.org_id, case_id),
         )
+        noted(c, member, case_id, "closed")
 
     database(work)
     log(member, "incidents", "investigation.closed", "Investigation closed")
+
+
+@router.post("/investigations/{case_id}/reopen", status_code=204)
+def reopen_case(case_id: UUID, member: Member) -> None:
+    def work(c):
+        if readable(c, member, case_id)["state"] != "closed":
+            raise fail(409, "not_closed")
+        c.execute("UPDATE investigations SET state = 'open', stage = 'investigating', closed_at = NULL, reopened_at = now() WHERE org_id = %s AND id = %s", (member.org_id, case_id))  # fmt: skip
+        noted(c, member, case_id, "reopened")
+
+    database(work)
+    log(member, "incidents", "investigation.reopened", "Investigation reopened")
+
+
+@router.get("/investigations/{case_id}/report")
+def report(case_id: UUID, member: Member, format: Literal["docx", "pdf", "xlsx", "csv", "html", "json"] = "pdf", language: Literal["uz", "uz-cyrl", "ru", "en"] = "uz") -> Response:  # fmt: skip
+    """A draft in the reader's own rights: it says nothing the reader could not open on the page."""
+    doc = database(lambda c: case_report.write(c, member, readable(c, member, case_id), language))  # fmt: skip
+    log(member, "incidents", "investigation.exported", doc["title"], format=format, level="security")  # fmt: skip
+    return Response(documents.render(doc, format), media_type=documents.MEDIA[format],
+        headers={"Content-Disposition": f'attachment; filename="nazar-investigation-{case_id}.{format}"', "Cache-Control": "no-store"})  # fmt: skip
+
+
+Stage = Literal["new", "triaged", "investigating", "waiting_evidence", "waiting_fix", "retest"]  # fmt: skip
+
+
+def noted(c, member, case_id: UUID, action: str, detail: str = "") -> None:
+    c.execute("INSERT INTO investigation_log (org_id, investigation_id, actor_id, action, detail) VALUES (%s, %s, %s, %s, %s)", (member.org_id, case_id, member.actor_id, action, detail[:1000]))  # fmt: skip
+
+
+class Plan(Strict):
+    stage: Stage
+    owner_id: UUID | None = None
+    due_at: datetime | None = None
+    note: Text(1000) = ""
+
+
+@router.put("/investigations/{case_id}/plan", status_code=204)
+def set_plan(case_id: UUID, payload: Plan, member: Member) -> None:
+    """Where the work stands, who does it and until when. Closing is another step: it needs a conclusion."""
+    if payload.due_at and payload.due_at.tzinfo is None:
+        raise fail(422, "bad_time")
+
+    def work(c):
+        case = readable(c, member, case_id)
+        if case["state"] != "open":
+            raise fail(409, "closed")
+        person(c, member.org_id, payload.owner_id)
+        c.execute("UPDATE investigations SET stage = %s, owner_id = %s, due_at = %s WHERE org_id = %s AND id = %s", (payload.stage, payload.owner_id, payload.due_at, member.org_id, case_id))  # fmt: skip
+        noted(c, member, case_id, f"stage:{payload.stage}", payload.note)
+
+    database(work)
+    log(member, "incidents", "investigation.planned", payload.stage)
+
+
+@router.post("/investigations/{case_id}/pause", status_code=204)
+def pause(case_id: UUID, member: Member) -> None:
+    """The machine stops rewriting the conclusion. New signals are still kept with the case."""
+    switch(case_id, member, True)
+
+
+@router.post("/investigations/{case_id}/resume", status_code=204)
+def resume(case_id: UUID, member: Member) -> None:
+    switch(case_id, member, False)
+    autopilot.refresh(member.org_id)
+
+
+def switch(case_id: UUID, member, stop: bool) -> None:
+    def work(c):
+        case = readable(c, member, case_id)
+        if case["origin"] != "auto" or case["state"] != "open":
+            raise fail(409, "not_automatic" if case["origin"] != "auto" else "closed")
+        if bool(case["paused_at"]) == stop:
+            raise fail(409, "already")
+        c.execute("UPDATE investigations SET paused_at = CASE WHEN %s THEN now() END WHERE org_id = %s AND id = %s", (stop, member.org_id, case_id))  # fmt: skip
+        noted(c, member, case_id, "paused" if stop else "resumed")
+
+    database(work)
+    log(member, "incidents", "investigation.paused" if stop else "investigation.resumed", "Automatic investigation")  # fmt: skip
 
 
 # ---------- replay ----------

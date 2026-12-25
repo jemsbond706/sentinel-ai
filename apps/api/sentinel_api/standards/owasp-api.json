@@ -1,0 +1,24 @@
+{
+ "key": "owasp-api",
+ "name": "OWASP API Security Top 10",
+ "edition": "2023",
+ "published": "2023",
+ "checked": "2026-12-25",
+ "source": "https://owasp.org/API-Security/editions/2023/en/0x11-t10/",
+ "repository": "https://github.com/OWASP/API-Security",
+ "license": "CC BY-SA 4.0",
+ "holds": "names",
+ "kind": "category",
+ "controls": [
+  {"id": "API1", "name": "Broken Object Level Authorization", "means": ["ID almashtirilsa birovning yozuvi ochiladi", "При замене ID открывается чужая запись", "Changing an id opens somebody else's record"], "asvs": ["V8.2"]},
+  {"id": "API2", "name": "Broken Authentication", "means": ["API kim murojaat qilayotganini ishonchli aniqlamaydi", "API ненадёжно определяет, кто обращается", "The API does not reliably know who is calling"], "asvs": ["V6", "V9"]},
+  {"id": "API3", "name": "Broken Object Property Level Authorization", "means": ["Javobda ortiqcha maydon chiqadi yoki yopiq maydon o‘zgartiriladi", "В ответе лишние поля или можно изменить закрытое поле", "Answers hold too many fields, or a closed field can be changed"], "asvs": ["V8.2", "V15.3"]},
+  {"id": "API4", "name": "Unrestricted Resource Consumption", "means": ["So‘rovlar soni va hajmi cheklanmagan", "Число и объём запросов не ограничены", "The number and size of requests are not limited"], "asvs": ["V2.4"]},
+  {"id": "API5", "name": "Broken Function Level Authorization", "means": ["Oddiy foydalanuvchi administrator amalini chaqira oladi", "Обычный пользователь вызывает функции администратора", "An ordinary person can call an administrator's function"], "asvs": ["V8.3"]},
+  {"id": "API6", "name": "Unrestricted Access to Sensitive Business Flows", "means": ["Muhim jarayonni avtomat orqali suiiste’mol qilish mumkin", "Важный процесс можно злоупотребить автоматически", "A sensitive process can be abused by automation"], "asvs": ["V2.3", "V2.4"]},
+  {"id": "API7", "name": "Server Side Request Forgery", "means": ["Server berilgan manzilga o‘zi murojaat qilib yuboradi", "Сервер сам обращается по указанному адресу", "The server calls whatever address it is given"], "asvs": ["V1.3"]},
+  {"id": "API8", "name": "Security Misconfiguration", "means": ["API yoki uning muhiti xavfsiz sozlanmagan", "API или его окружение настроены небезопасно", "The API or its surroundings are set up unsafely"], "asvs": ["V13"]},
+  {"id": "API9", "name": "Improper Inventory Management", "means": ["Eski yoki unutilgan API versiyalari ochiq qolgan", "Открыты старые или забытые версии API", "Old or forgotten versions of the API are still open"]},
+  {"id": "API10", "name": "Unsafe Consumption of APIs", "means": ["Tashqi API javobiga tekshirmasdan ishoniladi", "Ответу внешнего API доверяют без проверки", "Another API's answer is trusted without checking"]}
+ ]
+}

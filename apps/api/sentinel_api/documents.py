@@ -1,4 +1,4 @@
-"""One neutral document, six file formats: DOCX, PDF, XLSX, PPTX, CSV, JSON.
+"""One neutral document, seven file formats: DOCX, PDF, XLSX, PPTX, CSV, HTML, JSON.
 
 A document is {"title", "subtitle", "sections": [{"heading", "text": [..], "columns": [..], "rows": [[..]]}]}.
 Everything is written as plain text: a value can never become a formula, a link or markup.
@@ -20,7 +20,13 @@ MEDIA = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "csv": "text/csv; charset=utf-8",
     "json": "application/json",
+    "html": "text/html; charset=utf-8",
 }
+
+
+def plain_json(value):
+    """The same data with times and ids as texts, ready for a jsonb column."""
+    return json.loads(json.dumps(value, default=lambda v: v.isoformat() if hasattr(v, "isoformat") else str(v)))  # fmt: skip
 
 
 def cell(value) -> str:
@@ -224,9 +230,29 @@ def table_csv(doc: dict) -> bytes:
     return ("\ufeff" + buffer.getvalue()).encode()
 
 
+def html(doc: dict) -> bytes:
+    """One file that needs nothing from the network and runs no script; it prints as it looks."""
+    esc = lambda v: escape(cell(v), {'"': "&quot;"}).replace("\n", "<br>")  # noqa: E731
+    out = [
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+        f"<title>{esc(doc['title'])}</title><style>body{{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:32px auto;padding:0 16px;color:#1c2733;background:#fff}}h1{{font-size:26px}}h2{{font-size:18px;margin-top:28px}}",
+        "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #b8c2cc;padding:5px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#e8edf2}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body>",
+        f"<h1>{esc(doc['title'])}</h1><p>{esc(doc['subtitle'])}</p>",
+    ]  # fmt: skip
+    for section in doc["sections"]:
+        out.append(f"<h2>{esc(section['heading'])}</h2>")
+        out += [f"<p>{esc(t)}</p>" for t in section.get("text", ())]
+        if section.get("rows"):
+            head = "".join(f"<th>{esc(c)}</th>" for c in section["columns"])
+            rows = "".join("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in r) + "</tr>" for r in section["rows"])  # fmt: skip
+            out.append(f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>")  # fmt: skip
+    return "".join([*out, "</body></html>"]).encode()
+
+
 def render(doc: dict, kind: str) -> bytes:
     if kind == "json":
         return json.dumps(doc, ensure_ascii=False, default=str, indent=1).encode()
     return {
-        "docx": docx, "pdf": pdf, "xlsx": xlsx, "pptx": pptx, "csv": table_csv,
+        "docx": docx, "pdf": pdf, "xlsx": xlsx, "pptx": pptx, "csv": table_csv, "html": html,
     }[kind](doc)  # fmt: skip

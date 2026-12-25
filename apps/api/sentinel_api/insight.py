@@ -194,11 +194,16 @@ def hide(payload: Hide, member: Member) -> None:
 
 # intent -> word beginnings in Uzbek (Latin and Cyrillic), Russian and English. Every group of one line must be present.
 INTENTS: dict[str, list[list[str]]] = {
+    "ups": [["ups", "упс", "ибп", "batare", "батаре", "battery", "elektr", "электр", "generator", "генератор", "power"]],
+    "climate": [["harorat", "температур", "ҳарорат", "temperature", "sovit", "охлажд", "cooling", "namlik", "влажн", "humidity", "konditsioner", "кондиционер"]],
+    "forecast": [["prognoz", "прогноз", "forecast", "predict", "kutilayot", "qachon to'la", "qachon tuga"]],
+    "alerts": [["alert", "ogohlantirish", "алерт", "оповещен", "огоҳлантириш", "guruhlan"]],
     "compare": [["taqqos", "solishtir", "таққос", "сравн", "compar", "yesterday", "kecha", "вчера"]],
     "briefing": [["ma'lumotnoma", "malumotnoma", "hisobot", "маълумотнома", "справк", "отчет", "отчёт", "briefing", "report"]],
     "charts": [["grafik", "diagramma", "график", "диаграмм", "chart", "graph"]],
     "impact": [["servis", "xizmat", "сервис", "хизмат", "service"], ["ta'sir", "tasir", "uzil", "таъсир", "влия", "отказ", "impact", "outage", "fail"]],
     "outages": [["internet", "интернет", "aloqa", "связ", "uzil", "обрыв", "outage", "offline", "disconnect"], ["filial", "филиал", "internet", "интернет", "branch", "qurilma", "устройств", "device"]],
+    "branches": [["filial", "филиал", "branch"], ["taqqos", "holat", "qaysi", "eng ", "yomon", "сравн", "состоян", "какой", "какие", "which", "compar", "worst", "status"]],
     "silent": [["log", "лог", "журнал"], ["kelma", "yo'q", "yoq", "bermay", "yubormay", "не ", "нет", "келма", "not ", "missing", "no ", "silent", "stopped"]],
     "incidents": [["incident", "insident", "инцидент", "ҳодиса"]],
     "coverage": [["qamrov", "қамров", "покрыт", "охват", "coverage"]],
@@ -211,6 +216,11 @@ INTENTS: dict[str, list[list[str]]] = {
     "devices": [["qurilma", "holat", "server", "устройств", "состоян", "сервер", "қурилма", "device", "status", "fortigate"]],
 }  # fmt: skip
 SAY = {
+    "ups": ("Elektr uskunalari: {n} ta, e’tibor talab qiladigani: {bad} ta, ma’lumoti eskirgan yoki kelmagani: {unknown} ta.", "Оборудование питания: {n}, требуют внимания: {bad}, данных нет или они устарели: {unknown}.", "Power equipment: {n}. Needs attention: {bad}. Without fresh data: {unknown}."),
+    "climate": ("Eng yuqori harorat: {top}. Me’yordan chiqqan ko‘rsatkichlar: {bad} ta, ma’lumoti eskirgani: {unknown} ta.", "Самая высокая температура: {top}. Вне нормы: {bad}, устаревших показаний: {unknown}.", "Highest temperature: {top}. Out of range: {bad}. Out of date: {unknown}."),
+    "forecast": ("14 kun ichida chegaraga yetishi mumkin bo‘lgan ko‘rsatkichlar: {n} ta. Bu taxmin, aniq sana emas.", "Показателей, которые могут достичь предела за 14 дней: {n}. Это оценка, а не точная дата.", "{n} measurements may reach a limit within 14 days. This is an estimate, not a date."),
+    "alerts": ("Ochiq alert guruhlari: {n} ta, muddati o‘tgani: {late} ta. 24 soatdagi signallar {signals} tadan {groups} ta guruhga yig‘ilgan.", "Открытых групп оповещений: {n}, просрочено: {late}. Сигналы за 24 часа: {signals}, собраны в группы: {groups}.", "{n} alert groups are open, {late} are late. {signals} signals of 24 hours were gathered into {groups} groups."),
+    "branches": ("Filiallar bo‘yicha holat. Avval javob bermayotgan qurilmasi ko‘pi turadi.", "Состояние филиалов. Первыми идут те, где больше неотвечающих устройств.", "State of the branches. Those with more silent devices come first."),
     "summary": ("So‘nggi 24 soat: {attacks} ta hujum hodisasi, {incidents} ta yangi incident, {down} ta uzilish. Hozir {offline} ta qurilma javob bermayapti.", "За 24 часа: событий атак {attacks}, новых инцидентов {incidents}, обрывов {down}. Сейчас не отвечают устройств: {offline}.", "Last 24 hours: {attacks} attack events, {incidents} new incidents, {down} outages. {offline} devices do not answer now."),
     "outages": ("So‘nggi 7 kunda {n} ta uzilish qayd etilgan.", "За 7 дней зафиксировано обрывов: {n}.", "{n} outages were recorded in the last 7 days."),
     "silent": ("{n} ta qurilmadan so‘nggi 24 soatda log kelmagan.", "Устройств без журналов за 24 часа: {n}.", "{n} devices sent no logs in the last 24 hours."),
@@ -230,10 +240,14 @@ SAY = {
     "none": ("Bu savolga mos tayyor javob topilmadi. Men faqat Nazar’dagi ma’lumot bo‘yicha quyidagi mavzularga javob beraman.", "Готового ответа на этот вопрос нет. Я отвечаю по данным Nazar на темы ниже.", "There is no prepared answer to this. I answer from the data in Nazar on the subjects below."),
     "no_right": ("Bu ma’lumotni ko‘rishga ruxsatingiz yo‘q.", "У вас нет права видеть эти данные.", "You do not have the right to see this data."),
     "no_scope": ("Bu javob butun tashkilot bo‘yicha hisoblanadi. Sizning huquqingiz o‘z filiallaringiz bilan cheklangan.", "Этот ответ считается по всей организации, а ваш доступ ограничен вашими филиалами.", "This answer covers the whole organization, and your access is limited to your branches."),
+    "note_demo": ("Diqqat: bu sintetik (demo) qurilmalar, real holat emas.", "Внимание: это синтетические (демо) устройства, а не реальное состояние.", "Note: these are synthetic (demo) devices, not the real state."),
+    "note_left": ("Sintetik (demo) qurilmalar hisobga kirmadi: {n} ta.", "Синтетические (демо) устройства не учтены: {n}.", "Synthetic (demo) devices are not counted: {n}."),
+    "note_trial": ("Diqqat: bu sintetik sinov ma’lumoti, real o‘lchov emas.", "Внимание: это данные синтетической проверки, а не реальные измерения.", "Note: this is synthetic test data, not a real measurement."),
+    "note_groups": ("Sintetik sinov guruhlari alohida, hisobga kirmadi: {n} ta.", "Группы синтетической проверки ведутся отдельно и не учтены: {n}.", "Groups of synthetic tests are kept apart and not counted: {n}."),
     "no_data": ("Javob berish uchun ma’lumot yetarli emas.", "Для ответа недостаточно данных.", "There is not enough data to answer."),
 }  # fmt: skip
 AT = {"uz": 0, "ru": 1, "en": 2}
-NEEDS = {"summary": "monitoring", "outages": "monitoring", "silent": "assets", "devices": "assets", "incidents": "incidents", "coverage": "monitoring", "backup": "assets", "impact": "topology", "compare": "monitoring", "score": "monitoring", "findings": "vulnerabilities", "attackers": "siem", "advice": "overview", "briefing": "overview", "charts": "monitoring"}  # fmt: skip
+NEEDS = {"ups": "datacenter", "climate": "datacenter", "forecast": "datacenter", "alerts": "alerts", "branches": "monitoring", "summary": "monitoring", "outages": "monitoring", "silent": "assets", "devices": "assets", "incidents": "incidents", "coverage": "monitoring", "backup": "assets", "impact": "topology", "compare": "monitoring", "score": "monitoring", "findings": "vulnerabilities", "attackers": "siem", "advice": "overview", "briefing": "overview", "charts": "monitoring"}  # fmt: skip
 
 
 def intent(question: str) -> str:
@@ -256,14 +270,18 @@ MY_EVENTS = "(%(u)s::uuid[] IS NULL OR lower(device) IN (SELECT lower(name) FROM
 MINE = coverage.MINE
 
 
-def period(c, org_id, start: int, end: int, units=None) -> dict:
+# An outage of a demonstration device is not an outage, unless there is nothing but demonstration devices.
+REAL = "(%(sim)s OR NOT EXISTS (SELECT 1 FROM assets s WHERE s.org_id = %(o)s AND s.id = asset_id AND s.simulated))"
+
+
+def period(c, org_id, start: int, end: int, units=None, sim: bool = False) -> dict:
     """Counts between `start` and `end` hours ago."""
     return c.execute(
         f"""SELECT (SELECT count(*) FROM security_events WHERE org_id = %(o)s AND {MY_EVENTS} AND family = 'attack' AND occurred_at >= now() - make_interval(hours => %(a)s) AND occurred_at < now() - make_interval(hours => %(z)s)) AS attacks,
                   (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND {MINE} AND created_at >= now() - make_interval(hours => %(a)s) AND created_at < now() - make_interval(hours => %(z)s)) AS incidents,
-                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND {MINE} AND opened_at >= now() - make_interval(hours => %(a)s) AND opened_at < now() - make_interval(hours => %(z)s)) AS down,
+                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND {MINE} AND {REAL} AND opened_at >= now() - make_interval(hours => %(a)s) AND opened_at < now() - make_interval(hours => %(z)s)) AS down,
                   (SELECT count(*) FROM vulnerabilities WHERE org_id = %(o)s AND {MINE} AND first_seen >= now() - make_interval(hours => %(a)s) AND first_seen < now() - make_interval(hours => %(z)s)) AS findings""",
-        {"o": org_id, "a": start, "z": end, "u": units},
+        {"o": org_id, "a": start, "z": end, "u": units, "sim": sim},
     ).fetchone()
 
 
@@ -275,19 +293,21 @@ def visible(member, counts: dict) -> dict:
 def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
     """(values for the sentence, blocks, page to open)."""
     org = member.org_id
-    p = {"o": org, "u": member.units}
+    known, left, demo = passport.actual(passport.live(passport.fleet(member)))
+    p = {"o": org, "u": member.units, "sim": demo}
+    note = {"_note": ("demo", 0) if demo else ("left", left) if left else None}
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     table = lambda rows, *cols: {"kind": "table", "columns": list(cols), "rows": [{k: r[k] for k in cols} for r in rows[:20]], "total": len(rows)}  # noqa: E731  # fmt: skip
     if name in ("summary", "briefing", "compare"):
-        a, b = visible(member, period(c, org, 24, 0, member.units)), visible(member, period(c, org, 48, 24, member.units))  # fmt: skip
-        off = sum(r["reachable"] is False for r in passport.live(passport.fleet(member)))  # fmt: skip
+        a, b = visible(member, period(c, org, 24, 0, member.units, demo)), visible(member, period(c, org, 48, 24, member.units, demo))  # fmt: skip
+        off = sum(r["reachable"] is False for r in known)  # fmt: skip
         rows = [{"figure": k, "now": a[k], "before": b[k]} for k in a if a[k] is not None]  # fmt: skip
-        return {**{k: "—" if v is None else v for k, v in a.items()}, "offline": off}, [table(rows, "figure", "now", "before")], "/briefings" if name == "briefing" else "/insight"  # fmt: skip
+        return {**{k: "—" if v is None else v for k, v in a.items()}, "offline": off, **note}, [table(rows, "figure", "now", "before")], "/briefings" if name == "briefing" else "/insight"  # fmt: skip
     if name == "outages":
-        rows = many("SELECT coalesce(u.name, '—') AS unit, m.device_name AS device, count(*) AS count, max(m.opened_at) AS last FROM monitoring_alerts m LEFT JOIN assets a ON a.org_id = m.org_id AND a.id = m.asset_id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id WHERE m.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[])) AND m.opened_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 3 DESC")  # fmt: skip
-        return {"n": sum(r["count"] for r in rows)}, [table(rows, "unit", "device", "count", "last")], "/alerts"  # fmt: skip
+        rows = many("SELECT coalesce(u.name, '—') AS unit, m.device_name AS device, count(*) AS count, max(m.opened_at) AS last FROM monitoring_alerts m LEFT JOIN assets a ON a.org_id = m.org_id AND a.id = m.asset_id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id WHERE m.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[])) AND (%(sim)s OR a.simulated IS NOT TRUE) AND m.opened_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 3 DESC")  # fmt: skip
+        return {"n": sum(r["count"] for r in rows), **note}, [table(rows, "unit", "device", "count", "last")], "/alerts"  # fmt: skip
     if name in ("silent", "devices", "backup", "coverage"):
-        rows = passport.live(passport.fleet(member))
+        rows = known
         if name == "coverage":
             seen = sum(r["monitoring"] == "fresh" for r in rows)
             if not rows:
@@ -310,6 +330,54 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
         listed.sort(key=lambda r: ("offline", "unknown", "online").index(r["status"]))
         count = lambda v: sum(r["status"] == v for r in listed)  # noqa: E731
         return {"total": len(rows), "up": count("online"), "down": count("offline"), "unknown": count("unknown")}, [table(listed, "name", "address", "status", "last")], "/passport"  # fmt: skip
+    if name in ("ups", "climate"):
+        from . import datacenter
+
+        kinds = {"ups": ("utility", "ups", "generator", "pdu", "ats"), "climate": ()}[
+            name
+        ]
+        metrics_ = ("temperature", "inlet_temperature", "supply_temperature", "return_temperature", "battery_temperature", "humidity")  # fmt: skip
+        d = datacenter.everything(c, org, member.units)
+        of = {r["origin"] for e in d["equipment"] for r in e["readings"].values()}
+        # Real readings, and only real ones. Simulated ones are an answer only when nothing real is connected.
+        side = "production" if "production" in of or not of else "synthetic"
+        listed = [
+            {"name": e["name"], "metric": k, "value": f"{r['value']:g} {r['unit']}".strip() if r["value"] is not None else None, "status": r["state"], "last": r["at"]}
+            for e in d["equipment"] for k, r in e["readings"].items() if r["origin"] == side and (e["kind"] in kinds if kinds else k in metrics_)
+        ]  # fmt: skip
+        if not listed:
+            raise LookupError
+        listed.sort(key=lambda r: ("critical", "high", "unknown", "good").index(r["status"]))  # fmt: skip
+        heat = [(r["value"], e["name"]) for e in d["equipment"] for k, r in e["readings"].items() if k.endswith("temperature") and k != "battery_temperature" and r["fresh"] and r["origin"] == side]  # fmt: skip
+        bad, unknown = sum(r["status"] in ("critical", "high") for r in listed), sum(r["status"] == "unknown" for r in listed)  # fmt: skip
+        top = "{:g} °C, {}".format(*max(heat)) if heat else "—"
+        return {"n": len({r["name"] for r in listed}), "bad": bad, "unknown": unknown, "top": top, "_note": ("trial", 0) if side == "synthetic" else None}, [table(listed, "name", "metric", "value", "status", "last")], "/datacenter"  # fmt: skip
+    if name == "forecast":
+        rows = many("SELECT body->>'name' AS name, metric, body->'limit'->>'days' AS days, body->'limit'->>'earliest' AS earliest, body->>'confidence' AS confidence, body->>'hours' AS hours, body ? 'limit' AS hit, origin FROM forecasts f WHERE org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR EXISTS (SELECT 1 FROM dc_equipment e JOIN dc_rooms r ON r.org_id = e.org_id AND r.id = e.room_id WHERE e.org_id = f.org_id AND e.id = f.subject_id AND r.unit_id = ANY(%(u)s))) ORDER BY (body->'limit'->>'days')::float NULLS LAST")  # fmt: skip
+        if not rows:
+            raise LookupError
+        real = [r for r in rows if r["origin"] == "production"]
+        hit = [r for r in real or rows if r["hit"]]
+        return {"n": len(hit), "_note": None if real else ("trial", 0)}, [table(hit, "name", "metric", "days", "earliest", "confidence", "hours")], "/datacenter?tab=forecast"  # fmt: skip
+    if name == "alerts":
+        from . import autopilot
+
+        got = autopilot.listing(member, size=20)
+        rows = [{"id": f"#{g['seq']}", "title": g["name"], "score": g["score"], "severity": g["severity"], "since": g["first_at"]} for g in got["groups"]]  # fmt: skip
+        return {"n": got["total"], "late": got["kpi"]["late"], "signals": got["kpi"]["signals_24h"], "groups": got["kpi"]["groups_24h"], "_note": ("groups", got["synthetic_open"]) if got["synthetic_open"] else None}, [table(rows, "id", "title", "score", "severity", "since")], "/alert-groups"  # fmt: skip
+    if name == "branches":
+        groups: dict = {}
+        for r in known:
+            groups.setdefault(r["unit"] or "—", []).append(r)
+        rows = [{"unit": k, "devices": len(g), "monitored": sum(r["monitoring"] == "fresh" for r in g), "down": sum(r["monitoring"] == "fresh" and r["reachable"] is False for r in g)} for k, g in groups.items()]  # fmt: skip
+        rows.sort(key=lambda r: (-r["down"], r["monitored"] / r["devices"], r["unit"]))
+        if not rows:
+            raise LookupError
+        return (
+            dict(note),
+            [table(rows, "unit", "devices", "monitored", "down")],
+            "/coverage",
+        )
     if name == "incidents":
         rows = many(f"SELECT '#' || seq AS id, title, severity, status, created_at AS since FROM incidents WHERE org_id = %(o)s AND {MINE} AND status NOT IN ('resolved', 'closed') ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at")  # fmt: skip
         return {"n": len(rows), "critical": sum(r["severity"] == "critical" for r in rows)}, [table(rows, "id", "title", "severity", "status", "since")], "/incidents"  # fmt: skip
@@ -339,13 +407,13 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
     blocks = []
     for key, module, sql in (
         ("attacks", "siem", f"SELECT count(*) FROM security_events e WHERE e.org_id = %(o)s AND {MY_EVENTS} AND e.family = 'attack' AND e.occurred_at >= d AND e.occurred_at < d + interval '1 day'"),
-        ("down", "monitoring", f"SELECT count(*) FROM monitoring_alerts e WHERE e.org_id = %(o)s AND {MINE} AND e.opened_at >= d AND e.opened_at < d + interval '1 day'"),
+        ("down", "monitoring", f"SELECT count(*) FROM monitoring_alerts e WHERE e.org_id = %(o)s AND {MINE} AND {REAL} AND e.opened_at >= d AND e.opened_at < d + interval '1 day'"),
         ("incidents", "incidents", f"SELECT count(*) FROM incidents e WHERE e.org_id = %(o)s AND {MINE} AND e.created_at >= d AND e.created_at < d + interval '1 day'"),
     ):  # fmt: skip
         if member.can(module, "view"):
             rows = c.execute(f"SELECT d::date AS day, ({sql}) AS value FROM generate_series(date_trunc('day', now()) - interval '6 days', date_trunc('day', now()), interval '1 day') d", p).fetchall()  # fmt: skip
             blocks.append({"kind": "chart", "figure": key, "points": rows})
-    return {}, blocks, "/insight"
+    return dict(note), blocks, "/insight"
 
 
 def stands_out(name: str, blocks: list[dict]) -> list[dict]:
@@ -365,6 +433,10 @@ def stands_out(name: str, blocks: list[dict]) -> list[dict]:
                 add("so_more" if more > 0 else "so_less", None, figure=r["figure"], now=r["now"], before=r["before"])  # fmt: skip
         if rows and not out:
             add("so_same")
+    if name in ("ups", "climate") and (bad := [r for r in rows if r["status"] in ("critical", "high")]):  # fmt: skip
+        add("so_limit", "check_device", name=bad[0]["name"], figure=bad[0]["metric"], n=bad[0]["value"])  # fmt: skip
+    if name == "branches" and rows and rows[0]["down"]:
+        add("so_down", "check_device", names=", ".join(r["unit"] for r in rows if r["down"])[:200])  # fmt: skip
     if name == "incidents" and rows:
         if worst := [r for r in rows if r["severity"] == "critical"]:
             add("so_critical", None, name=f"{worst[0]['id']} {worst[0]['title']}")
@@ -428,7 +500,13 @@ def reply(member, name: str, question: str, language: str) -> dict:
         values, blocks, link = database(lambda c: answer(c, member, name, question))
     except LookupError:
         return {**base, "text": SAY["no_data"][at]}
-    return {**base, "text": SAY[name][at].format(**values), "values": values, "blocks": blocks, "link": link, "insights": stands_out(name, blocks)}  # fmt: skip
+    note = values.pop("_note", None)
+    text = SAY[name][at].format(**values)
+    if (
+        note
+    ):  # said in the answer itself: a reader must not take a simulator for the building
+        text += " " + SAY[f"note_{note[0]}"][at].format(n=note[1])
+    return {**base, "text": text, "values": values, "blocks": blocks, "link": link, "insights": stands_out(name, blocks)}  # fmt: skip
 
 
 def subjects(member) -> list[str]:

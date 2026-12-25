@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { nz } from "../nz";
+import { AutoCaseView, scoreTone, type AutoCase } from "./alerts";
 import { Act, At, Box, Dialog, Figures, Form, Go, Mark, Page, Pairs, percent, Table, Tabs, useLoad, useWords } from "./kit";
 
 type Ev = { id: number; at: string; family: string; category: string; severity: string; name: string; device: string | null; subject: string | null; src_ip: string | null; dst_ip: string | null; dst_port: number | null; src_country: string | null; action: string | null; message: string };
@@ -18,9 +19,10 @@ const KINDS: [string, string][] = [["ip", "address"], ["hostname", "hostname"], 
 export function Investigate({ kind: k0, value: v0, caseId }: { kind: string; value: string; caseId: string }) {
   const { t } = useWords();
   const [kind, setKind] = useState(k0 || "ip"), [text, setText] = useState(v0), [ask, setAsk] = useState(v0 ? { kind: k0 || "ip", value: v0 } : null), [hours, setHours] = useState(168), [tab, setTab] = useState("overview"), [open, setOpen] = useState<string | null>(caseId || null), [raw, setRaw] = useState<Ev | null>(null), [form, setForm] = useState(false);
-  const list = useLoad<{ cases: (Omit<Case, "notes"> & { notes: number })[]; can_edit: boolean }>("/investigations");
-  const one = useLoad<Case>(open ? `/investigations/${open}` : null);
-  const query = ask ?? (one.data ? { kind: one.data.kind, value: one.data.value } : null);
+  const list = useLoad<{ cases: (Omit<Case, "notes"> & { notes: number; origin: string; telemetry: string; stage: string; score: number | null; severity: string | null; paused_at: string | null; owner: string | null; due_at: string | null })[]; can_edit: boolean }>("/investigations");
+  const one = useLoad<Case & { origin: string }>(open ? `/investigations/${open}` : null);
+  const auto = one.data?.origin === "auto" && !ask;
+  const query = ask ?? (one.data && !auto ? { kind: one.data.kind, value: one.data.value } : null);
   const load = useLoad<Found>(query ? `/investigations/lookup?kind=${query.kind}&value=${encodeURIComponent(query.value)}&hours=${hours}` : null);
   const d = load.data, a = d?.analysis;
   const show = (id: string | number) => { const e = d?.events?.find((x) => String(x.id) === String(id)); if (e) setRaw(e); };
@@ -29,7 +31,8 @@ export function Investigate({ kind: k0, value: v0, caseId }: { kind: string; val
   return <Page title={t("investigation")} note={`${t("rules_engine")} ${t("no_person")}`} tools={<form className="in-row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { setOpen(null); setAsk({ kind, value: text.trim() }); setTab("overview"); } }}>
     <label className="nz-inline">{t("what")}<select value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map(([k, w]) => <option key={k} value={k}>{t(w)}</option>)}</select></label><label className="nz-find"><input aria-label={t("value")} value={text} onChange={(e) => setText(e.target.value)} placeholder="203.0.113.7" maxLength={200} /></label>
     <label className="nz-inline">{t("period")}<select value={hours} onChange={(e) => setHours(Number(e.target.value))}>{([[24, "hours_24"], [168, "days_7"], [720, "days_30"]] as const).map(([h, w]) => <option key={h} value={h}>{t(w)}</option>)}</select></label><button className="btn small primary">{t("investigate")}</button></form>}>
-    {!query && <Box title={t("cases")}>{list.data && <Table rows={list.data.cases} id={(c) => c.id} onRow={(c) => { setAsk(null); setOpen(c.id); }} columns={[{ key: "t", label: t("title"), cell: (c) => `#${c.seq} ${c.title}` }, { key: "v", label: t("what"), cell: (c) => `${t(KINDS.find(([k]) => k === c.kind)?.[1] ?? c.kind)}: ${c.value}` }, { key: "s", label: t("state"), cell: (c) => <Mark value={c.state === "open" ? "open" : "yes"} label={t(c.state === "open" ? "open_n" : "conclusion")} /> }, { key: "n", label: t("notes"), cell: (c) => c.notes }, { key: "a", label: t("author"), cell: (c) => c.author ?? "—" }, { key: "d", label: t("time"), cell: (c) => <At value={c.created_at} /> }]} />}</Box>}
+    {auto && one.data && <AutoCaseView one={{ data: one.data as unknown as AutoCase, reload: one.reload }} onBack={() => { setOpen(null); list.reload(); }} />}
+    {!query && !auto && !open && <Box title={t("cases")}>{list.data && <Table rows={list.data.cases} id={(c) => c.id} onRow={(c) => { setAsk(null); setOpen(c.id); }} columns={[{ key: "t", label: t("title"), cell: (c) => <>{`#${c.seq} ${c.title}`}{c.telemetry !== "production" && <> <small className="in-tag">{t(c.telemetry === "synthetic" ? "trial_data" : "origin_unknown")}</small></>}</>, wide: true }, { key: "r", label: t("score"), cell: (c) => c.score === null ? "—" : <Mark value="" tone={scoreTone(c.score)} label={c.score} /> }, { key: "k", label: t("kind"), cell: (c) => c.origin === "auto" ? t("auto_case") : `${t(KINDS.find(([k]) => k === c.kind)?.[1] ?? c.kind)}: ${c.value}` }, { key: "s", label: t("stage"), cell: (c) => <Mark value="" tone={c.state === "closed" ? "good" : "warn"} label={`${t(`st_${c.stage}`)}${c.paused_at ? `, ${t("paused").toLowerCase()}` : ""}`} /> }, { key: "o", label: t("owner"), cell: (c) => c.owner ?? "—" }, { key: "u", label: t("due"), cell: (c) => c.state === "closed" ? "—" : <At value={c.due_at} /> }, { key: "n", label: t("notes"), cell: (c) => c.notes }, { key: "a", label: t("author"), cell: (c) => c.author ?? "Nazar" }, { key: "d", label: t("time"), cell: (c) => <At value={c.created_at} /> }]} />}</Box>}
     {load.error ? <LoadError load={load} /> : null}{query && load.loading && <p className="nz-state" role="status">{t("loading")}…</p>}
     {d && a && <>
       <div className="in-row"><h2 className="nz-title">{one.data ? `#${one.data.seq} ${one.data.title}` : d.target.label}</h2><span className="nz-gap" />{!open && list.data?.can_edit && <button type="button" className="btn small" onClick={() => setForm(true)}>{t("open_case")}</button>}<button type="button" className="btn small" onClick={() => { setAsk(null); setOpen(null); }}>{t("cases")}</button><button type="button" className="btn small" onClick={() => window.print()}>PDF</button></div>

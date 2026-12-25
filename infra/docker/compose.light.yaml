@@ -1,0 +1,23 @@
+# A small server (4 GB of memory, 2 cores): the same functions with upper limits on memory and fewer processes.
+#   docker compose --env-file .env -f infra/docker/compose.yaml -f infra/docker/compose.light.yaml up -d
+# Leave the optional profiles (ollama, metrics, webscan, intel) off: without a local model the assistant answers from
+# rules and stored data and says so. What was measured is in docs/PERFORMANCE_REPORT.md.
+services:
+  postgres:
+    mem_limit: 1g
+    command: [postgres, -c, shared_buffers=192MB, -c, work_mem=8MB, -c, max_connections=60, -c, effective_cache_size=640MB]
+  redis:
+    mem_limit: 128m
+    command: [redis-server, --appendonly, "yes", --maxmemory, 96mb, --maxmemory-policy, noeviction]
+  api:
+    mem_limit: 640m
+  web:
+    mem_limit: 384m
+  collector:
+    mem_limit: 256m
+  syslog:
+    mem_limit: 256m
+  analyzer:
+    mem_limit: 256m
+  intelligence:
+    mem_limit: 384m

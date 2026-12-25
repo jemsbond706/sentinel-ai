@@ -1,0 +1,80 @@
+{
+ "id": "nazar.graylog-events",
+ "name": "Graylog event notifications",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "Graylog HTTP notification. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "event.id"
+  },
+  "time": {
+   "path": "event.timestamp"
+  },
+  "severity": {
+   "path": "event.priority",
+   "map": {
+    "4": "critical",
+    "3": "high",
+    "2": "medium",
+    "1": "low"
+   },
+   "default": "medium"
+  },
+  "name": {
+   "path": "event_definition_title"
+  },
+  "category": {
+   "value": "siem"
+  },
+  "device": {
+   "path": "event.source"
+  },
+  "src_ip": {
+   "path": "event.fields.source_ip"
+  },
+  "dst_ip": {
+   "path": "event.fields.destination_ip"
+  },
+  "message": {
+   "path": "event.message"
+  },
+  "vendor": {
+   "value": "Graylog"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "event_definition_title": "Failed logins",
+   "event": {
+    "id": "g1",
+    "timestamp": "2026-01-02T03:04:05.000Z",
+    "source": "graylog-1",
+    "message": "20 failures",
+    "priority": 3,
+    "fields": {
+     "source_ip": "203.0.113.9"
+    }
+   }
+  },
+  "expect": {
+   "severity": "high",
+   "name": "Failed logins",
+   "src_ip": "203.0.113.9"
+  }
+ }
+}

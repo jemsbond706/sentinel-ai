@@ -58,7 +58,7 @@ export function Figures({ items }: { items: { label: string; value: ReactNode; t
 export const percentTone = (value: number | null | undefined): Tone => value === null || value === undefined ? "" : value >= 80 ? "good" : value >= 50 ? "warn" : "bad";
 export const percent = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${value}%`;
 const tones: Record<string, Tone> = { critical: "bad", high: "warn", medium: "info", low: "good", up: "good", down: "bad", degraded: "warn", fresh: "good", stale: "warn", none: "bad", connected: "good", disconnected: "bad", auth_failed: "bad", rate_limited: "warn", not_configured: "", unsupported_version: "bad", permission_denied: "bad", passed: "good", failed: "bad", untested: "warn", missing_source: "warn", invalid: "bad", active: "good", recovered: "good", running: "info", waiting: "warn", rolled_back: "warn", approved: "good", online: "good", offline: "bad", open: "warn", yes: "good", no: "bad" };
-export function Mark({ value, label, tone }: { value: string; label?: string; tone?: Tone }) {
+export function Mark({ value, label, tone }: { value: string; label?: ReactNode; tone?: Tone }) {
   const { t } = useWords();
   const kind = tone ?? tones[value] ?? "";
   return <span className={`in-mark${kind ? ` is-${kind}` : ""}`}><i aria-hidden="true" />{label ?? t(value === "none" ? "missing" : value)}</span>;

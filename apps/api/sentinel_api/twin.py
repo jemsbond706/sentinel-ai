@@ -31,7 +31,7 @@ BUSINESS = ("service", "application")
 SCENARIOS = {
     "wan": ("internet", "down"), "provider": ("internet", "down"), "vpn": ("vpn", "down"), "switch": ("switch", "down"),
     "server": ("server", "down"), "database": ("database", "down"), "storage": ("storage", "down"), "ups": ("ups", "down"),
-    "power": ("power", "down"), "cpu": (None, "degraded"), "memory": (None, "degraded"), "disk": (None, "degraded"),
+    "power": ("power", "down"), "cooling": ("precision_ac", "down"), "generator": ("generator", "down"), "pdu": ("pdu", "down"), "rack": ("rack", "down"), "cpu": (None, "degraded"), "memory": (None, "degraded"), "disk": (None, "degraded"),
     "maintenance": (None, "down"), "change": (None, "degraded"),
 }  # fmt: skip
 INFERRED = 40
@@ -83,6 +83,7 @@ def model(c, org_id, inferred: bool = True, at: datetime | None = None) -> dict:
         for x in links
         if x["source"] in nodes and x["target"] in nodes
     ]
+    room(c, org_id, nodes, out)
     if inferred:
         hidden = {
             (r["a"], r["b"])
@@ -99,6 +100,37 @@ def model(c, org_id, inferred: bool = True, at: datetime | None = None) -> dict:
                 # The device further from the core needs the one nearer to it.
                 out.append({"id": None, "source": b, "target": a, "alternative": None, "evidence": "same subnet, device kind", "confidence": INFERRED, "origin": "inferred", "valid_from": None})  # fmt: skip
     return {"nodes": nodes, "links": out}
+
+
+def room(c, org_id, nodes: dict, links: list[dict]) -> None:
+    """Racks and their power and cooling, from the data centre module. A device needs its rack, a rack its PDUs; without
+    cooling a rack is at risk, not down: how long it lasts depends on the room."""
+    p = (org_id,)
+    racks = c.execute("SELECT r.id, r.name, r.room_id, m.name AS room FROM dc_racks r JOIN dc_rooms m ON m.org_id = r.org_id AND m.id = r.room_id WHERE r.org_id = %s", p).fetchall()  # fmt: skip
+    things = c.execute("SELECT id, name, kind, room_id, rack_id FROM dc_equipment WHERE org_id = %s AND kind NOT IN ('climate_sensor', 'leak_sensor', 'smoke_sensor', 'fire_panel', 'door_sensor')", p).fetchall()  # fmt: skip
+    base = {"type": "room", "status": "unknown", "address": None, "unit": None, "unit_id": None, "criticality": None, "recovery_minutes": None, "owner": None}  # fmt: skip
+    for x in racks:
+        nodes[x["id"]] = {**base, "id": x["id"], "name": f"{x['room']} / {x['name']}", "kind": "rack"}  # fmt: skip
+    for x in things:
+        nodes[x["id"]] = {**base, "id": x["id"], "name": x["name"], "kind": x["kind"]}
+
+    def need(source, target, group, effect=None):
+        links.append({"id": None, "source": source, "target": target, "alternative": group, "evidence": "data centre", "confidence": 90, "origin": "datacenter", "valid_from": None, "effect": effect})  # fmt: skip
+
+    for x in c.execute("SELECT rack_id, asset_id FROM dc_rack_items WHERE org_id = %s", p):  # fmt: skip
+        if x["asset_id"] in nodes:
+            need(x["asset_id"], x["rack_id"], None)
+    for r in racks:
+        for x in things:
+            if x["kind"] == "pdu" and x["rack_id"] == r["id"]:
+                need(r["id"], x["id"], "pdu")
+            if x["kind"] in ("precision_ac", "crac", "crah") and x["room_id"] == r["room_id"]:  # fmt: skip
+                need(r["id"], x["id"], "cooling", "risk")
+    # Links people drew between equipment (power feeds) were read before these nodes were known.
+    for x in c.execute("SELECT id, source_id AS source, target_id AS target, alternative, evidence, confidence, valid_from FROM twin_links WHERE org_id = %s AND valid_to IS NULL", p):  # fmt: skip
+        mine = {r["id"] for r in racks} | {t["id"] for t in things}
+        if x["source"] in nodes and x["target"] in nodes and {x["source"], x["target"]} & mine:  # fmt: skip
+            links.append({**x, "origin": "manual"})
 
 
 def needs(links: list[dict]) -> dict:
@@ -122,7 +154,9 @@ def spread(need: dict, users: dict, failed: dict[UUID, str]) -> dict[UUID, dict]
             new, why = None, []
             for group in need[user]:
                 states = [state.get(x["target"], {}).get("state") for x in group]
-                if all(s == "down" for s in states):
+                # Lost cooling is a danger that grows, not an outage of this minute.
+                risk = group[0].get("effect") == "risk"
+                if all(s == "down" for s in states) and not risk:
                     new = "down"
                 elif any(states) and new != "down":
                     new = "degraded"
@@ -185,7 +219,7 @@ def read(member: Member, inferred: bool = True, at: datetime | None = None) -> d
         ).fetchall()
         # A page cannot draw ten thousand devices: everything a person described stays, then the rest up to the limit.
         stated = {n for x in m["links"] if x["origin"] == "manual" for n in (x["source"], x["target"])}  # fmt: skip
-        every = sorted(m["nodes"].values(), key=lambda n: (n["type"] != "part", n["id"] not in stated, n["name"]))  # fmt: skip
+        every = sorted(m["nodes"].values(), key=lambda n: (n["type"] == "asset", n["id"] not in stated, n["name"]))  # fmt: skip
         shown = every[:DRAWN]
         ids = {n["id"] for n in shown}
         return {
@@ -282,7 +316,7 @@ class LinkInput(Strict):
 def exists(c, org_id, node_id) -> bool:
     return bool(
         c.execute(
-            "SELECT 1 FROM assets WHERE org_id = %(o)s AND id = %(i)s UNION ALL SELECT 1 FROM twin_nodes WHERE org_id = %(o)s AND id = %(i)s",
+            "SELECT 1 FROM assets WHERE org_id = %(o)s AND id = %(i)s UNION ALL SELECT 1 FROM twin_nodes WHERE org_id = %(o)s AND id = %(i)s UNION ALL SELECT 1 FROM dc_equipment WHERE org_id = %(o)s AND id = %(i)s UNION ALL SELECT 1 FROM dc_racks WHERE org_id = %(o)s AND id = %(i)s",
             {"o": org_id, "i": node_id},
         ).fetchone()
     )
@@ -325,7 +359,7 @@ def remove_link(link_id: UUID, member: Member) -> None:
 
 
 class Simulation(Strict):
-    scenario: Literal["wan", "provider", "vpn", "switch", "server", "database", "storage", "ups", "power", "cpu", "memory", "disk", "maintenance", "change"]  # fmt: skip
+    scenario: Literal["wan", "provider", "vpn", "switch", "server", "database", "storage", "ups", "power", "cooling", "generator", "pdu", "rack", "cpu", "memory", "disk", "maintenance", "change"]  # fmt: skip
     nodes: Annotated[list[UUID], Field(min_length=1, max_length=20)]
     inferred: bool = True
 

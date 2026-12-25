@@ -31,8 +31,20 @@ ACCOUNT_LOGIN_LIMIT = 10
 password_workers = BoundedSemaphore(4)
 
 
+# A NUL character written the JSON way. An even number of backslashes before it means the text "\\u0000", which is fine.
+NUL = re.compile(rb"(?<!\\)(?:\\\\)*\\u0000|\x00")
+
+
+def refuse_nul(data: bytes) -> None:
+    """PostgreSQL text cannot hold NUL. Said here once, so that no route reports a failure of the database for it."""
+    if NUL.search(data):
+        raise HTTPException(422, {"code": "invalid_value"}, headers={"Cache-Control": "no-store"})  # fmt: skip
+
+
 class BoundedBodyRoute(APIRoute):
     limit = JSON_BODY_BYTES
+    # Reports and logs of other systems are cleaned by their own readers instead.
+    foreign_text = ("/ingest", "/collector-agent", "/import")
 
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -40,7 +52,9 @@ class BoundedBodyRoute(APIRoute):
             return handler
 
         async def limited_handler(request: Request):
-            received = 0
+            received, body = 0, bytearray()
+            kind = request.headers.get("content-type", "")
+            strict = "json" in kind and not any(p in request.url.path for p in self.foreign_text)  # fmt: skip
 
             async def receive():
                 nonlocal received
@@ -52,6 +66,10 @@ class BoundedBodyRoute(APIRoute):
                         "Request payload too large",
                         headers={"Cache-Control": "no-store"},
                     )
+                if strict:
+                    body.extend(message.get("body", b""))
+                    if not message.get("more_body"):
+                        refuse_nul(bytes(body))
                 return message
 
             return await handler(Request(request.scope, receive))

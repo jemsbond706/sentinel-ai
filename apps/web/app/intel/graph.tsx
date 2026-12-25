@@ -6,8 +6,8 @@ import { useWords } from "./kit";
 export type GNode = { id: string; label: string; kind: string; tone?: "good" | "bad" | "warn" | "mute" | ""; square?: boolean };
 export type GEdge = { from: string; to: string; soft?: boolean; word?: string };
 type Spot = { x: number; y: number };
-const glyph: Record<string, string> = { firewall: "FW", router: "RT", switch: "SW", server: "SR", vm: "VM", internet: "NET", service: "BIZ", application: "APP", database: "DB", storage: "ST", ups: "UPS", power: "PW", vpn: "VPN", vlan: "VL", container: "CT", datacenter: "DC", ip: "IP", user: "ID", incident: "INC", finding: "VUL", unit: "ORG", indicator: "TI", technique: "ATT", asset: "DEV", other: "•" };
-const ROWS = [["internet", "power", "ups", "datacenter"], ["firewall", "router", "vpn"], ["switch", "vlan"], ["server", "vm", "other", "container"], ["database", "storage"], ["application", "service"]];
+const glyph: Record<string, string> = { firewall: "FW", router: "RT", switch: "SW", server: "SR", vm: "VM", internet: "NET", service: "BIZ", application: "APP", database: "DB", storage: "ST", ups: "UPS", rack: "RK", pdu: "PDU", utility: "~", generator: "GEN", ats: "ATS", crac: "AC", crah: "AC", precision_ac: "AC", chiller: "CH", fan: "FAN", battery: "BAT", power: "PW", vpn: "VPN", vlan: "VL", container: "CT", datacenter: "DC", ip: "IP", user: "ID", incident: "INC", finding: "VUL", unit: "ORG", indicator: "TI", technique: "ATT", asset: "DEV", other: "•" };
+const ROWS = [["internet", "power", "utility", "generator"], ["ats", "ups", "battery", "datacenter"], ["pdu", "precision_ac", "crac", "crah", "chiller", "fan"], ["rack"], ["firewall", "router", "vpn"], ["switch", "vlan"], ["server", "vm", "other", "container"], ["database", "storage"], ["application", "service"]];
 
 /** Rows by role, from the internet down to the business. The same input always gives the same picture. */
 export function layered(nodes: GNode[]): Map<string, Spot> {

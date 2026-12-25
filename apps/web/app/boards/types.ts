@@ -1,7 +1,7 @@
 import type { Locale } from "../messages";
 
 export type Words = string | Partial<Record<Locale, string>>;
-export type Viz = "stat" | "gauge" | "line" | "area" | "stacked" | "bars" | "hbar" | "donut" | "treemap" | "heatmap" | "sankey" | "table" | "state" | "map" | "progress" | "advice";
+export type Viz = "stat" | "gauge" | "line" | "area" | "stacked" | "bars" | "hbar" | "donut" | "treemap" | "heatmap" | "sankey" | "table" | "state" | "map" | "progress" | "advice" | "bars3d";
 export type MetricOp = "count" | "unique" | "sum" | "avg" | "min" | "max" | "median" | "p95" | "percent" | "rate" | "latency";
 export type Filter = {
   field: string; op: "is" | "in" | "exists" | ">" | ">=" | "<" | "<="; value?: string | number | boolean | string[] | null;
