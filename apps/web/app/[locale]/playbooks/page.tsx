@@ -4,6 +4,7 @@ import { isLocale } from "../../messages";
 import { secopsCopy, type Playbook } from "../../secops-copy";
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
+import { InfoNote } from "../../info-note";
 
 export default async function Playbooks({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -21,7 +22,7 @@ export default async function Playbooks({ params }: { params: Promise<{ locale: 
           <div><h1>{p.title}</h1><p className="muted">{p.intro}</p></div>
         </header>
         {!library && <p className="error" role="alert">{t.results.error}</p>}
-        <p className="banner" role="note">{p.howTo} <Link href={`/${locale}/incidents`}>{t.incidents.title} →</Link></p>
+        <InfoNote locale={locale}>{p.howTo} <Link href={`/${locale}/incidents`}>{t.incidents.title} →</Link></InfoNote>
         <div className="playbook-grid">
           {library?.map((book) => (
             <details key={book.key} className="playbook-card" id={book.key}>

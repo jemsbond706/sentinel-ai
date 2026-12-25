@@ -49,6 +49,23 @@
 
 - [AI Studio](AI_STUDIO.md) now sends an owner-approved Codex prompt to Claude Code for implementation and one possible repair. Codex audits the staged changes against the original request and specification before a draft PR can open.
 
+- Less reading, more doing: static rule and how-to banners (Red Team, Scope, Pentest, Web checks, Collectors,
+  Playbooks) fold into a one-line "Rules and notes" toggle (`info-note.tsx`). Dashboard widgets drop the
+  "Source · Updated" footer under every panel and the "Live" badge (live is the normal case); the source and time
+  are in the title tooltip, and Synthetic/Demo/Planned badges and the synthetic-environment banner stay visible.
+  The Red Team radar uses the calm navy frame of the other live maps; severity colours are unchanged.
+- Fix: a global `.sev-*` background rule turned incident number chips into unreadable red-on-red blocks (AI
+  diagnostics widget) and filled threat-map counters, SIEM rows and topology problem items; it now applies only
+  to severity bars, legend swatches and solid severity chips.
+
+- Easier on the eyes: Red Team and Blue Team zones keep the chosen theme instead of restyling the whole shell —
+  no monospace body text, scanlines, glow, glitch, blinking cursor, terminal/SOC breadcrumb prefixes, grid
+  background, HUD corners, radar sweep or full-screen entry sequence. A zone shows one thin cue (top-bar line,
+  sidebar marker, title bar); the Red Team cue is a muted rose so red keeps meaning "critical". Panel headings use
+  the text colour; form submit buttons are tinted instead of solid; link underlines are softer and feed entries
+  no longer render as walls of underlined links. Monitoring now opens with "Checking your real network": the page
+  watches synthetic devices, and the three steps (inventory → scope → collector) to check real devices.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,

@@ -1,5 +1,10 @@
 export const monitoringCopy = {
   uz: {
+    real: {
+      title: "Haqiqiy tarmoqni tekshirish",
+      steps: ["Qurilmalarni inventarga qo‘shing", "Ularning manzillari uchun ruxsat doirasi yarating", "Kollektor yarating va unga qurilmalarni biriktiring"],
+      inventory: "Inventar", scope: "Ruxsat doirasi", collectors: "Kollektorlar",
+    },
     title: "Monitoring", schedule: "Kuzatuv jadvali", enabled: "Jadval yoqilgan",
     interval: "Oraliq (soniya)", save: "Jadvalni saqlash", saved: "Jadval saqlandi.",
     error: "Ma’lumotni yuklash yoki amalni bajarish imkoni bo‘lmadi.",
@@ -89,6 +94,11 @@ export const monitoringCopy = {
     },
   },
   ru: {
+    real: {
+      title: "Проверка реальной сети",
+      steps: ["Добавьте устройства в реестр", "Создайте область разрешений для их адресов", "Создайте коллектор и привяжите к нему устройства"],
+      inventory: "Реестр", scope: "Область разрешений", collectors: "Коллекторы",
+    },
     title: "Мониторинг", schedule: "Расписание проверок", enabled: "Расписание включено",
     interval: "Интервал (секунды)", save: "Сохранить расписание", saved: "Расписание сохранено.",
     error: "Не удалось загрузить данные или выполнить действие.",
@@ -177,6 +187,11 @@ export const monitoringCopy = {
     },
   },
   en: {
+    real: {
+      title: "Checking your real network",
+      steps: ["Add the devices to the inventory", "Create a scope covering their addresses", "Create a collector and assign the devices to it"],
+      inventory: "Inventory", scope: "Scope", collectors: "Collectors",
+    },
     title: "Monitoring", schedule: "Check schedule", enabled: "Schedule enabled",
     interval: "Interval (seconds)", save: "Save schedule", saved: "Schedule saved.",
     error: "Could not load data or complete the action.",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { references, resolveNavigation } from "../../monitoring/navigation";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -49,6 +50,14 @@ export default async function Monitoring({ params, searchParams }: {
       <MonitoringCenter key={snapshot.scope ?? "none"} t={t} locale={locale} mode={mode} initial={snapshot}
         initialAlert={selected} initialAudit={audit} invalidAlert={invalidAlert} result={result}
         severityLabels={siemCopy[locale].severities} />
+      <details className="panel inventory-panel monitoring-guide">
+        <summary>{t.real.title}</summary>
+        <ol className="guide-steps" role="list">
+          <li><Link href={`/${locale}/assets`}>{t.real.inventory}</Link><span>{t.real.steps[0]}</span></li>
+          <li><Link href={`/${locale}/scope`}>{t.real.scope}</Link><span>{t.real.steps[1]}</span></li>
+          <li><Link href={`/${locale}/collectors`}>{t.real.collectors}</Link><span>{t.real.steps[2]}</span></li>
+        </ol>
+      </details>
     </InventoryShell>
   );
 }

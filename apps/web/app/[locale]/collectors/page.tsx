@@ -7,6 +7,7 @@ import { isLocale } from "../../messages";
 import { formatWhen } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
+import { InfoNote } from "../../info-note";
 
 type Target = {
   asset_id: string; name: string; address: string; reachable: boolean | null; latency_ms: number | null; observed_at: string | null;
@@ -45,7 +46,7 @@ export default async function Collectors({ params, searchParams }: {
     <AppShell locale={locale}>
       <div className="inventory collectors-page">
         <header className="page-head"><div><h1>{t.title}</h1><p className="muted">{t.intro}</p></div></header>
-        <p className="banner" role="note">{t.rule}</p>
+        <InfoNote locale={locale}>{t.rule}</InfoNote>
         {isCollectorCode(result) && <p className={result === "saved" ? "banner" : "error"} role="status">{t.results[result]}</p>}
         {!data ? <p className="error" role="alert">{t.error}</p> : <>
           {admin ? (
