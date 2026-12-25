@@ -34,7 +34,8 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
     const need = nav ? navModule[nav] : module;
     return !need || !me || Boolean(me.permissions[need]?.includes("view"));
   };
-  const allowed = me ? me.workspaces.filter(isWorkspace) : workspaceIds;
+  // Guests keep the demo. A signed-in session needs confirmed workspace membership.
+  const allowed = me ? me.workspaces.filter(isWorkspace) : account?.username ? [] : workspaceIds;
   const menuOf = (id: WorkspaceId): ShellMenu => {
     const item = (entry: MenuItem): ShellNavItem => ({ id: `${id}.${entry.id}`, icon: entry.icon, label: say(entry.label, locale), href: wsHref(locale, id, entry.href), planned: Boolean(entry.nav && navEntries[entry.nav].planned) });
     const list = (entries: MenuItem[]) => entries.filter(shown).map(item);

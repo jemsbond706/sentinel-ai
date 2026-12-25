@@ -175,6 +175,11 @@ export async function startMockApi(port = 0) {
       const org = orgs[account.org];
       const method = request.method ?? "GET";
       if (path === "/auth/me") return send(response, 200, { username: account.username, mode: "professional", platform_operator: false });
+      if (path === "/iam/me") return send(response, 200, {
+        username: account.username, role_key: account.role === "admin" ? "org_admin" : "viewer",
+        workspaces: ["system", "blue", "red", "ai"], scope: "organization", simulated: false,
+        permissions: { monitoring: ["view"], assets: ["view"], siem: ["view"], dashboards: ["view"], incidents: ["view"] },
+      });
       if (path === "/inventory/access") return send(response, 200, { role: account.role });
       if (path === "/incidents" && method === "GET") {
         return send(response, 200, { incidents: [], role: account.role, stats: { active: 0, critical: 0, high: 0, open: 0, resolved_30d: 0, mttr_seconds: null } });
