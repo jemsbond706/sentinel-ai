@@ -150,13 +150,17 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
 test("workspace menus, recent links and Ctrl+K stay scoped until returning home", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
-    await page.evaluate(() => {
+    // Seed on the destination document before React mounts. The outgoing status page may
+    // still be hydrating and writing its own recent links when session() returns.
+    await page.addInitScript(() => {
+      if (location.pathname !== "/en/blue") return;
       localStorage.setItem("sentinel.favorites", JSON.stringify(["assets", "siem"]));
       localStorage.setItem("sentinel.recent", JSON.stringify(["assets", "siem"]));
     });
     await page.goto(web + "/en/blue");
     const sidebar = page.locator(".sidebar");
     await sidebar.locator('.nav-recent a[href="/en/siem"]').waitFor({ state: "attached" });
+    await sidebar.locator('.star[aria-pressed="true"]').first().waitFor({ state: "attached" });
     assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
     const filter = sidebar.locator(".nav-search input");
     await filter.fill("Asset inventory");
