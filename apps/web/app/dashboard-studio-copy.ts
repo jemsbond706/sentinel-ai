@@ -30,6 +30,8 @@ export const WIDGET_KEYS = [
 type Copy = {
   title: string;
   subtitle: string;
+  readOnly: string;
+  unavailable: string;
   mine: string;
   create: string;
   nameLabel: string;
@@ -70,6 +72,8 @@ type Copy = {
 export const studioCopy: Record<Locale, Copy> = {
   uz: {
     title: "Dashboard studiyasi",
+    readOnly: "Dashboardlarni faqat ko‘rish mumkin.",
+    unavailable: "Dashboard ma’lumotlarini yuklab bo‘lmadi. Qayta urinib ko‘ring.",
     subtitle: "O‘zingizning dashboardingizni yarating — widgetlarni tanlang, joylashtiring, saqlang",
     mine: "Mening dashboardlarim",
     create: "Dashboard yaratish",
@@ -120,6 +124,8 @@ export const studioCopy: Record<Locale, Copy> = {
   },
   en: {
     title: "Dashboard studio",
+    readOnly: "Dashboards are read-only.",
+    unavailable: "Dashboard data could not be loaded. Please try again.",
     subtitle: "Build your own dashboard — pick widgets, arrange them, save",
     mine: "My dashboards",
     create: "Create dashboard",
@@ -170,6 +176,8 @@ export const studioCopy: Record<Locale, Copy> = {
   },
   ru: {
     title: "Студия дашбордов",
+    readOnly: "Дашборды доступны только для просмотра.",
+    unavailable: "Не удалось загрузить данные дашборда. Повторите попытку.",
     subtitle: "Соберите свой дашборд — выберите виджеты, расставьте, сохраните",
     mine: "Мои дашборды",
     create: "Создать дашборд",

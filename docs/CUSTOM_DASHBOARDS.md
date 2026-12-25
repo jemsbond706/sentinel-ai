@@ -4,7 +4,11 @@ A Kibana-style builder that lets a person compose their own dashboard from a fix
 catalog of widgets and save it. Reachable at **`/{locale}/dashboards`** ("Maxsus
 panellar" / "Custom dashboards") in the **System** zone.
 
-## What a user can do
+Members can view saved dashboards and live widgets. The page renders editing controls only for a
+confirmed organization admin. If role lookup fails, the editor stays hidden. An unavailable dashboard
+list is distinct from an empty list. API permissions remain authoritative.
+
+## What an administrator can do
 
 1. **Create** a dashboard by name on the list page.
 2. **Add** widgets from the catalog (one click each).

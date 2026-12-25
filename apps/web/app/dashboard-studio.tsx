@@ -11,8 +11,8 @@ const SIZES: Size[] = ["sm", "md", "lg"];
 const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/\D/g, "").slice(0, 10) || `w${Date.now()}`;
 
-export function DashboardStudio({ locale, dashboard, metrics, catalog }: {
-  locale: Locale; dashboard: Dashboard; metrics: Metrics; catalog: WidgetSpec[];
+export function DashboardStudio({ canEdit, locale, dashboard, metrics, catalog }: {
+  canEdit: boolean; locale: Locale; dashboard: Dashboard; metrics: Metrics; catalog: WidgetSpec[];
 }) {
   const t = studioCopy[locale];
   const [name, setName] = useState(dashboard.name);
@@ -47,24 +47,26 @@ export function DashboardStudio({ locale, dashboard, metrics, catalog }: {
   return (
     <div className="studio">
       <p><Link href={`/${locale}/dashboards`} className="muted">{t.back}</Link></p>
-      <div className="studio-bar">
-        <input className="studio-name" value={name} maxLength={120}
-          onChange={(e) => { setName(e.target.value); setDirty(true); setSaved(false); }} aria-label={t.nameLabel} />
-        <div className="studio-bar-actions">
-          {saved && <span className="chip live">✓</span>}
-          <button className="button" onClick={save} disabled={pending || (!dirty && !saved)}>
-            {pending ? t.saving : t.save}
-          </button>
-          <form action={deleteDashboard.bind(null, locale, dashboard.id)}>
-            <button className="button ghost danger" onClick={(e) => { if (!confirm(t.confirmDel)) e.preventDefault(); }}>
-              {t.del}
+      {canEdit ? (
+        <div className="studio-bar">
+          <input className="studio-name" value={name} maxLength={120}
+            onChange={(e) => { setName(e.target.value); setDirty(true); setSaved(false); }} aria-label={t.nameLabel} />
+          <div className="studio-bar-actions">
+            {saved && <span className="chip live">✓</span>}
+            <button className="button" onClick={save} disabled={pending || (!dirty && !saved)}>
+              {pending ? t.saving : t.save}
             </button>
-          </form>
+            <form action={deleteDashboard.bind(null, locale, dashboard.id)}>
+              <button className="button ghost danger" onClick={(e) => { if (!confirm(t.confirmDel)) e.preventDefault(); }}>
+                {t.del}
+              </button>
+            </form>
+          </div>
         </div>
-      </div>
+      ) : <h2>{dashboard.name}</h2>}
 
       {layout.length === 0 ? (
-        <p className="studio-empty muted">{t.emptyBoard}</p>
+        <p className="studio-empty muted">{canEdit ? t.emptyBoard : t.empty}</p>
       ) : (
         <div className="studio-grid">
           {layout.map((w, i) => {
@@ -73,17 +75,19 @@ export function DashboardStudio({ locale, dashboard, metrics, catalog }: {
               <section key={w.id} className={`studio-widget size-${w.size}`}>
                 <header className="studio-widget-head">
                   <h3>{t.widgets[w.widget as keyof typeof t.widgets] ?? w.widget}</h3>
-                  <div className="studio-widget-tools">
-                    {spec && spec.viz.length > 1 && (
-                      <select aria-label={t.vizLabel} value={w.viz} onChange={(e) => setViz(w.id, e.target.value as Viz)}>
-                        {spec.viz.map((v) => <option key={v} value={v}>{t.vizNames[v]}</option>)}
-                      </select>
-                    )}
-                    <button className="icon-btn" title={t.sizeLabel} onClick={() => cycleSize(w.id)}>{t.sizes[w.size][0]}</button>
-                    <button className="icon-btn" title={t.moveUp} onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
-                    <button className="icon-btn" title={t.moveDown} onClick={() => move(i, 1)} disabled={i === layout.length - 1}>↓</button>
-                    <button className="icon-btn danger" title={t.remove} onClick={() => remove(w.id)}>×</button>
-                  </div>
+                  {canEdit && (
+                    <div className="studio-widget-tools">
+                      {spec && spec.viz.length > 1 && (
+                        <select aria-label={t.vizLabel} value={w.viz} onChange={(e) => setViz(w.id, e.target.value as Viz)}>
+                          {spec.viz.map((v) => <option key={v} value={v}>{t.vizNames[v]}</option>)}
+                        </select>
+                      )}
+                      <button className="icon-btn" title={t.sizeLabel} onClick={() => cycleSize(w.id)}>{t.sizes[w.size][0]}</button>
+                      <button className="icon-btn" title={t.moveUp} onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
+                      <button className="icon-btn" title={t.moveDown} onClick={() => move(i, 1)} disabled={i === layout.length - 1}>↓</button>
+                      <button className="icon-btn danger" title={t.remove} onClick={() => remove(w.id)}>×</button>
+                    </div>
+                  )}
                 </header>
                 <div className="studio-widget-body widget-anim">
                   <WidgetView locale={locale} widget={w.widget} viz={w.viz} metrics={metrics} />
@@ -94,17 +98,19 @@ export function DashboardStudio({ locale, dashboard, metrics, catalog }: {
         </div>
       )}
 
-      <section className="studio-catalog">
-        <h2>{t.add}</h2>
-        <p className="muted small">{t.addHint}</p>
-        <div className="studio-catalog-list">
-          {catalog.map((c) => (
-            <button key={c.key} className="studio-chip" onClick={() => add(c.key)} disabled={layout.length >= 24}>
-              + {t.widgets[c.key as keyof typeof t.widgets] ?? c.key}
-            </button>
-          ))}
-        </div>
-      </section>
+      {canEdit && (
+        <section className="studio-catalog">
+          <h2>{t.add}</h2>
+          <p className="muted small">{t.addHint}</p>
+          <div className="studio-catalog-list">
+            {catalog.map((c) => (
+              <button key={c.key} className="studio-chip" onClick={() => add(c.key)} disabled={layout.length >= 24}>
+                + {t.widgets[c.key as keyof typeof t.widgets] ?? c.key}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

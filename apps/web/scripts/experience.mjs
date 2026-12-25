@@ -348,5 +348,21 @@ test("dashboard studio: a user builds, fills, saves and reopens their own dashbo
     await card.click();
     await page.waitForURL(/\/uz\/dashboards\?id=[0-9a-f-]+$/);
     assert.equal(await page.locator(".studio-widget").count(), 2, "reopened with its widgets");
+
+    // A second member of the same synthetic organization can read the saved layout, with no editor.
+    const viewer = await session("smoke-viewer");
+    try {
+      await viewer.page.goto(web + "/en/dashboards");
+      const shared = viewer.page.locator(".studio-list-card").filter({ hasText: name });
+      await shared.waitFor();
+      await viewer.page.getByText("Dashboards are read-only.", { exact: true }).waitFor();
+      assert.equal(await viewer.page.locator(".studio-create").count(), 0);
+      await shared.click();
+      await viewer.page.locator(".studio-widget").first().waitFor();
+      assert.equal(await viewer.page.locator(".studio-widget").count(), 2);
+      assert.equal(await viewer.page.locator(".studio :is(form, input, select, button, .studio-catalog)").count(), 0);
+      await viewer.page.locator(".studio a").first().click();
+      await viewer.page.waitForURL(web + "/en/dashboards");
+    } finally { await viewer.context.close(); }
   } finally { await context.close(); }
 });

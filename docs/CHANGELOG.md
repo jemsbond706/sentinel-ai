@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard Studio shows a read-only view unless the organization role is confirmed as admin.
+  A failed list request now has its own error message.
 - Dashboard studio (`/dashboards`, System zone): a Kibana-style builder that lets a person arrange their own
   dashboard from a fixed widget catalog and save it. Ten widgets (events timeline, security posture gauge,
   open incidents, attack sources, active log sources, attacks-by-severity, vulnerabilities-by-severity,
