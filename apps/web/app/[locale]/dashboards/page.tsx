@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isOk, loadAccess } from "../../api";
 import { AppShell } from "../../shell/AppShell";
 import { isLocale } from "../../messages";
 import { inventoryRequest } from "../../session";
@@ -28,12 +29,14 @@ export default async function DashboardsPage({
   const { id, error } = await searchParams;
   const t = studioCopy[locale];
 
-  const [list, metricsData, catalogData] = await Promise.all([
+  const [access, list, metricsData, catalogData] = await Promise.all([
+    loadAccess(),
     getJson<{ dashboards: Dashboard[] }>("/custom-dashboards"),
     getJson<Metrics>("/custom-dashboards/metrics"),
     getJson<{ widgets: WidgetSpec[] }>("/custom-dashboards/catalog"),
   ]);
-  const dashboards = list?.dashboards ?? [];
+  const canEdit = isOk(access) && access.data?.role === "admin";
+  const dashboards = Array.isArray(list?.dashboards) ? list.dashboards : [];
   const current = id ? dashboards.find((d) => d.id === id) : undefined;
 
   return (
@@ -42,29 +45,33 @@ export default async function DashboardsPage({
         <header className="page-head">
           <div>
             <h1>{t.title}</h1>
-            <p className="muted">{t.subtitle}</p>
+            <p className="muted">{canEdit ? t.subtitle : t.readOnly}</p>
           </div>
         </header>
 
-        {current && metricsData && catalogData ? (
-          <DashboardStudio locale={locale} dashboard={current} metrics={metricsData} catalog={catalogData.widgets} />
+        {!Array.isArray(list?.dashboards) || (current && (!metricsData || !catalogData)) ? (
+          <p role="alert">{t.unavailable}</p>
+        ) : current && metricsData && catalogData ? (
+          <DashboardStudio key={`${current.id}:${canEdit}`} canEdit={canEdit} locale={locale} dashboard={current} metrics={metricsData} catalog={catalogData.widgets} />
         ) : (
           <>
-            {error && <p className="error" role="alert">{t.namePlaceholder}</p>}
-            <section className="panel inventory-panel">
-              <h2>{t.create}</h2>
-              <form className="inventory-form studio-create" action={createDashboard.bind(null, locale)}>
-                <label>{t.nameLabel}
-                  <input name="name" required maxLength={120} placeholder={t.namePlaceholder} />
-                </label>
-                <button className="button">{t.newDashboard}</button>
-              </form>
-            </section>
+            {canEdit && <>
+              {error && <p className="error" role="alert">{t.namePlaceholder}</p>}
+              <section className="panel inventory-panel">
+                <h2>{t.create}</h2>
+                <form className="inventory-form studio-create" action={createDashboard.bind(null, locale)}>
+                  <label>{t.nameLabel}
+                    <input name="name" required maxLength={120} placeholder={t.namePlaceholder} />
+                  </label>
+                  <button className="button">{t.newDashboard}</button>
+                </form>
+              </section>
+            </>}
 
             <section className="panel inventory-panel">
               <h2>{t.mine}</h2>
               {dashboards.length === 0 ? (
-                <p className="muted">{t.emptyList}</p>
+                <p className="muted">{canEdit ? t.emptyList : t.empty}</p>
               ) : (
                 <ul className="studio-list" role="list">
                   {dashboards.map((d) => (
