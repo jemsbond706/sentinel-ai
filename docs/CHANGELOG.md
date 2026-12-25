@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Home cards open directly without an extra entry label. Inside each zone, the sidebar, favorites,
+  history and command palette use that zone and shared settings. Home retains global device search.
 - Device search clears previous matches immediately and distinguishes unavailable or forbidden inventory from empty results.
 
 - Monitoring now shows device status totals in a ring beside the overall assessment. On small screens

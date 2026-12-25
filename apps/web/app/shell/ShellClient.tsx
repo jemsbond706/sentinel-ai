@@ -96,7 +96,15 @@ export function ShellClient(props: ShellProps) {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  // Reuse the server-filtered links for every navigation surface. Never rebuild links from stored ids.
+  const currentZone = zoneOfPath(pathname);
+  const scopedGroups = useMemo(() => {
+    if (!currentZone) return groups;
+    const zone = zones.find((entry) => entry.id === currentZone);
+    return [...(zone?.groups ?? []), settings];
+  }, [currentZone, groups, zones, settings]);
+  const items = useMemo(() => scopedGroups.flatMap((group) => group.items), [scopedGroups]);
+  const searchDevices = items.some((item) => item.id === "assets" && item.href);
   const byHref = (item: ShellNavItem) => item.href?.split("#")[0];
   const active = items.find((item) => item.href && !item.href.includes("#") && byHref(item) === pathname)?.id;
 
@@ -156,16 +164,14 @@ export function ShellClient(props: ShellProps) {
   const visibleGroups = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     const favoriteItems = items.filter((item) => item.href && favorites.includes(item.id));
-    // Inside a zone only its sections are listed; a search looks through every zone.
-    const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
-    const source = (needle ? groups : [...(zone?.groups ?? []), settings]).filter((group) => group.items.length);
+    const source = currentZone || needle ? scopedGroups : [settings];
     const groupsOut = source.map((group) => ({
       ...group,
       items: group.items.filter((item) => !needle || item.label.toLowerCase().includes(needle))
         .filter((item) => !(item.href && favorites.includes(item.id) && !needle)),
     })).filter((group) => group.items.length);
     return { favoriteItems: needle ? [] : favoriteItems, groups: groupsOut };
-  }, [groups, zones, settings, pathname, items, favorites, filter]);
+  }, [currentZone, scopedGroups, settings, items, favorites, filter]);
 
   const recentItems = recent.map((id) => items.find((item) => item.id === id && item.href)).filter(Boolean) as ShellNavItem[];
 
@@ -247,7 +253,7 @@ export function ShellClient(props: ShellProps) {
         <header className={`topbar ${account?.username ? "" : "signed-out"}`} role="banner">
           <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(true)} aria-label={t.shell.openMenu}><Icon name="menu" /></button>
           <button className="search-trigger" type="button" onClick={() => setPalette(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-            <Icon name="search" size={16} /><span className="search-text">{t.shell.search}</span><kbd>Ctrl K</kbd>
+            <Icon name="search" size={16} /><span className="search-text">{searchDevices ? t.shell.search : t.shell.searchPages}</span><kbd>Ctrl K</kbd>
           </button>
           <div className="topbar-spacer" />
           {!account?.username && <div className="prefs">
@@ -277,7 +283,7 @@ export function ShellClient(props: ShellProps) {
           {copilot && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
         </div>
       </div>
-      {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
+      {palette && !sessionChanging && <CommandPalette key={currentZone ?? "global"} searchDevices={searchDevices} scope={props.scope} locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
         onMode={chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
     </div>
   );
@@ -429,8 +435,8 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
 
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
-function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
-  scope: string; locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
+function CommandPalette({ searchDevices, scope, locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
+  searchDevices: boolean; scope: string; locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
   onMode: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
@@ -439,9 +445,9 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const [result, setResult] = useState<SearchResult | null>(null);
-  const current = currentResult(result, query, scope);
+  const current = searchDevices ? currentResult(result, query, scope) : null;
   const assets = current?.rows;
-  const searching = query.trim().length >= 2 && !current;
+  const searching = searchDevices && query.trim().length >= 2 && !current;
   const status = current?.status;
   const failure = !status || status === 200 ? null : status === 401 ? t.states.unauthorized
     : status === 403 ? t.states.forbidden : status === 503 || status === 504 ? t.states.offline : t.states.error;
@@ -451,7 +457,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   // Debounced, cancellable asset search through the same-origin proxy (the session cookie is httpOnly).
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 2) return;
+    if (!searchDevices || text.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -473,7 +479,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
       }
     }, 220);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query, scope]);
+  }, [query, scope, searchDevices]);
 
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   const commands = useMemo<Command[]>(() => {
@@ -506,7 +512,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
           <Icon name="search" size={16} />
           <input autoFocus role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
             aria-activedescendant={shown[index] ? `palette-${shown[index].id}` : undefined}
-            aria-label={t.palette.title} placeholder={t.palette.placeholder} value={query}
+            aria-label={t.palette.title} placeholder={searchDevices ? t.palette.placeholder : t.shell.searchPages} value={query}
             onChange={(event) => { if (event.target.value.trim() !== query.trim()) setResult(null); setQuery(event.target.value); setCursor(0); }} />
           <kbd>Esc</kbd>
         </div>
@@ -533,12 +539,12 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   );
 }
 
-/** The four zones, always visible at the top of the sidebar: the current one is highlighted. */
+/** Once inside a zone, return home to choose a different one. */
 function ZoneSwitch({ locale, zones, current }: { locale: Locale; zones: ShellZone[]; current: ZoneId | null }) {
   const z = zonesCopy[locale];
   return (
     <nav className="zone-switch" aria-label={z.zonesNav}>
-      {zones.map((zone) => (
+      {zones.filter((zone) => !current || zone.id === current).map((zone) => (
         <Link key={zone.id} href={zone.href} className={`zone-tab zone-${zone.id}`} aria-current={current === zone.id ? "true" : undefined} title={zone.label}>
           <Icon name={zone.icon} size={16} /><span className="nav-label">{zone.label}</span>
         </Link>
