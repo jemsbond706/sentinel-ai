@@ -10,6 +10,7 @@ is closed or hidden by the machine, and the original records stay where they are
 from __future__ import annotations
 
 import hashlib
+import time
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -51,7 +52,10 @@ SLA = (
     (40, 240),
     (0, 1440),
 )  # score -> minutes until someone must have looked
-MOST_EVENTS = 200_000
+# One transaction takes this many events; a run goes on with the next ones for 10 seconds, so a flood is worked off
+# piece by piece and a run that is cut short keeps what it has done.
+MOST_EVENTS = 10_000
+RUN_SECONDS = 10
 DOMAIN = {"event": "siem", "outage": "monitoring", "slow": "monitoring", "datacenter": "datacenter", "ai": "ai_defense"}  # fmt: skip
 BLOCKED = "('deny','denied','blocked','block','drop','dropped','reset','quarantined')"
 PASSED = "('accept','allow','allowed','pass','passthrough','detected','monitored')"
@@ -127,11 +131,12 @@ def fresh_signals(c, org_id) -> tuple[list[dict], dict, int]:
     since = mark["last_id"] if mark else c.execute("SELECT coalesce(min(id), 1) - 1 AS n FROM security_events WHERE org_id = %(o)s AND occurred_at > now() - interval '1 day'", p).fetchone()["n"]  # fmt: skip
     owner, addresses = owners(c, org_id)
     want = "org_id = %(o)s AND family = 'attack' AND severity IN ('critical', 'high', 'medium')"
-    rows = c.execute(f"SELECT id::text AS id, occurred_at > now() - make_interval(days => {KEPT_DAYS}) AS ok FROM security_events WHERE {want} AND id > %(a)s ORDER BY id LIMIT {MOST_EVENTS}", {**p, "a": since - BEHIND}).fetchall()  # fmt: skip
-    new = take(c, org_id, "event", [r["id"] for r in rows]) if rows else set()
-    old = sum(not r["ok"] and r["id"] in new for r in rows)
-    use = [int(r["id"]) for r in rows if r["ok"] and r["id"] in new]
-    marks = {"event": max(int(rows[-1]["id"]), since)} if rows else {"event": since}
+    rows = c.execute(f"""SELECT * FROM ((SELECT id, occurred_at > now() - make_interval(days => {KEPT_DAYS}) AS ok FROM security_events e WHERE {want} AND id > %(a)s AND id <= %(b)s AND NOT EXISTS (SELECT 1 FROM alert_refs f WHERE f.org_id = %(o)s AND f.source = 'event' AND f.ref = e.id::text))
+                          UNION ALL (SELECT id, occurred_at > now() - make_interval(days => {KEPT_DAYS}) FROM security_events WHERE {want} AND id > %(b)s ORDER BY id LIMIT {MOST_EVENTS})) x ORDER BY id""", {**p, "a": since - BEHIND, "b": since}).fetchall()  # fmt: skip
+    new = take(c, org_id, "event", [str(r["id"]) for r in rows]) if rows else set()
+    old = sum(not r["ok"] and str(r["id"]) in new for r in rows)
+    use = [r["id"] for r in rows if r["ok"] and str(r["id"]) in new]
+    marks = {"event": max(rows[-1]["id"], since)} if rows else {"event": since}
     out = []
     for r in c.execute(
         f"""SELECT category, name, severity, src_ip, lower(device) AS device, CASE WHEN dst_ip = ANY(%(k)s::inet[]) THEN dst_ip END AS target, count(*) AS count, min(occurred_at) AS first_at, max(occurred_at) AS last_at,
@@ -230,6 +235,7 @@ def correlate(org_id) -> dict:
         c.execute("SET LOCAL statement_timeout = '60s'")
         if not c.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 44))", (str(org_id),)).fetchone()["pg_try_advisory_xact_lock"]:  # fmt: skip
             return {"busy": True}
+        before = (c.execute("SELECT last_id FROM alert_marks WHERE org_id = %s AND source = 'event'", (org_id,)).fetchone() or {"last_id": -1})["last_id"]  # fmt: skip
         signals, marks, old = fresh_signals(c, org_id)
         signals += waiting(c, org_id)
         count = {"signals": sum(s["count"] for s in signals), "repeats": 0, "groups": 0, "cases": 0, "too_old": old, "errors": 0}  # fmt: skip
@@ -243,11 +249,13 @@ def correlate(org_id) -> dict:
                     memory[node] = upstream(need, node)
                 return memory[node]
 
-            groups = {g["id"]: g for g in c.execute("SELECT * FROM alert_groups WHERE org_id = %s AND (state <> 'closed' OR closed_at > now() - %s) AND last_at > now() - interval '9 days'", (org_id, AGAIN))}  # fmt: skip
+            groups = Groups()
+            groups |= {g["id"]: g for g in c.execute("SELECT * FROM alert_groups WHERE org_id = %s AND (state <> 'closed' OR closed_at > now() - %s) AND last_at > now() - interval '9 days'", (org_id, AGAIN))}  # fmt: skip
             for g in groups.values():
                 g["members"] = []
             for r in c.execute("SELECT * FROM alert_members WHERE org_id = %s AND group_id = ANY(%s)", (org_id, list(groups))):  # fmt: skip
                 groups[r["group_id"]]["members"].append(r)
+                groups.note(groups[r["group_id"]], r)
             quiet = under_maintenance(c, org_id)
             for s in signals:
                 try:
@@ -257,14 +265,25 @@ def correlate(org_id) -> dict:
                     count["errors"] += 1
                     refuse(c, org_id, s, type(error).__name__)
             checkpoint(c)
+            if (
+                len(touched) > 500
+            ):  # the planner knows nothing yet of what this run has written
+                c.execute("ANALYZE alert_groups, alert_members")
             for g in touched.values():
                 count["cases"] += settle(c, org_id, g, m, above)
             checkpoint(c)
         for source, last in marks.items():
             c.execute("INSERT INTO alert_marks VALUES (%s, %s, %s) ON CONFLICT (org_id, source) DO UPDATE SET last_id = EXCLUDED.last_id", (org_id, source, last))  # fmt: skip
-        return {**count, "touched": len(touched)}
+        return {**count, "touched": len(touched), "more": marks["event"] > before and len(c.execute("SELECT 1 FROM security_events WHERE org_id = %s AND id > %s LIMIT 1", (org_id, marks["event"])).fetchall()) > 0}  # fmt: skip
 
-    return database(work)
+    until, total = time.monotonic() + RUN_SECONDS, {}
+    while True:
+        got = database(work)
+        if got.get("busy"):
+            return total or got
+        total = {k: v if k == "more" else total.get(k, 0) + v for k, v in got.items()}
+        if not got["more"] or time.monotonic() > until:
+            return total
 
 
 def waiting(c, org_id) -> list[dict]:
@@ -321,21 +340,58 @@ def place(
     row = add(c, org_id, g, s, why or "first")
     # Only now, when the database has accepted all of it, does the memory change.
     late = bool(g["members"]) and s["first_at"] < g["last_at"] - timedelta(minutes=10)
-    g["members"] = [m for m in g["members"] if (m["source"], m["key"]) != (row["source"], row["key"])] + [row]  # fmt: skip
+    if line_of(g, row):
+        g["members"][g["lines"][row["source"], row["key"]]] = row
+    else:
+        g["lines"][row["source"], row["key"]] = len(g["members"])
+        g["members"].append(row)
     g |= {"state": state, "first_at": min(g["first_at"], s["first_at"]), "last_at": max(g["last_at"], s["last_at"]), "late": g.get("late") or late}  # fmt: skip
-    groups[g["id"]] = touched[g["id"]] = g
+    groups.note(g, row)
+    touched[g["id"]] = g
     count["groups"] += fresh
     count["repeats"] += s["count"] if why == "repeat" else 0
 
 
-def find(s: dict, groups: dict, above) -> tuple[dict | None, str | None]:
-    for g in groups.values():
-        for m in g["members"]:
-            if m["source"] == s["source"] and m["key"] == s["key"]:
-                gap = AGAIN if g["state"] == "closed" else SAME
-                if s["first_at"] - m["last_at"] <= gap:
-                    return g, "repeat"
-    for g in sorted(groups.values(), key=lambda g: g["last_at"], reverse=True):
+class Groups(dict):
+    """The open groups by id, and which of them a signal can belong to at all, so that ten thousand are not all read."""
+
+    def __init__(self):
+        super().__init__()
+        self.by_line: dict = {}  # (source, key) -> groups that hold this signal
+        self.by_asset: dict = {}
+        self.placed: dict = {}  # groups with a node that others may depend on
+
+    def note(self, g: dict, row: dict) -> None:
+        """Called for every line of a group. Dictionaries keep the order in which the groups came."""
+        self[g["id"]] = g
+        self.by_line.setdefault((row["source"], row["key"]), {})[g["id"]] = g
+        if row["asset_id"]:
+            self.by_asset.setdefault(row["asset_id"], {})[g["id"]] = g
+        if row["node_id"] and row["source"] != "event":
+            self.placed[g["id"]] = g
+
+    def candidates(self, s: dict) -> list[dict]:
+        """relation() can only say yes for a group of the same device or, for a part of the plant, of another part."""
+        some = dict(self.by_asset.get(s["asset_id"], ()))
+        if s["node_id"] and s["source"] != "event":
+            some |= self.placed
+        return sorted(some.values(), key=lambda g: g["last_at"], reverse=True)
+
+
+def line_of(g: dict, s: dict) -> dict | None:
+    """The line of the group that already holds this signal."""
+    if "lines" not in g or len(g["lines"]) != len(g["members"]):
+        g["lines"] = {(m["source"], m["key"]): i for i, m in enumerate(g["members"])}
+    i = g["lines"].get((s["source"], s["key"]))
+    return None if i is None else g["members"][i]
+
+
+def find(s: dict, groups: Groups, above) -> tuple[dict | None, str | None]:
+    for g in groups.by_line.get((s["source"], s["key"]), {}).values():
+        gap = AGAIN if g["state"] == "closed" else SAME
+        if s["first_at"] - line_of(g, s)["last_at"] <= gap:
+            return g, "repeat"
+    for g in groups.candidates(s):
         if g["state"] == "closed":
             continue
         troubled = {m["node_id"] for m in g["members"] if m["node_id"]}
@@ -351,7 +407,7 @@ def add(c, org_id, g: dict, s: dict, why: str) -> dict:
     """The line of this signal with the new count, written and returned."""
     keys = ("source", "key", "name", "category", "severity", "device", "asset_id", "node_id", "src_ip", "count", "blocked", "passed", "first_at", "last_at", "refs")  # fmt: skip
     row = {**{k: s[k] for k in keys}, "joined_by": why}
-    old = next((m for m in g["members"] if (m["source"], m["key"]) == (s["source"], s["key"])), None)  # fmt: skip
+    old = line_of(g, s)
     if old:
         row |= {k: old[k] + s[k] for k in ("count", "blocked", "passed")}
         row |= {"first_at": min(old["first_at"], s["first_at"]), "last_at": max(old["last_at"], s["last_at"]), "severity": max(old["severity"], s["severity"], key=lambda x: RANK[x]), "joined_by": old["joined_by"]}  # fmt: skip
@@ -407,7 +463,11 @@ def root_of(members: list[dict], above) -> dict:
     """Which signal the others may follow from: the one they depend on. Confidence never reaches certainty."""
     placed = [m for m in members if m["node_id"]]
     ideas = []
+    # Only what another part of the group rests on can be the cause.
+    under = set().union(*(above(n) for n in {x["node_id"] for x in placed}))
     for m in placed:
+        if m["node_id"] not in under:
+            continue
         later = [x for x in placed if x["node_id"] != m["node_id"]]
         below = [x for x in later if m["node_id"] in above(x["node_id"])]
         if not below:
@@ -431,8 +491,10 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     members, at = sorted(g["members"], key=lambda x: x["first_at"]), now()
     ids = list(dict.fromkeys(x["asset_id"] for x in members if x["asset_id"]))
     nodes = [x["node_id"] for x in members if x["node_id"]]
-    users = twin.reverse(m["links"])
-    state = twin.spread(twin.needs(m["links"]), users, {n: "down" for n in nodes if n in m["nodes"] and any(x["node_id"] == n and x["source"] != "event" for x in members)})  # fmt: skip
+    if "users" not in m:  # the same map for every group of this run
+        m |= {"users": twin.reverse(m["links"]), "need": twin.needs(m["links"]), "linked": need_of(m)}  # fmt: skip
+    users = m["users"]
+    state = twin.spread(m["need"], users, {n: "down" for n in nodes if n in m["nodes"] and any(x["node_id"] == n and x["source"] != "event" for x in members)})  # fmt: skip
     reached = [n for n in state if n not in nodes and n in m["nodes"]]
     seen, queue = set(nodes), list(nodes)
     while queue:  # what rests on the troubled parts, whatever their state
@@ -444,16 +506,21 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     assets = [m["nodes"][a] for a in ids if a in m["nodes"]]
     # Confirmed: a device the service itself stands on was seen down or slow. Otherwise the effect is an assumption.
     felt = {x["node_id"] for x in members if x["source"] in ("outage", "slow")}
-    measured = {k["source"] for k in m["links"] if k["target"] in felt}
+    measured = {u for n in felt for u in users.get(n, ())}
     p = {"o": org_id, "a": ids, "ips": [str(x["src_ip"]) for x in members if x["src_ip"]], "k": [x["key"] for x in members], "g": g["id"], "f": g["first_at"]}  # fmt: skip
-    before = c.execute("SELECT g.id, g.seq, g.last_at, g.classification FROM alert_groups g WHERE g.org_id = %(o)s AND g.id <> %(g)s AND g.last_at > now() - interval '90 days' AND EXISTS (SELECT 1 FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.key = ANY(%(k)s)) ORDER BY g.last_at DESC LIMIT 10", p).fetchall()  # fmt: skip
+    # Both read the newest few lines per signal and per address: a busy address may be in thousands of groups.
+    before = c.execute(
+        """SELECT DISTINCT g.id, g.seq, g.last_at, g.classification FROM unnest(%(k)s::text[]) k(key), LATERAL (SELECT m.group_id FROM alert_members m WHERE m.org_id = %(o)s AND m.key = k.key AND m.group_id <> %(g)s ORDER BY m.last_at DESC LIMIT 10) m
+           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.last_at > now() - interval '90 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
     cases = c.execute("SELECT id, seq, title, severity, status FROM incidents WHERE org_id = %(o)s AND asset_id = ANY(%(a)s) AND (status NOT IN ('resolved', 'closed') OR created_at > %(f)s - interval '7 days') ORDER BY created_at DESC LIMIT 10", p).fetchall()  # fmt: skip
     findings = c.execute("SELECT id, title, severity, first_seen FROM vulnerabilities WHERE org_id = %(o)s AND asset_id = ANY(%(a)s) AND status IN ('open', 'in_progress') AND severity IN ('critical', 'high') ORDER BY severity LIMIT 10", p).fetchall()  # fmt: skip
     changes = c.execute("SELECT e.id::text AS id, e.name, e.action, e.occurred_at AS at FROM asset_events e WHERE e.org_id = %(o)s AND e.asset_id = ANY(%(a)s) AND e.occurred_at BETWEEN %(f)s - interval '24 hours' AND %(f)s ORDER BY e.id DESC LIMIT 10", p).fetchall()  # fmt: skip
     listed = c.execute("SELECT kind, value, label, last_seen FROM org_indicators WHERE org_id = %(o)s AND value = ANY(%(ips)s) LIMIT 10", p).fetchall()  # fmt: skip
     outs = [x for x in members if x["source"] == "outage"]
     # The same address elsewhere is worth knowing and proves nothing: it is shown beside the case, not inside it.
-    related = c.execute("SELECT DISTINCT g.id, g.seq, g.last_at, 'same_address' AS why FROM alert_members m JOIN alert_groups g ON g.org_id = m.org_id AND g.id = m.group_id WHERE m.org_id = %(o)s AND m.src_ip = ANY(%(ips)s::inet[]) AND g.id <> %(g)s AND g.last_at > now() - interval '7 days' ORDER BY g.last_at DESC LIMIT 10", p).fetchall()  # fmt: skip
+    related = c.execute(
+        """SELECT DISTINCT g.id, g.seq, g.last_at, 'same_address' AS why FROM (SELECT DISTINCT ip FROM unnest(%(ips)s::inet[]) ip) i, LATERAL (SELECT m.group_id FROM alert_members m WHERE m.org_id = %(o)s AND m.src_ip = i.ip AND m.group_id <> %(g)s ORDER BY m.last_at DESC LIMIT 10) m
+           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.last_at > now() - interval '7 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
     back = c.execute("SELECT count(*) AS n FROM monitoring_alerts WHERE org_id = %s AND id::text = ANY(%s) AND resolved_at IS NOT NULL", (org_id, [r for x in outs for r in x["refs"]])).fetchone()["n"]  # fmt: skip
 
     facts, against, missing, actions = [], [], [], []
@@ -541,7 +608,7 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
         missing.append({"code": "unknown_device"})
     elif not services:
         missing.append({"code": "no_services"})
-    if len(members) > 1 and not any(n in need_of(m) for n in nodes):
+    if len(members) > 1 and not any(n in m["linked"] for n in nodes):
         missing.append({"code": "no_dependencies"})
     actions.append("assign_incident" if not cases else "follow_incident")
     actions = sorted(set(actions), key=FIRST.index)

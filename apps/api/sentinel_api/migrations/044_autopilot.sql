@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS alert_members (
     PRIMARY KEY (org_id, group_id, source, key),
     FOREIGN KEY (org_id, group_id) REFERENCES alert_groups (org_id, id) ON DELETE CASCADE
 );
+CREATE INDEX IF NOT EXISTS alert_members_signal ON alert_members (org_id, key, last_at DESC);
+CREATE INDEX IF NOT EXISTS alert_members_address ON alert_members (org_id, src_ip, last_at DESC) WHERE src_ip IS NOT NULL;
 CREATE INDEX IF NOT EXISTS alert_members_key ON alert_members (org_id, source, key, last_at DESC);
 CREATE TABLE IF NOT EXISTS alert_log (
     org_id uuid NOT NULL,

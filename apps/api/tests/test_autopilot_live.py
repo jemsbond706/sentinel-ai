@@ -285,6 +285,18 @@ class Autopilot(unittest.TestCase):
             cases, distinct = c.execute("SELECT count(*), count(DISTINCT group_id) FROM investigations WHERE org_id = %s", (self.org,)).fetchone()  # fmt: skip
         self.assertEqual((stored, counted, cases, distinct), (1000, 1000, 40, 40))
 
+    def test_a_flood_is_worked_off_in_pieces_and_a_cut_run_keeps_what_it_did(self):
+        count = lambda: sum(g["signals"] for g in self.groups()["groups"])  # noqa: E731
+        with mock.patch.object(autopilot, "MOST_EVENTS", 10):
+            for i in range(35):
+                self.attack(1, name=f"Attack {i % 7}", severity="critical")
+            with mock.patch.object(autopilot, "RUN_SECONDS", 0):
+                got = autopilot.correlate(self.org)
+                self.assertEqual((got["signals"], got["more"], count()), (10, True, 10))
+            got = autopilot.correlate(self.org)
+            self.assertEqual((got["signals"], got["more"], count()), (25, False, 35))
+            self.assertEqual(autopilot.correlate(self.org)["signals"], 0)
+
     def test_a_run_that_dies_loses_nothing(self):
         self.attack(50, severity="critical")
         with mock.patch.object(autopilot, "settle", side_effect=RuntimeError("power off")), self.assertRaises(RuntimeError):  # fmt: skip

@@ -116,9 +116,9 @@ test("a rule is written, replayed on samples and counted; without a sample a rat
 });
 
 test("one screen at 100%: nothing scrolls outside, nothing is asked twice", { skip }, async () => {
-  for (const [width, height] of [[1366, 768], [1920, 1080]]) for (const path of ["/uz/system", "/uz/blue", "/uz/red", "/uz/ai-shield", "/uz/datacenter?ws=system", "/uz/twin", "/uz/exercises", "/uz/schedule", "/uz/alert-groups?ws=blue"]) {
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) for (const path of ["/uz/status", "/uz/blue", "/uz/red", "/uz/ai", "/uz/datacenter?ws=system", "/uz/twin", "/uz/exercises", "/uz/schedule", "/uz/alert-groups?ws=blue"]) {
     const { page, context, asked, problems } = await open(path, { width, height });
-    await page.waitForLoadState("networkidle");
+    await page.locator(".sidebar").waitFor(); await page.waitForLoadState("networkidle");
     const got = await over(page);
     assert.ok(got.every((n) => n <= 0), `${path} at ${width}: ${got}`);
     const twice = asked.filter(([at, url], i) => asked.some(([a, u], j) => j < i && u === url && at - a < 1000)).map(([, url]) => url);
@@ -126,6 +126,34 @@ test("one screen at 100%: nothing scrolls outside, nothing is asked twice", { sk
     assert.deepEqual(problems, [], path);
     await context.close();
   }
+});
+
+test("moving between pages: no white frame, the menu stays, every page answers within a second", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/status");
+  await page.locator(".sidebar").waitFor(); await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    const seen = window.__seen = { frames: 0, white: 0, bare: 0 }, side = document.querySelector(".sidebar");
+    const look = () => { seen.frames++; const c = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number);
+      if (c[0] + c[1] + c[2] > 720 || c[3] === 0 && getComputedStyle(document.documentElement).backgroundColor === "rgba(0, 0, 0, 0)") seen.white++;
+      if (document.querySelector(".sidebar") !== side) seen.bare++; requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  const times = [];
+  for (let round = 0; round < 5; round++) for (const [group, path] of [["Data Center", "/datacenter"], ["Aqlli tahlil", "/schedule"], ["Aqlli tahlil", "/alert-groups"], [null, "/topology"]]) {
+    const link = page.locator(`.sidebar a[href*="${path}"]:visible`).first();
+    const fold = page.locator(".sidebar details").filter({ hasText: group ?? "-" });
+    if (group && !(await fold.first().evaluate((d) => d.open))) await fold.first().locator("summary").click();
+    const start = Date.now();
+    await link.click(); await page.waitForURL((u) => u.pathname.endsWith(path)); await page.locator("main h1, main h2").first().waitFor();
+    times.push(Date.now() - start);
+  }
+  const seen = await page.evaluate(() => window.__seen);
+  times.sort((a, b) => a - b);
+  console.log(`# ${times.length} moves: median ${times[times.length >> 1]} ms, p95 ${times[Math.floor(times.length * .95)]} ms; ${JSON.stringify(seen)}`);
+  assert.ok(seen.frames > 50); assert.equal(seen.white, 0); assert.equal(seen.bare, 0);
+  assert.ok(times[Math.floor(times.length * .95)] < 1000 * (process.env.CI ? 3 : 1));
+  assert.deepEqual(problems, []);
+  await context.close();
 });
 
 test("phone: the hall and the groups fit the width", { skip }, async () => {
