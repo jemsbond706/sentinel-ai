@@ -66,6 +66,17 @@
   no longer render as walls of underlined links. Monitoring now opens with "Checking your real network": the page
   watches synthetic devices, and the three steps (inventory → scope → collector) to check real devices.
 
+- Dashboard studio (`/dashboards`, System zone): a Kibana-style builder that lets a person arrange their own
+  dashboard from a fixed widget catalog and save it. Ten widgets (events timeline, security posture gauge,
+  open incidents, attack sources, active log sources, attacks-by-severity, vulnerabilities-by-severity,
+  automation rules, active playbooks, top risky assets) each draw live figures Nazar already holds; every
+  widget offers a visualisation choice (bars/line/gauge/stat/donut/table where applicable) and three sizes,
+  and can be reordered or removed. Layouts are per-organization, validated against the catalog server-side
+  (unknown widget, disallowed viz, bad size and duplicate ids are rejected), and persisted layout-only —
+  figures are always fetched fresh. Charts animate on render (bars grow, marks draw in, cards rise), with a
+  reduced-motion fallback. API: `/custom-dashboards` (catalog, metrics bundle, CRUD; create/update/delete are
+  Admin). Migration 035. See docs/CUSTOM_DASHBOARDS.md.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,
