@@ -50,7 +50,7 @@ export const zones: Record<ZoneId, Zone> = {
 };
 
 /** Sections outside the zones: platform settings, shown at the bottom of the sidebar. */
-export const settingsItems: NavId[] = ["platform"];
+export const settingsItems: NavId[] = ["features", "platform"];
 export const operatorOnlyItems: NavId[] = ["platform"];
 
 /** Simple mode keeps the everyday sections; Expert also lists modules that are still planned. */

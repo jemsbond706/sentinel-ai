@@ -86,6 +86,13 @@
   (`/siem/summary`, `/siem/events`, `/automation`, `/dashboard/security`) — no new endpoint. See
   docs/SOC_CONSOLE.md.
 
+- Feature toggles — a dedicated control panel (`/features`, Settings) where an administrator turns optional
+  modules on or off in one place. A disabled module is hidden from the sidebar navigation; core modules
+  (status, alerts, incidents, SIEM, device inventory) are never listed and cannot be switched off. State is
+  per-organization and opt-out (everything starts on; only switched-off modules are stored). New API
+  `GET /features` (member) and `PUT /features/{key}` (admin), table `org_features` (migration 036); the web
+  shell reads the disabled set and filters the nav. See docs/FEATURE_TOGGLES.md.
+
 - AI red-team planner (`/redteam-ai`, Red Team): an AI-assisted, scope-gated pentest *plan* — ordered phases
   mapped to OSI layers and MITRE ATT&CK, concrete steps for a human to run, the evidence to capture, and benign
   test artifacts (the EICAR anti-malware test string, a marker file) — for hosts, networks, web apps, phones,

@@ -26,6 +26,7 @@ from .knowledge import upload_router as knowledge_upload_router
 from .metrics import router as metrics_router
 from .assessment import router as assessment_router
 from .automation import router as automation_router
+from .features import router as features_router
 from .control_audit import router as control_audit_router
 from .control_audit import upload_router as control_audit_upload_router
 from .defense import router as defense_router
@@ -106,6 +107,7 @@ app.include_router(intel_router)
 app.include_router(kb_router)
 app.include_router(preferences_router)
 app.include_router(automation_router)
+app.include_router(features_router)
 app.include_router(assessment_router)
 app.include_router(control_audit_upload_router)
 app.include_router(control_audit_router)
