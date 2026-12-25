@@ -2,8 +2,8 @@
 
 Bu ro‘yxat koddan olingan (menyu: `apps/web/app/workspaces.ts`). Solishtirish asosi: `87a2f60` (GitHub #66).
 
-- Eski sahifalar: 56. Yo‘qolgani: **0**. Hozir: 85.
-- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 319.
+- Eski sahifalar: 56. Yo‘qolgani: **0**. Hozir: 90.
+- Eski API endpointlar: 167. Yo‘qolgani: **0**. Hozir: 377.
 - Menyudagi barcha havolalar (administrator, Professional rejim: 106 ta) brauzerda ochib tekshirildi: 404 yo‘q, JavaScript xatosi yo‘q, har biri o‘z yo‘nalishida qoldi.
 
 ## Eski sahifalar hozir qayerda
@@ -224,3 +224,16 @@ Bu ro‘yxat koddan olingan (menyu: `apps/web/app/workspaces.ts`). Solishtirish 
 
 Testlar: `tests/test_intelligence_rules.py` (21), `tests/test_intelligence_live.py` (25), `scripts/intelligence-browser.mjs` (11), `scripts/intel-words.test.mjs` (5).
 
+
+## To‘rtinchi bosqich modullari (043–046-migratsiya)
+
+| Modul | Sahifa | API | Kod | Jadvallar |
+|---|---|---|---|---|
+| Data Center | `/datacenter` | `/datacenter/*` | `datacenter.py`, `dc_protocols.py` | `dc_*` |
+| Alert guruhlari | `/alert-groups` | `/alert-groups/*`, `/maintenance` | `autopilot.py` | `alert_*`, `maintenance_windows` |
+| Avtomatik tergov | `/investigate` | `/investigations/*` | `autopilot.py`, `investigate.py`, `case_report.py`, `second_look.py`, `exchange.py` | `investigation_versions`, `investigation_log` |
+| Vazifalar jadvali | `/schedule` | `/schedule/*` | `schedule.py` | `job_settings`, `job_runs` |
+| Prognozlar | `/datacenter?tab=forecast` | `/forecasts` | `forecast.py` | `forecasts` |
+| Talablar va dalillar | `/assurance` | `/assurance/*` | `assurance.py`, `standards/` | `control_records`, `control_history` |
+| Himoya sinovlari | `/exercises` | `/exercises/*` | `assurance.py`, `scenarios.json` | `exercise_runs` |
+| 3D ko‘rinish | Data Center, Topologiya, Digital Twin, dashboard paneli `bars3d` | — | `app/viz/` | — |

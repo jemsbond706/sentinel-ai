@@ -44,3 +44,21 @@ Tashkilotlar orasida sizish topilmadi. Yana: tashqi MariaDB’ga administrator h
 | Hisobotdagi boshqa yo‘nalish ma’lumoti | Ruxsati yo‘q o‘quvchiga 403 |
 
 Qolgan xavflar: SSO yo‘q; ikki bosqichli kirish ixtiyoriy, majburiy qilish sozlamasi yo‘q; Prometheus bitta tashkilotga biriktiriladi, tashkilot ichida filial bo‘yicha ajratilmaydi (shuning uchun filial xodimiga yopiq); `NAZAR_SECRET_KEY` yo‘qolsa, saqlangan parollarni qayta kiritish kerak.
+
+## 2026-12: yangi modullar va butun API
+
+Ichki tekshiruv, faqat lokal izolyatsiyalangan nusxada. Mustaqil pentest o‘rnini bosmaydi.
+
+| Topilma | Daraja | Tuzatish | Test |
+|---|---|---|---|
+| Sahifalarda `script-src 'unsafe-inline'`: matn skript bo‘lib ishlashi mumkin edi | O‘rta | Har javobga tasodifiy nonce, `strict-dynamic` (`proxy.ts`) | security-smoke 10 |
+| Matnda NUL belgisi: 7 ta manzil 500, qolganlari “baza ishlamayapti” (503) qaytarardi | O‘rta | So‘rov bazaga yetmasdan 422 (`auth.py`, `main.py`, `common.py`) | `test_hostile_input_live` |
+| Faoliyat jurnali: data markaz, baholash va rejali ish yozuvlari boshqa yo‘nalishga ko‘rinardi | O‘rta | Yozuv egasi moduliga bog‘landi. Egasiz yangi yozuv testdan o‘tmaydi | `test_isolation_live`, `test_activity` |
+| Rejali ish ro‘yxatida xona nomi Blue Team’ga ko‘rinardi | Past | Xonaga tegishli oyna faqat `datacenter` huquqi bilan | `test_isolation_live` |
+| Katta hodisa oqimida guruhlash 8 daqiqada ham tugamasdi (xizmatni to‘xtatish xavfi) | O‘rta | Indekslar, 10 mingtalik bo‘laklar, vaqt chegarasi | `test_a_flood_is_worked_off…` |
+
+`test_hostile_input_live` API sxemasidagi har bir maydonga 8 xil zararli matn yuboradi. `test_isolation_live` har bir manzilni begona tashkilot, yo‘nalish, filial va rol bilan chaqiradi. Yangi manzil avtomatik qamrab olinadi.
+
+Skanerlar (2026-12-25): `npm audit` 0; `pip-audit` 1 (Pillow, yuqorida); Trivy (CI) toza; Bandit SQL ogohlantirishlari qo‘lda ko‘rildi: so‘rovga faqat koddagi ustun va jadval nomlari qo‘shiladi, qiymatlar parametr.
+
+Qoldiq xavf: uslublarda `'unsafe-inline'` bor; tashkilotlar ajratilishi ilova so‘rovlarida, PostgreSQL RLS yo‘q; TLS Compose’da sozlanmagan.

@@ -34,3 +34,21 @@
 - “Yo‘q” so‘zi kirillga “Ё‘қ” bo‘lib o‘girilardi.
 - `023` migratsiyasi har ishga tushishda eski cheklovni qaytarar va import qilingan topilmalarda yiqilar edi.
 - Qurilma turi “Server” o‘rniga “Server o‘chishi” deb chiqardi.
+
+## 2026-12-26: `claude/autonomous-soc`
+
+Lokal: Linux, 2 yadro, PostgreSQL 16, Redis, Chromium. Hammasi sintetik ma’lumot.
+
+| Guruh | O‘tdi | Xato | O‘tkazildi | Izoh |
+|---|---|---|---|---|
+| API unit | 522 | 0 | 146 | Jami 668. O‘tkazilganlari jonli baza yoki tashqi server talab qiladi, pastda alohida |
+| API jonli baza (8 modul) | 134 | 0 | 0 | |
+| Web unit | 119 | 0 | 0 | |
+| Eski suite’lar (20 ta) | 66 | 0 | 2 | experience: screenshot sozlamasi; syslog: lokal muhitda yo‘q, CI’da bor |
+| Yo‘nalishlar / dashboard / aqlli tahlil | 12 / 8 / 13 | 0 | 0 | |
+| Yangi: 3D, tergov, Data Center | 8 | 0 | 0 | `soc-browser.mjs` |
+| tsc, eslint, ruff, build | toza | | | |
+
+Sinov davomida tuzatilgan o‘z xatolarim: brauzer testidagi mavjud bo‘lmagan `/uz/system` manzili (tekshiruv bo‘sh o‘tardi), CI’da NUT testi o‘tkazib yuborilishi.
+
+GitHub Actions, `c96ee95`: 9 ta ishning hammasi passed (api, web, compose, dependencies, servers ×3, model ×2). Failed, skipped, cancelled, pending: 0. Haqiqiy NUT va SNMP serverlari CI’da ham ishladi.

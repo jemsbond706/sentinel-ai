@@ -47,3 +47,19 @@ Test natijalari: `TEST_REPORT.md`. Tezlik: `PERFORMANCE_REPORT.md`. Ma’lum mua
 PR #72 ning ikkala commiti (`ec6da3f`, `9a7cb9e`) muallifi saqlangan holda olindi: `d927ca4`, `81729ba`. CI’dagi takroriy qadam bitta qilindi va o‘tkazib yuborilgan test endi xato hisoblanadi. #67–#69 funksiyalari avvaldan bor. #70 g‘oyasi (tugmalar rolga mos) yangi builderda tekshirildi: boards-browser 7. Hech bir PR merge qilinmadi.
 
 Talablar inventari, commit, fayl va cheklovlar: `REQUIREMENTS_INVENTORY.md`.
+
+## `claude/autonomous-soc` (PR #74, draft, asos `nazar-enterprise` 77b286f)
+
+Talablar, fayl, test va SHA: `MASTER_REQUIREMENTS.md`, to‘rtinchi bosqich. O‘zgargan fayllar: `CHANGED_FILES.md`.
+
+**Ko‘rishni shu joylardan boshlash foydali:**
+
+1. `autopilot.py: relation(), find(), Groups`: nima birlashadi. IP yoki vaqt yolg‘iz o‘zi yetmaydi.
+2. `autopilot.py: fresh_signals(), correlate()`: hodisa raqami bir marta olinishi, bo‘laklar, kech kelgan yozuv.
+3. `autopilot.py: visible()`: boshqa modul signali o‘quvchiga ko‘rinmasligi.
+4. `assurance.py: save(), approve_record()`: ruxsatnoma, o‘z ishini tasdiqlamaslik, qoida o‘zgarsa tasdiq eskirishi.
+5. `dc_protocols.py`: ruxsat etilgan tarmoq va yozish funksiyasi yo‘qligi.
+6. `apps/web/proxy.ts`: nonce CSP. `auth.py: refuse_nul()`.
+7. `app/viz/space.tsx`: xotirani bo‘shatish, WebGL yo‘qligi.
+
+Band fayllar (#73) o‘zgartirilmadi. #72 avvalroq olingan, #67–#70 funksiyalari asosda bor.

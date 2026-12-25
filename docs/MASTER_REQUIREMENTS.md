@@ -59,3 +59,41 @@ Verified: test bilan tasdiqlangan. Implemented: yozilgan, to‘liq sinalmagan. T
 | 3-23 | Enterprise talablari | In Progress | SSO, yuqori mavjudlik, oflayn paket yo‘q |
 | 3-26 | 10 000 aktiv, 100 000 hodisa, tiklash | Verified | `PERFORMANCE_REPORT.md` |
 | 3-27 | Codex uchun hujjatlar | Implemented | |
+
+## To‘rtinchi bosqich: avtomatik tergov, validatsiya, Data Center (branch `claude/autonomous-soc`)
+
+Holatlar: Verified — test bilan tasdiqlangan (sintetik ma’lumotda). Implemented — yozilgan, to‘liq sinalmagan. Partial — bir qismi bor. Pending — yo‘q.
+Test nomlari: DC = `test_datacenter_live`, AP = `test_autopilot_live`, AS = `test_assurance_live`, AD = `test_adapters`, FC = `test_forecast`, ISO = `test_isolation_live`, HI = `test_hostile_input_live`, SB = `soc-browser.mjs`.
+SHA: `043ff2c` DC moduli, `35ea725` tergov, `606faeb` standartlar, `7d9361e` sahifalar va 3D, `76b823d` xavfsizlik, `5aac480` tezlik.
+
+| ID | Talab | Holat | Backend | Frontend | Migratsiya | Test | SHA | Cheklov |
+|---|---|---|---|---|---|---|---|---|
+| 4-01 | Audit, eski funksiyalar saqlanishi | Verified | — | — | — | eski suite’lar, `REGRESSION_REPORT` | 76b823d | |
+| 4-02 | 4 yo‘nalish, beshinchisi yo‘q | Verified | `permissions.py` | `workspaces.ts` | — | workspaces-browser 12, ISO | 7d9361e | |
+| 4-03 | Red Team: ruxsatli baholash hisobotlari | Verified | `pentest_import.py` | `pentest/[id]` | 046 | AD, AS | 606faeb | 9 format, namuna fayllar bilan. Skaner ishga tushirilmaydi |
+| 4-04 | Standartlar katalogi, dalil va tasdiq | Verified | `assurance.py`, `standards/` | `intel/assurance.tsx` | 046 | AS, AD, SB 5 | 606faeb | Alohida jadval: 8 standart. SAMM, D3FEND, CWE, CVE, CVSS faqat havola. ISO va CIS matni yo‘q (huquq) |
+| 4-05 | Avtomatik tergov, versiyalar, pauza, davom, bekor qilish | Verified | `autopilot.py`, `investigate.py` | `intel/alerts.tsx`, `cases.tsx` | 044 | AP, SB 4 | 35ea725 | |
+| 4-06 | Elektr → UPS → switch → servis bitta ish, boshqa filial alohida | Verified | `autopilot.py` | ↑ | 044 | AP `test_a_power_cut_in_one_branch…` | 35ea725 | Bog‘liqlik inventarda bo‘lishi kerak |
+| 4-07 | 1000 hodisa ikki marta, 2 worker: takroriy ish 0 | Verified | ↑ | — | 044 | AP `test_a_thousand_events_twice…` | 35ea725 | |
+| 4-08 | Alert guruhlash, ball, SLA, rejali ish, tarix | Verified | `autopilot.py` | `intel/alerts.tsx` | 044 | AP | 35ea725 | Vaznlar haqiqiy SOC’da sozlanmagan |
+| 4-09 | Copilot yangi mavzulari | Verified | `insight.py`, `assistant.py` | mavjud | — | AP, test_assistant_live | 7d9361e | 20 mavzu. Erkin matn standartda o‘chiq. Tashqi pullik AI ulanmagan |
+| 4-10 | Ikkinchi fikr: lokal model, fallback | Verified | `second_look.py` | `intel/alerts.tsx` | — | AP | 35ea725 | Javob sifati baholanmagan |
+| 4-11 | Raqamli dalillar, xronologiya, eksport auditi | Verified | `casework.py`, `case_report.py` | mavjud | 041, 044 | test_intelligence_live, AP | 35ea725 | Disk va xotira nusxasi tahlili yo‘q |
+| 4-12 | Purple: oflayn sinov, TP/FP/FN/TN, precision, recall | Verified | `assurance.py`, `scenarios.json` | `intel/assurance.tsx` | 046 | AS, SB 5 | 606faeb | 10 ssenariy |
+| 4-13 | MTTD, MTTA, MTTR | Verified | `autopilot.py` | alert guruhlari | 044 | AP | 35ea725 | Ma’lumot bo‘lmasa “—” |
+| 4-14 | Integratsiyalar | Partial | `plugins/`, `exchange.py` | mavjud | — | AD | 606faeb | `INTEGRATION_MATRIX`. IRIS tayyor emas, pySigma solishtiruvi yo‘q |
+| 4-15 | Data Center moduli | Verified | `datacenter.py`, `dc_protocols.py` | `intel/datacenter.tsx` | 043 | DC, AD, SB 1–2 | 043ff2c | Haqiqiy qurilmada sinalmagan |
+| 4-16 | Sohalararo bog‘lash, Digital Twin | Verified | `twin.py`, `autopilot.py` | `intel/twin.tsx` | 043 | DC, AP | 043ff2c | |
+| 4-17 | Prognozlar | Verified | `forecast.py` | Data Center › Prognoz | 045 | FC, AP | 35ea725 | Chiziqli usul |
+| 4-18 | 3D: zal, topologiya, twin, dashboard paneli | Verified | `boards.py` | `viz/`, `boards/bars3d.tsx` | — | SB 1–3 | 7d9361e | WebGL bo‘lmasa 2D |
+| 4-19 | Yangi rol, huquqlar kengaymasligi | Verified | `permissions.py` | — | — | test_permissions, ISO | 043ff2c | |
+| 4-20 | Rol olinsa sessiya va kesh yangilanishi | Verified | `iam.py`, `cache.py` | — | — | test_live, ISO | oldingi | |
+| 4-21 | Vazifalar jadvali | Verified | `schedule.py` | Vazifalar jadvali | 044 | AP, SB 4 | 35ea725 | Hisobot qoralama bo‘lib tayyorlanadi, yuborilmaydi |
+| 4-22 | Hisobotlar | Verified | `briefing.py`, `documents.py` | mavjud | — | AP | 7d9361e | |
+| 4-23 | 1366×768 va 1920×1080, scrollsiz, takror so‘rovsiz | Verified | — | — | — | SB 6 | 5aac480 | 9 asosiy sahifa. Uzun ro‘yxatli eski sahifalar (masalan `/monitoring`, `/topology`) scroll qiladi |
+| 4-24 | Oq chaqnash yo‘qligi | Verified | — | — | — | SB 7 | 5aac480 | |
+| 4-25 | Birinchi ekranda 5 ta ustuvor ish, qamrov, yangilik | Partial | `priority.py` | mavjud | — | workspaces-browser 2 | oldingi | Qamrov va ma’lumot yangiligi alohida sahifada |
+| 4-26 | Tezlik P50/P95/P99 | Verified | — | — | — | `scripts/bench_http.py` | 5aac480 | Sintetik, 2 yadro |
+| 4-27 | Yengil profil | Implemented | — | — | — | `docker compose config` | 76b823d | Kichik serverda ishga tushirilmagan |
+| 4-28 | Migratsiya: bo‘sh va avvalgi baza, ortga qaytish | Verified | `migrations/` | — | 043–046 | `REGRESSION_REPORT` | 5aac480 | |
+| 4-29 | O‘zini xavfsizlik tekshiruvi | Verified | `auth.py`, `activity.py`, `main.py` | `proxy.ts` | — | HI, ISO, security-smoke | 76b823d | Mustaqil pentest emas |

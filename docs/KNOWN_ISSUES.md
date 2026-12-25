@@ -13,3 +13,8 @@
 | 11 | Tashqi bazaga administrator hisobi bilan ulanish xavfli: Nazar yozish va fayl funksiyalarini rad etadi, lekin asosiy himoya cheklangan hisob | `DATA_SOURCES.md` dagi o‘qish hisobidan foydalaning |
 | 8 | Telefon yo‘qolsa, ikki bosqichli kirishni faqat server orqali o‘chirish mumkin: `python -m sentinel_api.accounts reset-mfa LOGIN` | Administratorga serverga kirish kerak |
 | 9 | `pillow` kutubxonasida tuzatilmagan CVE bor (`SECURITY_REVIEW.md`) | Nazar zaif qismni ishlatmaydi; yangi versiya chiqsa, yangilang |
+| 12 | Data Center manbalari haqiqiy UPS, generator, PDU va konditsionerda sinalmagan | Ulashda OID yoki registrni moslash kerak bo‘lishi mumkin |
+| 13 | Guruhlash bog‘liqlik kiritilgan bo‘lsagina elektr va xizmat zanjirini birlashtiradi | Digital Twin yoki rack ma’lumoti to‘ldirilmasa, alohida guruhlar chiqadi |
+| 14 | Birinchi ishga tushishda juda katta hodisa oqimi bir necha 5 daqiqalik navbatda ishlanadi | 75 ming mos hodisa: 142 soniya sof ish |
+| 15 | Filialga biriktirilgan xodimga alert guruhlari va Data Center yopiq | Filial administratorlari |
+| 16 | `/topology` va `/monitoring` kabi uzun ro‘yxatli sahifalar 1366×768 da scroll qiladi | Dashboardlar va yangi sahifalar sig‘adi |
