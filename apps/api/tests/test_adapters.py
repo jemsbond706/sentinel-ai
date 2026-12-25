@@ -160,7 +160,10 @@ class Nut(unittest.TestCase):
     def test_the_profile_reads_a_ups_on_battery(self):
         points = {p["metric"]: dc_protocols.check_address("nut", p["address"]) for p in datacenter.PROFILES["ups_nut"]["points"]}  # fmt: skip
         got = self.read(points)
-        self.assertEqual({k: float(v) for k, v in got.items()}, {"on_battery": 1, "battery_fault": 0, "battery_charge": 41, "runtime": 600, "load": 63, "input_voltage": 0})  # fmt: skip
+        self.assertTrue(
+            all(v.at is None for v in got.values()), "the daemon answers for now"
+        )
+        self.assertEqual({k: float(v.value) for k, v in got.items()}, {"on_battery": 1, "battery_fault": 0, "battery_charge": 41, "runtime": 600, "load": 63, "input_voltage": 0})  # fmt: skip
 
     def test_an_unknown_ups_is_an_error_and_no_command_exists(self):
         with self.assertRaises(dc_protocols.SourceError):
