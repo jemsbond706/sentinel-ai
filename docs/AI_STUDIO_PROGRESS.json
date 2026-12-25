@@ -1,7 +1,7 @@
 {
  "updated": "2026-12-25",
  "branch": "nazar-enterprise",
- "pushed": false,
+ "pushed": true,
  "requirements": {
   "WS-1": {
    "requirement": "Yo‘nalish tanlash sahifasi",
@@ -77,7 +77,7 @@
   },
   "OPS-1": {
    "requirement": "Docker bilan ishga tushirish",
-   "status": "Implemented"
+   "status": "Verified"
   },
   "SAFE-1": {
    "requirement": "Mavjud funksiyalar saqlangan",

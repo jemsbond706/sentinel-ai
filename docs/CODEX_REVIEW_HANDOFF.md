@@ -1,6 +1,6 @@
 # Codex tekshiruvi uchun topshirish hujjati
 
-Branch: `nazar-enterprise` (lokal, push qilinmagan). Asos: `87a2f60`. Tiklash nuqtasi: `backup/before-enterprise` tegi.
+Branch: `nazar-enterprise` (PR #71, draft). Asos: `87a2f60`. Tiklash nuqtasi: `backup/before-enterprise` tegi.
 
 ## Review #01
 

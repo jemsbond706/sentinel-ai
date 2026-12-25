@@ -22,7 +22,7 @@ Verified: test bilan tasdiqlangan. Implemented: yozilgan, to‘liq sinalmagan. T
 | ID-3 | SSO, LDAP, Active Directory | P1 | Pending | |
 | RP-1 | Hisobot (chop etish, Markdown) | P1 | Verified | workspaces-browser 8 |
 | RP-2 | Jadval bo‘yicha avtomatik yuborish | P2 | Pending | |
-| OPS-1 | Docker bilan ishga tushirish | P0 | Implemented | bu muhitda sinalmagan |
+| OPS-1 | Docker bilan ishga tushirish | P0 | Verified | GitHub Actions, PR #71 |
 | SAFE-1 | Mavjud funksiyalar saqlangan | P0 | Verified | FEATURE_INVENTORY |
 
 ## Uchinchi topshiriq (bo‘lim raqami bo‘yicha)

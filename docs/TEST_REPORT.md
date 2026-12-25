@@ -1,6 +1,6 @@
 # Test hisoboti
 
-2026-12-25, lokal muhit (Linux, 2 yadro, PostgreSQL, Redis, Chromium). GitHub Actions ishga tushirilmagan: push qilinmagan.
+2026-12-25, lokal muhit (Linux, 2 yadro, PostgreSQL, Redis, Chromium). GitHub Actions ham o‘tdi (PR #71): Docker Compose’da hamma konteyner ishga tushdi, smoke, brauzer va jonli baza testlari bajarildi. Windows va WSL2’da alohida sinalmagan.
 
 | Guruh | Natija |
 |---|---|

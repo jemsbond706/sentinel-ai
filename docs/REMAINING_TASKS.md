@@ -17,8 +17,7 @@
 
 ## Tekshirilmagan
 
-- Docker orqali ishga tushirish: bu muhitda Docker yo‘q. `compose.yaml` ga `intelligence` xizmati qo‘shildi
-- GitHub Actions: `ci.yml` o‘zgardi, ishga tushirilmagan
+- Windows 11 va WSL2’da ishga tushirish (Docker Compose GitHub’ning Linux serverida o‘tdi)
 - 15 ta plugin va 13 ta drayver haqiqiy tashqi tizimda
 - Haqiqiy FortiGate, GPU server, Firefox, Safari, ekran o‘quvchi dasturlar
 - Mustaqil pentest
