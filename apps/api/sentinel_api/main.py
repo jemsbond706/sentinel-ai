@@ -58,7 +58,9 @@ from .kb_api import router as kb_router
 from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
 from . import (
+    assistant,
     briefing,
+    cache,
     casework,
     coverage,
     detections,
@@ -84,6 +86,9 @@ API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    changed = getattr(request.state, "changed_org", None)
+    if changed and response.status_code < 400:
+        cache.forget(changed)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -141,7 +146,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (passport, coverage, twin, detections, purple, investigate, casework, engine, healing, insight, briefing, mfa):  # fmt: skip
+for module in (passport, coverage, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 

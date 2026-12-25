@@ -23,7 +23,7 @@ if LIVE:
 
 TABLES = ("connector_log", "connectors", "org_plugins", "org_indicators", "recovery_runs", "recovery_policy", "advice_state", "shift_handovers", "lessons", "calendar_items",
     "briefings", "evidence_log", "evidence_items", "investigation_notes", "investigations", "detection_history", "detection_rules", "score_weights", "score_history",
-    "twin_links", "twin_nodes", "passport_versions", "identity_decisions", "asset_identifiers", "asset_details", "control_audits", "syslog_messages")  # fmt: skip
+    "twin_links", "twin_nodes", "passport_versions", "identity_decisions", "asset_identifiers", "asset_details", "control_audits", "syslog_messages", "ai_usage", "ai_audit")  # fmt: skip
 RULE = "title: Probe\nlogsource: {category: firewall}\nlevel: high\ntags: [attack.t1595]\ndetection:\n  a: {name: Probe, severity: critical}\n  condition: a\n"
 
 

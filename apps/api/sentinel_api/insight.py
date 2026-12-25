@@ -17,7 +17,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from . import coverage, detections, metrics, passport, twin
 from .auth import BoundedBodyRoute, no_cache
-from .common import RANK, Strict, Text, database, now, one
+from .cache import cached
+from .common import RANK, Strict, Text, database, fail, now, one
 from .inventory import Member
 
 router = APIRouter(prefix="/insight", tags=["insight"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
@@ -29,7 +30,7 @@ DISK = f"(({FS} / -deriv({FS}[24h])) / 86400 > 0 < 21) and ({FS} offset 12h)"
 # ---------- baseline ----------
 
 
-def baselines(c, org_id, asset: UUID | None = None) -> list[dict]:
+def baselines(c, org_id, asset: UUID | None = None, units=None) -> list[dict]:
     """Usual answer time per device over 14 days against the last hour. Under 50 samples there is no baseline."""
     rows = c.execute(
         """SELECT a.id, a.name, u.name AS unit,
@@ -40,20 +41,24 @@ def baselines(c, org_id, asset: UUID | None = None) -> list[dict]:
                   count(*) FILTER (WHERE s.observed_at >= now() - interval '1 hour') AS recent
            FROM assets a JOIN monitoring_samples s ON s.org_id = a.org_id AND s.asset_id = a.id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id
            WHERE a.org_id = %(o)s AND s.reachable AND s.latency_ms IS NOT NULL AND s.observed_at > now() - interval '14 days' AND (%(a)s::uuid IS NULL OR a.id = %(a)s)
+             AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[]))
            GROUP BY a.id, a.name, u.name ORDER BY a.name""",
-        {"o": org_id, "a": asset},
+        {"o": org_id, "a": asset, "u": units},
     ).fetchall()
     for r in rows:
         ready = r["n"] >= NEEDED_SAMPLES
         r["state"] = "learning" if not ready else "no_recent" if not r["recent"] else "high" if r["current"] > max(r["high"] * 1.5, r["usual"] + 20) else "usual"  # fmt: skip
-    return rows
+    order = ("high", "no_recent", "learning", "usual")
+    return sorted(rows, key=lambda r: (order.index(r["state"]), r["name"]))
+
+
+def usual(member) -> list[dict]:
+    return cached(member, "baseline", lambda: database(lambda c: baselines(c, member.org_id, units=member.units)), shared=True)  # fmt: skip
 
 
 @router.get("/baseline")
 def baseline(member: Member) -> dict:
-    rows = database(lambda c: baselines(c, member.org_id))
-    order = ("high", "no_recent", "learning", "usual")
-    rows.sort(key=lambda r: (order.index(r["state"]), r["name"]))
+    rows = usual(member)
     return {"devices": rows[:500], "total": len(rows), "high": sum(r["state"] == "high" for r in rows), "needed": NEEDED_SAMPLES}  # fmt: skip
 
 
@@ -65,7 +70,7 @@ def changes(member: Member, hours: Annotated[int, Query(ge=1, le=72)] = 24, days
     """Changes and what followed on the same device within `hours`. Order in time is not proof of a cause."""
 
     def work(c):
-        p = {"o": member.org_id, "h": hours, "d": days, "i": member.can("incidents", "view")}  # fmt: skip
+        p = {"o": member.org_id, "h": hours, "d": days, "i": member.can("incidents", "view"), "u": member.units}  # fmt: skip
         return c.execute(
             """WITH made AS (
                  SELECT 'asset' AS kind, e.asset_id, e.action, e.occurred_at AS at, u.username AS actor FROM asset_events e LEFT JOIN local_accounts u ON u.id = e.actor_id
@@ -79,11 +84,16 @@ def changes(member: Member, hours: Annotated[int, Query(ge=1, le=72)] = 24, days
                     WHERE x.org_id = %(o)s AND x.asset_id = m.asset_id AND x.opened_at >= m.at AND x.opened_at < m.at + make_interval(hours => %(h)s)) AS outages,
                  CASE WHEN %(i)s THEN (SELECT jsonb_agg(jsonb_build_object('kind', 'incident', 'id', i.id, 'title', i.title, 'at', i.created_at, 'minutes', round(extract(epoch FROM i.created_at - m.at) / 60))) FROM incidents i
                     WHERE i.org_id = %(o)s AND i.asset_id = m.asset_id AND i.created_at >= m.at AND i.created_at < m.at + make_interval(hours => %(h)s)) END AS incidents
-               FROM made m JOIN assets a ON a.org_id = %(o)s AND a.id = m.asset_id ORDER BY m.at DESC LIMIT 300""",
+               FROM made m JOIN assets a ON a.org_id = %(o)s AND a.id = m.asset_id
+               WHERE (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[])) ORDER BY m.at DESC LIMIT 300""",
             p,
         ).fetchall()
 
     rows = database(work)
+    if not member.can("redteam", "view"):
+        for r in rows:
+            if r["kind"] == "config":
+                r["action"] = "—"  # the name of an audit belongs to the audit workspace
     return {"changes": rows, "followed": sum(bool(r["outages"] or r["incidents"]) for r in rows), "hours": hours}  # fmt: skip
 
 
@@ -106,10 +116,15 @@ def signals(c, member) -> list[dict]:
     ):
         out.append({"key": f"{code}:{subject}", "code": code, "priority": priority, "confidence": confidence, "affected": affected, "action": action, "link": link, "owner": owner, "evidence": evidence})  # fmt: skip
 
-    rows = passport.live(passport.estate(c, org))
+    rows = passport.live(passport.fleet(member))
+    p, whole = {"o": org, "u": member.units}, member.units is None
+    everyone = "all" if whole else "branch"
     if may("monitoring", "view"):
         try:
-            for x in metrics.query(metrics.available(member), DISK):
+            # Metrics are not tied to branches, so only someone who sees everything is told about them.
+            for x in (
+                [] if not whole else metrics.query(metrics.available(member), DISK)
+            ):
                 days = metrics.number(x["value"][1])
                 name = x["metric"].get("name") or x["metric"].get("instance", "?")
                 mount = x["metric"].get("mountpoint", "")
@@ -118,10 +133,10 @@ def signals(c, member) -> list[dict]:
             pass  # Prometheus is absent or silent: there is nothing to predict from.
         quiet = [r for r in rows if r["monitoring"] == "stale"]
         if quiet:
-            add("quiet_devices", "all", 65, 95, [r["name"] for r in quiet[:10]], "check_collector", "/coverage", n=len(quiet), oldest=min(r["observed_at"] for r in quiet))  # fmt: skip
-        slow = [b for b in baselines(c, org) if b["state"] == "high"]
+            add("quiet_devices", everyone, 65, 95, [r["name"] for r in quiet[:10]], "check_collector", "/coverage", n=len(quiet), oldest=min(r["observed_at"] for r in quiet))  # fmt: skip
+        slow = [b for b in usual(member) if b["state"] == "high"]
         if slow:
-            add("slow_answers", "all", 60 if len(slow) < 3 else 75, 80, [b["name"] for b in slow[:10]], "check_channel", "/insight", n=len(slow), usual=round(median(b["usual"] for b in slow)), current=round(median(b["current"] for b in slow)))  # fmt: skip
+            add("slow_answers", everyone, 60 if len(slow) < 3 else 75, 80, [b["name"] for b in slow[:10]], "check_channel", "/insight", n=len(slow), usual=round(median(b["usual"] for b in slow)), current=round(median(b["current"] for b in slow)))  # fmt: skip
         down = [r for r in rows if r["monitoring"] == "fresh" and r["reachable"] is False]  # fmt: skip
         for r in down[:20]:
             add("device_down", r["id"], 85 if (r["criticality"] or 0) >= 3 else 72, 95, [r["name"]], "check_device", f"/passport/{r['id']}", r["owner"], last=r["observed_at"])  # fmt: skip
@@ -129,22 +144,22 @@ def signals(c, member) -> list[dict]:
         for r in rows:
             if r["backup"] is False:
                 add("backup_failed", r["id"], 78, 90 if r["last_backup_at"] else 60, [r["name"]], "check_backup", f"/passport/{r['id']}", r["owner"], last=r["last_backup_at"])  # fmt: skip
-        for i in c.execute("SELECT i.id, i.title, i.kind, i.due_on, u.username AS owner FROM calendar_items i LEFT JOIN local_accounts u ON u.id = i.owner_id WHERE i.org_id = %s AND i.done_at IS NULL AND i.due_on <= current_date + 14", (org,)):  # fmt: skip
+        for i in c.execute(f"SELECT i.id, i.title, i.kind, i.due_on, u.username AS owner FROM calendar_items i LEFT JOIN local_accounts u ON u.id = i.owner_id WHERE i.org_id = %(o)s AND i.done_at IS NULL AND i.due_on <= current_date + 14 AND {coverage.MINE}", p):  # fmt: skip
             left = (i["due_on"] - now().date()).days
             add("due_soon", i["id"], 80 if left <= 2 else 55, 100, [i["title"]], "do_planned", "/calendar", i["owner"], days=left, kind=i["kind"])  # fmt: skip
     if may("vulnerabilities", "view"):
-        due = c.execute("SELECT v.id, v.title, v.severity, v.due_at, a.name AS asset, u.username AS owner FROM vulnerabilities v LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id LEFT JOIN local_accounts u ON u.id = v.assignee_id WHERE v.org_id = %s AND v.status IN ('open', 'in_progress') AND v.due_at < now() + interval '7 days' ORDER BY v.due_at LIMIT 20", (org,)).fetchall()  # fmt: skip
+        due = c.execute(f"SELECT v.id, v.title, v.severity, v.due_at, a.name AS asset, u.username AS owner FROM vulnerabilities v LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id LEFT JOIN local_accounts u ON u.id = v.assignee_id WHERE v.org_id = %(o)s AND {coverage.MINE} AND v.status IN ('open', 'in_progress') AND v.due_at < now() + interval '7 days' ORDER BY v.due_at LIMIT 20", p).fetchall()  # fmt: skip
         for f in due:
             late = f["due_at"] < now()
             add("finding_late" if late else "finding_due", f["id"], min(60 + 8 * RANK[f["severity"]] + (5 if late else 0), 98), 100, [x for x in (f["title"], f["asset"]) if x], "fix_findings", "/vulnerabilities", f["owner"], due=f["due_at"], severity=f["severity"])  # fmt: skip
     if may("incidents", "view"):
-        for i in c.execute("SELECT id, seq, title, severity, created_at FROM incidents WHERE org_id = %s AND status NOT IN ('resolved', 'closed') AND assignee_id IS NULL AND severity IN ('critical', 'high') ORDER BY created_at LIMIT 10", (org,)):  # fmt: skip
+        for i in c.execute(f"SELECT id, seq, title, severity, created_at FROM incidents WHERE org_id = %(o)s AND {coverage.MINE} AND status NOT IN ('resolved', 'closed') AND assignee_id IS NULL AND severity IN ('critical', 'high') ORDER BY created_at LIMIT 10", p):  # fmt: skip
             add("incident_unowned", i["id"], 95 if i["severity"] == "critical" else 82, 100, [f"#{i['seq']} {i['title']}"], "assign_incident", f"/incidents/{i['id']}", since=i["created_at"], severity=i["severity"])  # fmt: skip
-    if may("siem", "view"):
+    if whole and may("siem", "view"):
         blind = [r for r in detections.inventory(c, org) if r["state"] == "active" and r["status"] == "missing_source"]  # fmt: skip
         for r in blind[:10]:
             add("rule_blind", r["id"], 58, 95, [r["title"]], "send_logs", "/detections", r["owner"], fields=", ".join(r["missing_fields"]) or r["category"].get("category", ""))  # fmt: skip
-    if may("datasources", "view"):
+    if whole and may("datasources", "view"):
         for r in c.execute("SELECT id, name, last_error, last_ok_at FROM connectors WHERE org_id = %s AND enabled AND failures >= 3", (org,)):  # fmt: skip
             add("connector_down", r["id"], 62, 95, [r["name"]], "check_connector", "/engine", error=r["last_error"], last=r["last_ok_at"])  # fmt: skip
     hidden = {r["key"] for r in c.execute("SELECT key FROM advice_state WHERE org_id = %s AND (until IS NULL OR until > now())", (org,))}  # fmt: skip
@@ -157,7 +172,7 @@ def signals(c, member) -> list[dict]:
 
 @router.get("/advice")
 def advice(member: Member) -> dict:
-    return {"advice": database(lambda c: signals(c, member)), "engine": "rules", "at": now(), "can_hide": member.can("monitoring", "acknowledge")}  # fmt: skip
+    return cached(member, "advice", lambda: {"advice": database(lambda c: signals(c, member)), "engine": "rules", "at": now(), "can_hide": member.units is None and member.can("monitoring", "acknowledge")})  # fmt: skip
 
 
 class Hide(Strict):
@@ -214,6 +229,7 @@ SAY = {
     "address": ("{v} manzili bo‘yicha yozuvlar tergov sahifasida ochiladi.", "Записи по адресу {v} открываются на странице расследования.", "Records about {v} open on the investigation page."),
     "none": ("Bu savolga mos tayyor javob topilmadi. Men faqat Nazar’dagi ma’lumot bo‘yicha quyidagi mavzularga javob beraman.", "Готового ответа на этот вопрос нет. Я отвечаю по данным Nazar на темы ниже.", "There is no prepared answer to this. I answer from the data in Nazar on the subjects below."),
     "no_right": ("Bu ma’lumotni ko‘rishga ruxsatingiz yo‘q.", "У вас нет права видеть эти данные.", "You do not have the right to see this data."),
+    "no_scope": ("Bu javob butun tashkilot bo‘yicha hisoblanadi. Sizning huquqingiz o‘z filiallaringiz bilan cheklangan.", "Этот ответ считается по всей организации, а ваш доступ ограничен вашими филиалами.", "This answer covers the whole organization, and your access is limited to your branches."),
     "no_data": ("Javob berish uchun ma’lumot yetarli emas.", "Для ответа недостаточно данных.", "There is not enough data to answer."),
 }  # fmt: skip
 AT = {"uz": 0, "ru": 1, "en": 2}
@@ -235,14 +251,19 @@ class Question(Strict):
     language: Literal["uz", "ru", "en"] = "uz"
 
 
-def period(c, org_id, start: int, end: int) -> dict:
+# Events name their device by text; alerts, incidents and findings point to it.
+MY_EVENTS = "(%(u)s::uuid[] IS NULL OR lower(device) IN (SELECT lower(name) FROM assets WHERE org_id = %(o)s AND unit_id = ANY(%(u)s::uuid[])))"
+MINE = coverage.MINE
+
+
+def period(c, org_id, start: int, end: int, units=None) -> dict:
     """Counts between `start` and `end` hours ago."""
     return c.execute(
-        """SELECT (SELECT count(*) FROM security_events WHERE org_id = %(o)s AND family = 'attack' AND occurred_at >= now() - make_interval(hours => %(a)s) AND occurred_at < now() - make_interval(hours => %(z)s)) AS attacks,
-                  (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND created_at >= now() - make_interval(hours => %(a)s) AND created_at < now() - make_interval(hours => %(z)s)) AS incidents,
-                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND opened_at >= now() - make_interval(hours => %(a)s) AND opened_at < now() - make_interval(hours => %(z)s)) AS down,
-                  (SELECT count(*) FROM vulnerabilities WHERE org_id = %(o)s AND first_seen >= now() - make_interval(hours => %(a)s) AND first_seen < now() - make_interval(hours => %(z)s)) AS findings""",
-        {"o": org_id, "a": start, "z": end},
+        f"""SELECT (SELECT count(*) FROM security_events WHERE org_id = %(o)s AND {MY_EVENTS} AND family = 'attack' AND occurred_at >= now() - make_interval(hours => %(a)s) AND occurred_at < now() - make_interval(hours => %(z)s)) AS attacks,
+                  (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND {MINE} AND created_at >= now() - make_interval(hours => %(a)s) AND created_at < now() - make_interval(hours => %(z)s)) AS incidents,
+                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND {MINE} AND opened_at >= now() - make_interval(hours => %(a)s) AND opened_at < now() - make_interval(hours => %(z)s)) AS down,
+                  (SELECT count(*) FROM vulnerabilities WHERE org_id = %(o)s AND {MINE} AND first_seen >= now() - make_interval(hours => %(a)s) AND first_seen < now() - make_interval(hours => %(z)s)) AS findings""",
+        {"o": org_id, "a": start, "z": end, "u": units},
     ).fetchone()
 
 
@@ -254,18 +275,19 @@ def visible(member, counts: dict) -> dict:
 def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
     """(values for the sentence, blocks, page to open)."""
     org = member.org_id
-    many = lambda sql, *a: c.execute(sql, (org, *a)).fetchall()  # noqa: E731
+    p = {"o": org, "u": member.units}
+    many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     table = lambda rows, *cols: {"kind": "table", "columns": list(cols), "rows": [{k: r[k] for k in cols} for r in rows[:20]], "total": len(rows)}  # noqa: E731  # fmt: skip
     if name in ("summary", "briefing", "compare"):
-        a, b = visible(member, period(c, org, 24, 0)), visible(member, period(c, org, 48, 24))  # fmt: skip
-        off = sum(r["reachable"] is False for r in passport.live(passport.estate(c, org)))  # fmt: skip
+        a, b = visible(member, period(c, org, 24, 0, member.units)), visible(member, period(c, org, 48, 24, member.units))  # fmt: skip
+        off = sum(r["reachable"] is False for r in passport.live(passport.fleet(member)))  # fmt: skip
         rows = [{"figure": k, "now": a[k], "before": b[k]} for k in a if a[k] is not None]  # fmt: skip
         return {**{k: "—" if v is None else v for k, v in a.items()}, "offline": off}, [table(rows, "figure", "now", "before")], "/briefings" if name == "briefing" else "/insight"  # fmt: skip
     if name == "outages":
-        rows = many("SELECT coalesce(u.name, '—') AS unit, m.device_name AS device, count(*) AS count, max(m.opened_at) AS last FROM monitoring_alerts m LEFT JOIN assets a ON a.org_id = m.org_id AND a.id = m.asset_id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id WHERE m.org_id = %s AND m.opened_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 3 DESC")  # fmt: skip
+        rows = many("SELECT coalesce(u.name, '—') AS unit, m.device_name AS device, count(*) AS count, max(m.opened_at) AS last FROM monitoring_alerts m LEFT JOIN assets a ON a.org_id = m.org_id AND a.id = m.asset_id LEFT JOIN org_units u ON u.org_id = a.org_id AND u.id = a.unit_id WHERE m.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[])) AND m.opened_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 3 DESC")  # fmt: skip
         return {"n": sum(r["count"] for r in rows)}, [table(rows, "unit", "device", "count", "last")], "/alerts"  # fmt: skip
     if name in ("silent", "devices", "backup", "coverage"):
-        rows = passport.live(passport.estate(c, org))
+        rows = passport.live(passport.fleet(member))
         if name == "coverage":
             seen = sum(r["monitoring"] == "fresh" for r in rows)
             if not rows:
@@ -289,13 +311,13 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
         count = lambda v: sum(r["status"] == v for r in listed)  # noqa: E731
         return {"total": len(rows), "up": count("online"), "down": count("offline"), "unknown": count("unknown")}, [table(listed, "name", "address", "status", "last")], "/passport"  # fmt: skip
     if name == "incidents":
-        rows = many("SELECT '#' || seq AS id, title, severity, status, created_at AS since FROM incidents WHERE org_id = %s AND status NOT IN ('resolved', 'closed') ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at")  # fmt: skip
+        rows = many(f"SELECT '#' || seq AS id, title, severity, status, created_at AS since FROM incidents WHERE org_id = %(o)s AND {MINE} AND status NOT IN ('resolved', 'closed') ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at")  # fmt: skip
         return {"n": len(rows), "critical": sum(r["severity"] == "critical" for r in rows)}, [table(rows, "id", "title", "severity", "status", "since")], "/incidents"  # fmt: skip
     if name == "findings":
-        rows = many("SELECT title, severity, status, due_at AS due, due_at < now() AS late FROM vulnerabilities WHERE org_id = %s AND status IN ('open', 'in_progress') ORDER BY due_at")  # fmt: skip
+        rows = many(f"SELECT title, severity, status, due_at AS due, due_at < now() AS late FROM vulnerabilities WHERE org_id = %(o)s AND {MINE} AND status IN ('open', 'in_progress') ORDER BY due_at")  # fmt: skip
         return {"n": len(rows), "late": sum(r["late"] for r in rows)}, [table(rows, "title", "severity", "status", "due")], "/vulnerabilities"  # fmt: skip
     if name == "attackers":
-        rows = many("SELECT host(src_ip) AS address, max(src_country) AS country, count(*) AS count, max(occurred_at) AS last FROM security_events WHERE org_id = %s AND family = 'attack' AND src_ip IS NOT NULL AND occurred_at > now() - interval '24 hours' GROUP BY 1 ORDER BY 3 DESC LIMIT 10")  # fmt: skip
+        rows = many(f"SELECT host(src_ip) AS address, max(src_country) AS country, count(*) AS count, max(occurred_at) AS last FROM security_events WHERE org_id = %(o)s AND {MY_EVENTS} AND family = 'attack' AND src_ip IS NOT NULL AND occurred_at > now() - interval '24 hours' GROUP BY 1 ORDER BY 3 DESC LIMIT 10")  # fmt: skip
         if not rows:
             raise LookupError
         return {}, [table(rows, "address", "country", "count", "last")], "/siem"
@@ -306,7 +328,7 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
             raise LookupError
         return {"n": len(rows)}, [table(rows, "name", "kind", "services")], "/twin"
     if name == "score":
-        _, every = coverage.everything(c, org)
+        _, every = coverage.everything(member)
         rows = [{"score": k, "value": v["score"], "confidence": v["confidence"]} for k, v in every.items()]  # fmt: skip
         return {"score": every["overall"]["score"] if every["overall"]["score"] is not None else "—"}, [table(rows, "score", "value", "confidence")], "/scores"  # fmt: skip
     if name == "advice":
@@ -316,38 +338,53 @@ def answer(c, member, name: str, question: str) -> tuple[dict, list[dict], str]:
     # charts
     blocks = []
     for key, module, sql in (
-        ("attacks", "siem", "SELECT count(*) FROM security_events e WHERE e.org_id = %(o)s AND e.family = 'attack' AND e.occurred_at >= d AND e.occurred_at < d + interval '1 day'"),
-        ("down", "monitoring", "SELECT count(*) FROM monitoring_alerts e WHERE e.org_id = %(o)s AND e.opened_at >= d AND e.opened_at < d + interval '1 day'"),
-        ("incidents", "incidents", "SELECT count(*) FROM incidents e WHERE e.org_id = %(o)s AND e.created_at >= d AND e.created_at < d + interval '1 day'"),
+        ("attacks", "siem", f"SELECT count(*) FROM security_events e WHERE e.org_id = %(o)s AND {MY_EVENTS} AND e.family = 'attack' AND e.occurred_at >= d AND e.occurred_at < d + interval '1 day'"),
+        ("down", "monitoring", f"SELECT count(*) FROM monitoring_alerts e WHERE e.org_id = %(o)s AND {MINE} AND e.opened_at >= d AND e.opened_at < d + interval '1 day'"),
+        ("incidents", "incidents", f"SELECT count(*) FROM incidents e WHERE e.org_id = %(o)s AND {MINE} AND e.created_at >= d AND e.created_at < d + interval '1 day'"),
     ):  # fmt: skip
         if member.can(module, "view"):
-            rows = c.execute(f"SELECT d::date AS day, ({sql}) AS value FROM generate_series(date_trunc('day', now()) - interval '6 days', date_trunc('day', now()), interval '1 day') d", {"o": org}).fetchall()  # fmt: skip
+            rows = c.execute(f"SELECT d::date AS day, ({sql}) AS value FROM generate_series(date_trunc('day', now()) - interval '6 days', date_trunc('day', now()), interval '1 day') d", p).fetchall()  # fmt: skip
             blocks.append({"kind": "chart", "figure": key, "points": rows})
     return {}, blocks, "/insight"
 
 
-@router.post("/ask")
-def ask(payload: Question, member: Member) -> dict:
-    name, at = intent(payload.question), AT[payload.language]
-    base = {"intent": name, "engine": "rules", "at": now(), "blocks": [], "link": None}
+WHOLE_ONLY = ("impact", "address")
+
+
+def reply(member, name: str, question: str, language: str) -> dict:
+    """The prepared answer of one subject, within the person's rights and branches."""
+    at = AT[language]
+    base = {"intent": name, "engine": "rules", "at": now(), "blocks": [], "link": None, "values": {}}  # fmt: skip
+    if name in WHOLE_ONLY and member.units is not None:
+        return {**base, "text": SAY["no_scope"][at]}
     if name == "address":
-        value = re.search(r"\d{1,3}(\.\d{1,3}){3}", payload.question)[0]
+        value = re.search(r"\d{1,3}(\.\d{1,3}){3}", question)[0]
         return {**base, "text": SAY["address"][at].format(v=value), "link": f"/investigate?kind=ip&value={value}"}  # fmt: skip
     if name == "none":
-        return {**base, "text": SAY["none"][at], "subjects": [k for k in INTENTS if member.can(NEEDS[k], "view")]}  # fmt: skip
+        return {**base, "text": SAY["none"][at], "subjects": subjects(member)}
     if not member.can(NEEDS[name], "view"):
         return {**base, "text": SAY["no_right"][at]}
     try:
-        values, blocks, link = database(lambda c: answer(c, member, name, payload.question))  # fmt: skip
+        values, blocks, link = database(lambda c: answer(c, member, name, question))
     except LookupError:
         return {**base, "text": SAY["no_data"][at]}
-    return {**base, "text": SAY[name][at].format(**values), "blocks": blocks, "link": link}  # fmt: skip
+    return {**base, "text": SAY[name][at].format(**values), "values": values, "blocks": blocks, "link": link}  # fmt: skip
+
+
+def subjects(member) -> list[str]:
+    return [k for k in INTENTS if member.can(NEEDS[k], "view") and (member.units is None or k not in WHOLE_ONLY)]  # fmt: skip
 
 
 @router.get("/device/{asset_id}")
 def device(asset_id: UUID, member: Member) -> dict:
     def work(c):
         one(c, "assets", member.org_id, asset_id)
-        return {"baseline": next(iter(baselines(c, member.org_id, asset_id)), None)}
+        if member.units is not None and not passport.estate(c, member.org_id, asset_id, member.units):  # fmt: skip
+            raise fail(404, "not_found")
+        return {
+            "baseline": next(
+                iter(baselines(c, member.org_id, asset_id, member.units)), None
+            )
+        }
 
     return database(work)

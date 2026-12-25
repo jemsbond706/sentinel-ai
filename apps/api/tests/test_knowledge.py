@@ -133,7 +133,12 @@ class Spy:
 
 class AskTests(unittest.TestCase):
     def setUp(self):
-        self.member = Membership(actor_id=uuid4(), org_id=uuid4(), role="viewer")
+        self.member = Membership(
+            actor_id=uuid4(),
+            org_id=uuid4(),
+            role="viewer",
+            matrix={"knowledge": frozenset({"view"})},
+        )
         app.dependency_overrides[membership] = lambda: self.member
         self.addCleanup(app.dependency_overrides.clear)
         self.client = self.enterContext(TestClient(app))

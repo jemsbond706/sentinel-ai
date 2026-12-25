@@ -34,6 +34,7 @@ def list_events(
         levels=set(level) if level else None,
         category=category,
         query=q.strip(),
+        can=member.can,
     )
     return {
         "events": events,

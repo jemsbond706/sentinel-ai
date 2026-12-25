@@ -87,7 +87,10 @@ jobs:
           test -f node_modules/next/dist/bin/next
           export BROWSER_BIN="$(command -v google-chrome)"
           test -x "$BROWSER_BIN"
-          npm run test:browser:monitoring
+          npm run test:browser:monitoring | tee "$RUNNER_TEMP/center.txt"
+          # A suite that skips itself is not a passed suite.
+          grep -qE 'skipped 0$' "$RUNNER_TEMP/center.txt"
+        shell: bash
 
   compose:
     runs-on: ubuntu-latest

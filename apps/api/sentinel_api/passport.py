@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 
 from . import documents
 from .auth import BoundedBodyRoute, no_cache
+from .cache import cached
 from .common import RANK, Strict, Text, database, fail, log, now, person
 from .inventory import Member
 
@@ -60,14 +61,15 @@ LEFT JOIN (SELECT asset_id, jsonb_agg(jsonb_build_object('id', id, 'title', titl
     FROM vulnerabilities WHERE org_id = %(o)s AND asset_id IS NOT NULL GROUP BY 1) v ON v.asset_id = a.id
 LEFT JOIN (SELECT asset_id, count(*) AS active FROM incidents
     WHERE org_id = %(o)s AND asset_id IS NOT NULL AND status NOT IN ('resolved', 'closed', 'false_positive') GROUP BY 1) i ON i.asset_id = a.id
-WHERE a.org_id = %(o)s AND (%(one)s::uuid IS NULL OR a.id = %(one)s)
+WHERE a.org_id = %(o)s AND (%(one)s::uuid IS NULL OR a.id = %(one)s) AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[]))
 ORDER BY a.name, a.id"""
 
 
-def estate(cursor, org_id: UUID, one: UUID | None = None) -> list[dict]:
+def estate(cursor, org_id: UUID, one: UUID | None = None, units: list[UUID] | None = None) -> list[dict]:  # fmt: skip
+    """`units`: only the devices of these branches. None is the whole organization."""
     at = now()
     rows = cursor.execute(
-        ESTATE_SQL, {"o": org_id, "one": one, "d": LOG_DAYS}
+        ESTATE_SQL, {"o": org_id, "one": one, "d": LOG_DAYS, "u": units}
     ).fetchall()
     for r in rows:
         facts = r["facts"] or {}
@@ -100,6 +102,16 @@ def estate(cursor, org_id: UUID, one: UUID | None = None) -> list[dict]:
             f for f in r["findings"] if f["status"] in ("open", "in_progress")
         ]
     return rows
+
+
+def fleet(member: Member) -> list[dict]:
+    """Everything known about the devices this person may see. Shared between requests: do not change the rows."""
+    return cached(
+        member,
+        "fleet",
+        lambda: database(lambda c: estate(c, member.org_id, units=member.units)),
+        shared=True,
+    )
 
 
 def live(rows: list[dict]) -> list[dict]:
@@ -355,21 +367,27 @@ def listing(
     size: int = Query(25, ge=1, le=100),
     sort: Literal["risk", "name"] = "risk",
 ) -> dict:
-    def work(c):
-        rows, assessed = estate(c, member.org_id), assessed_assets(c, member.org_id)
-        needle = q.strip().lower()
-        out = []
-        for r in rows:
-            if needle and needle not in f"{r['name']} {r['address']} {r['owner'] or ''}".lower():  # fmt: skip
-                continue
-            score = risk(r, r["id"] in assessed)
-            out.append({**{k: r[k] for k in ("id", "name", "address", "kind", "subtype", "unit", "owner", "criticality", "monitoring", "logging", "backup", "reachable", "duplicate_of", "simulated")},
-                "findings": len(r["open_findings"]), "risk": score["score"], "confidence": score["confidence"]})  # fmt: skip
-        if sort == "risk":
-            out.sort(key=lambda r: (r["risk"] is None, -(r["risk"] or 0), r["name"]))
-        return {"total": len(out), "rows": out[page * size : (page + 1) * size]}
+    needle = q.strip().lower()
+    out = [
+        r
+        for r in cached(member, "passports", lambda: scored(member), shared=True)
+        if not needle
+        or needle in f"{r['name']} {r['address']} {r['owner'] or ''}".lower()
+    ]
+    if sort == "risk":
+        out.sort(key=lambda r: (r["risk"] is None, -(r["risk"] or 0), r["name"]))
+    return {"total": len(out), "rows": out[page * size : (page + 1) * size]}
 
-    return database(work)
+
+def scored(member: Member) -> list[dict]:
+    rows = fleet(member)
+    assessed = database(lambda c: assessed_assets(c, member.org_id))
+    out = []
+    for r in rows:
+        score = risk(r, r["id"] in assessed)
+        out.append({**{k: r[k] for k in ("id", "name", "address", "kind", "subtype", "unit", "owner", "criticality", "monitoring", "logging", "backup", "reachable", "duplicate_of", "simulated")},
+            "findings": len(r["open_findings"]), "risk": score["score"], "confidence": score["confidence"]})  # fmt: skip
+    return out
 
 
 def assessed_assets(cursor, org_id) -> set:
@@ -387,13 +405,13 @@ def assessed_assets(cursor, org_id) -> set:
 
 def build(c, member, asset_id: UUID) -> dict:
     org = member.org_id
-    rows = estate(c, org, asset_id)
+    rows = estate(c, org, asset_id, member.units)
     if not rows:
         raise fail(404, "not_found")
     r = rows[0]
     if not member.can("vulnerabilities", "view"):
         r["findings"], r["open_findings"] = [], []
-    p = {"o": org, "a": asset_id, "n": r["name"], "ip": r["address"]}
+    p = {"o": org, "a": asset_id, "n": r["name"], "ip": r["address"], "u": member.units}
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     ids = many(
         "SELECT kind, value, source, first_seen, last_seen FROM asset_identifiers WHERE org_id = %(o)s AND asset_id = %(a)s ORDER BY kind, last_seen DESC LIMIT 60"
@@ -401,7 +419,8 @@ def build(c, member, asset_id: UUID) -> dict:
     links = many("""SELECT l.source_id = %(a)s AS needs, l.confidence, l.alternative, coalesce(n.name, x.name) AS name, coalesce(n.kind, x.kind) AS kind
         FROM twin_links l LEFT JOIN twin_nodes n ON n.org_id = l.org_id AND n.id = CASE WHEN l.source_id = %(a)s THEN l.target_id ELSE l.source_id END
         LEFT JOIN assets x ON x.org_id = l.org_id AND x.id = CASE WHEN l.source_id = %(a)s THEN l.target_id ELSE l.source_id END
-        WHERE l.org_id = %(o)s AND l.valid_to IS NULL AND %(a)s IN (l.source_id, l.target_id) LIMIT 100""")
+        WHERE l.org_id = %(o)s AND l.valid_to IS NULL AND %(a)s IN (l.source_id, l.target_id)
+          AND (%(u)s::uuid[] IS NULL OR x.unit_id = ANY(%(u)s::uuid[])) LIMIT 100""")
     full = completeness(r, ids)
     score = risk(r, asset_id in assessed_assets(c, org))
     may = member.can
@@ -490,13 +509,20 @@ def passport(asset_id: UUID, member: Member) -> dict:
             "SELECT version, created_at FROM passport_versions WHERE org_id = %s AND asset_id = %s ORDER BY version DESC LIMIT 30",
             (member.org_id, asset_id),
         ).fetchall()
-        people = c.execute(
-            "SELECT m.account_id AS id, u.username AS name FROM memberships m JOIN local_accounts u ON u.id = m.account_id WHERE m.org_id = %s AND NOT u.disabled ORDER BY 2 LIMIT 500",
-            (member.org_id,),
-        ).fetchall()
+        people = possible_owners(c, member)
         return {**got, "version": version, "versions": versions, "people": people if got["can_edit"] else []}  # fmt: skip
 
     return database(work)
+
+
+def possible_owners(c, member) -> list[dict]:
+    """People a device can be given to. Someone limited to branches chooses among the people of those branches."""
+    return c.execute(
+        """SELECT m.account_id AS id, u.username AS name FROM memberships m JOIN local_accounts u ON u.id = m.account_id
+           WHERE m.org_id = %(o)s AND NOT u.disabled AND (%(u)s::uuid[] IS NULL OR EXISTS (SELECT 1 FROM member_units x
+             WHERE x.account_id = m.account_id AND x.org_id = m.org_id AND x.unit_id = ANY(%(u)s::uuid[]))) ORDER BY 2 LIMIT 500""",
+        {"o": member.org_id, "u": member.units},
+    ).fetchall()
 
 
 class Details(Strict):
@@ -516,12 +542,16 @@ class Details(Strict):
 @router.put("/{asset_id}", status_code=204)
 def describe(asset_id: UUID, payload: Details, member: Member) -> None:
     def work(c):
-        if not c.execute(
-            "SELECT 1 FROM assets WHERE org_id = %s AND id = %s",
-            (member.org_id, asset_id),
-        ).fetchone():
+        old = c.execute(
+            """SELECT d.owner_id FROM assets a LEFT JOIN asset_details d ON d.org_id = a.org_id AND d.asset_id = a.id
+               WHERE a.org_id = %(o)s AND a.id = %(a)s AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s::uuid[]))""",
+            {"o": member.org_id, "a": asset_id, "u": member.units},
+        ).fetchone()
+        if not old:
             raise fail(404, "not_found")
         person(c, member.org_id, payload.owner_id)
+        if member.units is not None and payload.owner_id not in (None, old["owner_id"], *(p["id"] for p in possible_owners(c, member))):  # fmt: skip
+            raise fail(422, "person_not_found")
         values = payload.model_dump(exclude={"serial", "mac"})
         values = {k: v if v != "" else None for k, v in values.items()}
         names = ", ".join(values)

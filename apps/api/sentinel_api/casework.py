@@ -196,7 +196,13 @@ def handovers(member: Member) -> dict:
         # The new shift starts where the last report ended.
         start = rows[0]["ends_at"] if rows else now() - timedelta(hours=8)
         start = max(start, now() - timedelta(days=2))
-        return {"handovers": rows, "current": {"starts_at": start, "ends_at": now(), "facts": shift_facts(c, member.org_id, start, now())}}  # fmt: skip
+        current = shift_facts(c, member.org_id, start, now())
+        if not member.can(
+            "monitoring", "view"
+        ):  # the number of outages stays, the devices belong to monitoring
+            for facts in (current, *(r["facts"] for r in rows)):
+                facts["alerts"] = []
+        return {"handovers": rows, "current": {"starts_at": start, "ends_at": now(), "facts": current}}  # fmt: skip
 
     return {**database(work), "can_edit": member.can("incidents", "edit")}
 

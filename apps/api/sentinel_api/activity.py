@@ -128,6 +128,28 @@ def write_event(
         logger.warning("Activity log write failed: %s", type(error).__name__)
 
 
+# Whose record an entry is about, by the beginning of its action and otherwise by its category. The log is one file for
+# the organization; a person reads the entries of the modules they may open.
+OWNER_BY_ACTION = {
+    "incident": "incidents", "evidence": "incidents", "lesson": "incidents", "shift": "incidents", "investigation": "incidents", "agent": "automation",
+    "detection": "siem", "malware": "siem", "automation": "automation",
+    "vulnerability": "vulnerabilities", "pentest": "redteam", "authorization": "redteam", "scope": "redteam", "webscan": "redteam", "redteam": "redteam", "assessment": "redteam", "control": "redteam",
+    "alert": "monitoring", "schedule": "monitoring", "cycle": "monitoring", "healing": "monitoring", "collector": "collectors", "policy": "collectors",
+    "connector": "datasources", "datasource": "datasources", "dashboard": "dashboards", "feature": "overview", "briefing": "reports",
+    "ai_asset": "ai_defense", "ai_event": "ai_defense", "ai_firewall": "ai_defense", "ai_defense": "ai_defense", "models": "ai", "document": "knowledge", "reindex": "knowledge",
+}  # fmt: skip
+OWNER_BY_CATEGORY = {
+    "incidents": "incidents", "vulns": "vulnerabilities", "pentest": "redteam", "scope": "redteam", "lab": "redteam", "monitoring": "monitoring",
+    "collector": "collectors", "knowledge": "knowledge", "ai": "ai", "automation": "automation", "discovery": "assets", "inventory": "assets",
+}  # fmt: skip
+
+
+def owner_of(entry: dict) -> str | None:
+    """The module an entry belongs to, or None for what concerns everyone who may read the log."""
+    start = str(entry.get("action", "")).split(".")[0]
+    return OWNER_BY_ACTION.get(start) or OWNER_BY_CATEGORY.get(entry.get("category", ""))  # fmt: skip
+
+
 def tail_lines(path: Path, limit: int) -> list[str]:
     """Return up to ``limit`` last lines without reading the whole file."""
     try:
@@ -155,9 +177,10 @@ def read_events(
     levels: set[str] | None = None,
     category: str | None = None,
     query: str = "",
+    can=None,
 ) -> list[dict]:
     """Newest first. Filters are applied to a window of recent lines (up to 5,000)."""
-    window = 5000 if (levels or category or query) else limit
+    window = 5000 if (levels or category or query or can) else limit
     needle = query.casefold()
     events: list[dict] = []
     for raw in reversed(tail_lines(log_path(org_id), window)):
@@ -170,6 +193,9 @@ def read_events(
         if levels and entry.get("level") not in levels:
             continue
         if category and entry.get("category") != category:
+            continue
+        owner = owner_of(entry) if can else None
+        if owner and not can(owner, "view"):
             continue
         if needle and needle not in json.dumps(entry, ensure_ascii=False).casefold():
             continue

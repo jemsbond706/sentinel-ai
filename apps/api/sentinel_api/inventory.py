@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validato
 from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
-from . import permissions
+from . import cache, permissions
 from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
 from .activity import write_event
@@ -93,6 +93,10 @@ def membership(
         )
     if units is not None and not permissions.scope_aware(request.method, path):
         raise HTTPException(403, {"code": "scope_not_supported", "module": module})
+    if request.method != "GET" and cache.changes(module, action):
+        request.state.changed_org = row[
+            0
+        ]  # read by the middleware once the change is made
     return Membership(
         actor_id=user.id,
         org_id=row[0],

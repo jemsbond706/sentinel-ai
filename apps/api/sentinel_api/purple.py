@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends
 
 from . import coverage, detections, passport
 from .auth import no_cache
+from .cache import cached
 from .common import RANK, database, now
 from .inventory import Member
 
@@ -19,12 +20,12 @@ OPEN = ("open", "in_progress")
 WEIGHT = {"critical": 10, "high": 6, "medium": 3, "low": 1, "information": 0}
 
 
-def findings(c, org_id) -> list[dict]:
+def findings(c, org_id, units=None) -> list[dict]:
     return c.execute(
-        """SELECT v.id, v.seq, v.title, v.severity, v.status, v.source, v.cve, v.first_seen, v.due_at, v.resolved_at, v.asset_id, u.username AS owner,
+        f"""SELECT v.id, v.seq, v.title, v.severity, v.status, v.source, v.cve, v.first_seen, v.due_at, v.resolved_at, v.asset_id, u.username AS owner,
                   (SELECT max(e.occurred_at) FROM vulnerability_events e WHERE e.org_id = v.org_id AND e.vulnerability_id = v.id AND e.kind = 'seen_again') AS seen_again
-           FROM vulnerabilities v LEFT JOIN local_accounts u ON u.id = v.assignee_id WHERE v.org_id = %s ORDER BY v.first_seen DESC LIMIT 2000""",
-        (org_id,),
+           FROM vulnerabilities v LEFT JOIN local_accounts u ON u.id = v.assignee_id WHERE v.org_id = %(o)s AND {coverage.MINE} ORDER BY v.first_seen DESC LIMIT 2000""",
+        {"o": org_id, "u": units},
     ).fetchall()
 
 
@@ -48,7 +49,7 @@ def rule_for(f: dict, rules: list[dict], used: set) -> dict | None:
 
 def compare(c, member) -> dict:
     org = member.org_id
-    rows = passport.estate(c, org)
+    rows = passport.fleet(member)
     assets = {r["id"]: r for r in rows}
     rules = detections.inventory(c, org)
     texts = {
@@ -61,7 +62,7 @@ def compare(c, member) -> dict:
         r["_text"] = texts.get(r["id"], "")
     used = techniques_of(c, org)
     out = []
-    for f in findings(c, org):
+    for f in findings(c, org, member.units):
         a = assets.get(f["asset_id"])
         rule = rule_for(f, rules, used.get(f["asset_id"], set()))
         facts = (a or {}).get("facts") or {}
@@ -129,17 +130,18 @@ def board(c, member) -> dict:
     left = sum(
         WEIGHT[f["severity"]] for f in every if f["status"] in (*OPEN, "accepted")
     )
+    p = {"o": member.org_id, "u": member.units}
     audits = c.execute(
-        "SELECT name, control_kind, verdict, score, created_at FROM control_audits WHERE org_id = %s ORDER BY created_at DESC LIMIT 20",
-        (member.org_id,),
+        f"SELECT name, control_kind, verdict, score, created_at FROM control_audits WHERE org_id = %(o)s AND {coverage.MINE} ORDER BY created_at DESC LIMIT 20",
+        p,
     ).fetchall()
     trend = c.execute(
-        """SELECT d::date AS day, (SELECT count(*) FROM vulnerabilities v WHERE v.org_id = %(o)s AND v.first_seen < d + interval '1 day') AS found,
-                  (SELECT count(*) FROM vulnerabilities v WHERE v.org_id = %(o)s AND v.status = 'fixed' AND v.resolved_at < d + interval '1 day') AS fixed
+        f"""SELECT d::date AS day, (SELECT count(*) FROM vulnerabilities v WHERE v.org_id = %(o)s AND {coverage.MINE} AND v.first_seen < d + interval '1 day') AS found,
+                  (SELECT count(*) FROM vulnerabilities v WHERE v.org_id = %(o)s AND {coverage.MINE} AND v.status = 'fixed' AND v.resolved_at < d + interval '1 day') AS fixed
            FROM generate_series(current_date - 84, current_date, interval '7 days') d""",
-        {"o": member.org_id},
+        p,
     ).fetchall()
-    score = coverage.scores(c, member.org_id, got["assets"])
+    score = coverage.everything(member)[1]
     every.sort(key=lambda f: (f["status"] not in OPEN, -RANK[f["severity"]], f["detected"], f["due_at"]))  # fmt: skip
     return {
         "summary": {
@@ -158,7 +160,7 @@ def board(c, member) -> dict:
         "findings": every[:500],
         "matrix": tested_tactics(c, rules),
         "units": [{"name": k, "open": len(v), "severe": sum(f["severity"] in ("critical", "high") for f in v), "monitoring": share(v, "monitored"), "logs": share(v, "logs")} for k, v in sorted(units.items(), key=lambda x: -len(x[1]))],
-        "audits": audits, "trend": trend, "history": coverage.history(c, member.org_id, ["detection", "remediation"]),
+        "audits": audits, "trend": trend, "history": coverage.history(c, member.org_id, ["detection", "remediation"]) if member.units is None else [],
         "scores": {k: score[k]["score"] for k in ("detection", "monitoring", "logging", "remediation")},
     }  # fmt: skip
 
@@ -175,16 +177,25 @@ def limited(got: dict, member) -> dict:
             m["rule"] = None
     if not member.can("redteam", "view"):
         got["audits"] = []
+    if (
+        member.units is not None
+    ):  # rules belong to the whole organization: a branch sees their state, not their names
+        for r in (*got["matrix"], *(f["rule"] for f in got["findings"] if f["rule"])):
+            r["title" if "title" in r else "rule"] = None
     return {**got, "sees_findings": member.can("vulnerabilities", "view")}
+
+
+def shown(member) -> dict:
+    return cached(member, "purple", lambda: limited(database(lambda c: board(c, member)), member))  # fmt: skip
 
 
 @router.get("/red")
 def red(member: Member) -> dict:
     """For the audit team: what was found, whether it was fixed and what waits for a retest."""
-    return limited(database(lambda c: board(c, member)), member)
+    return shown(member)
 
 
 @router.get("/blue")
 def blue(member: Member) -> dict:
     """For the defence: what the audit found that nobody would see today."""
-    return limited(database(lambda c: board(c, member)), member)
+    return shown(member)

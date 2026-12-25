@@ -15,6 +15,7 @@ from pydantic import Field
 
 from . import passport
 from .auth import no_cache
+from .cache import cached
 from .common import Strict, database, fail, log, now
 from .inventory import Member
 
@@ -46,6 +47,12 @@ CHECKS = {
 }
 
 
+# Rows of the asked branches only, for a table with asset_id. Without units (None) every row of the organization.
+MINE = "(%(u)s::uuid[] IS NULL OR asset_id IN (SELECT id FROM assets WHERE org_id = %(o)s AND unit_id = ANY(%(u)s::uuid[])))"
+# What no branch owns: only someone who sees the whole organization is told about it.
+SHARED = ("unknown_senders", "offline_collectors", "outdated_collectors", "failing_connectors", "duplicates", "unmapped_services")  # fmt: skip
+
+
 def item(r: dict, detail=None) -> dict:
     return {
         "id": r["id"],
@@ -56,7 +63,7 @@ def item(r: dict, detail=None) -> dict:
     }
 
 
-def blind_spots(c, org_id, rows: list[dict]) -> list[dict]:
+def blind_spots(c, org_id, rows: list[dict], units=None) -> list[dict]:
     p = {"o": org_id}
     at = now()
     known = passport.live(rows)
@@ -121,6 +128,7 @@ def blind_spots(c, org_id, rows: list[dict]) -> list[dict]:
             "items": v[:LIST],
         }
         for k, v in found.items()
+        if units is None or k not in SHARED
     ]
 
 
@@ -132,7 +140,7 @@ def percent(part: int, whole: int) -> int | None:
     return round(100 * part / whole) if whole else None
 
 
-def quality(c, org_id, rows: list[dict], spots: list[dict]) -> dict:
+def quality(c, org_id, rows: list[dict], spots: list[dict], units=None) -> dict:
     known = passport.live(rows)
     counts = {s["key"]: s["count"] for s in spots}
     kinds: dict = {}
@@ -152,9 +160,16 @@ def quality(c, org_id, rows: list[dict], spots: list[dict]) -> dict:
         (org_id,),
     ).fetchone()
     seen = [r for r in known if r["monitoring"] != "none"]
-    return {
+    own = {
         "completeness": round(sum(full) / len(full)) if full else None,
         "freshness": percent(sum(r["monitoring"] == "fresh" for r in seen), len(seen)),
+    }
+    if (
+        units is not None
+    ):  # clocks, feeds and duplicates are measured for the whole organization only
+        return {**own, "unique": None, "on_time": None, "accepted": None, "clock_errors": 0, "logs_checked": 0, "feed": {"received": 0, "duplicates": 0, "rejected": 0}}  # fmt: skip
+    return {
+        **own,
         "unique": None
         if not known
         else 100 - percent(min(counts["duplicates"], len(known)), len(known)),
@@ -185,10 +200,10 @@ def measured(value: int | None, inputs: dict, base: int, whole: int) -> dict:
     }
 
 
-def scores(c, org_id, rows: list[dict]) -> dict[str, dict]:
+def scores(c, org_id, rows: list[dict], units=None) -> dict[str, dict]:
     known = passport.live(rows)
     n = len(known)
-    p = {"o": org_id}
+    p = {"o": org_id, "u": units}
     fresh = [r for r in known if r["monitoring"] == "fresh"]
     up = sum(bool(r["reachable"]) for r in fresh)
     logs = sum(r["logging"] == "fresh" for r in known)
@@ -209,19 +224,19 @@ def scores(c, org_id, rows: list[dict]) -> dict[str, dict]:
         p,
     ).fetchone()
     audits = c.execute(
-        "SELECT score FROM (SELECT DISTINCT ON (coalesce(asset_id::text, name)) score FROM control_audits WHERE org_id = %(o)s ORDER BY coalesce(asset_id::text, name), created_at DESC) x",
+        f"SELECT score FROM (SELECT DISTINCT ON (coalesce(asset_id::text, name)) score FROM control_audits WHERE org_id = %(o)s AND {MINE} ORDER BY coalesce(asset_id::text, name), created_at DESC) x",
         p,
     ).fetchall()
     cases = c.execute(
-        """SELECT severity, extract(epoch FROM coalesce(resolved_at, now()) - created_at) / 3600 AS hours, resolved_at IS NOT NULL AS done
-           FROM incidents WHERE org_id = %(o)s AND created_at > now() - interval '90 days'""",
+        f"""SELECT severity, extract(epoch FROM coalesce(resolved_at, now()) - created_at) / 3600 AS hours, resolved_at IS NOT NULL AS done
+           FROM incidents WHERE org_id = %(o)s AND {MINE} AND created_at > now() - interval '90 days'""",
         p,
     ).fetchall()
     due = [x for x in cases if x["done"] or x["hours"] > RESPONSE_HOURS[x["severity"]]]
     timely = sum(x["done"] and x["hours"] <= RESPONSE_HOURS[x["severity"]] for x in due)
     fixes = c.execute(
-        """SELECT count(*) AS all, count(*) FILTER (WHERE status = 'fixed') AS fixed, count(*) FILTER (WHERE status = 'fixed' AND resolved_at <= due_at) AS timely,
-                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND due_at < now()) AS late FROM vulnerabilities WHERE org_id = %(o)s""",
+        f"""SELECT count(*) AS all, count(*) FILTER (WHERE status = 'fixed') AS fixed, count(*) FILTER (WHERE status = 'fixed' AND resolved_at <= due_at) AS timely,
+                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND due_at < now()) AS late FROM vulnerabilities WHERE org_id = %(o)s AND {MINE}""",
         p,
     ).fetchone()
     ai = c.execute(
@@ -235,7 +250,7 @@ def scores(c, org_id, rows: list[dict]) -> dict[str, dict]:
             50 * ai["approved"] / ai["assets"]
             + 50 * (1 - (ai["open"] / ai["events"] if ai["events"] else 0))
         )
-        if ai["assets"]
+        if ai["assets"] and units is None
         else None
     )
     late = fixes["fixed"] + fixes["late"]
@@ -249,7 +264,7 @@ def scores(c, org_id, rows: list[dict]) -> dict[str, dict]:
         "compliance": measured(round(sum(a["score"] for a in audits) / len(audits)) if audits else None, {"audits": len(audits)}, min(len(audits), n), n),
         "response": measured(percent(timely, len(due)), {"on_time": timely, "due": len(due), "incidents": len(cases)}, len(due), len(cases)),
         "remediation": measured(percent(fixes["timely"], late), dict(fixes), late, fixes["all"]),
-        "ai": measured(ai_score, dict(ai), ai["assets"], ai["assets"]),
+        "ai": measured(ai_score, dict(ai) if units is None else {}, ai["assets"] if units is None else 0, ai["assets"]),
     }  # fmt: skip
 
 
@@ -285,20 +300,25 @@ def snapshot(c, org_id, every: dict[str, dict]) -> None:
             )
 
 
-def everything(c, org_id) -> tuple[list[dict], dict[str, dict]]:
-    rows = passport.estate(c, org_id)
-    parts = scores(c, org_id, rows)
-    return rows, {"overall": overall(parts, weights(c, org_id)), **parts}
+def everything(member) -> tuple[list[dict], dict[str, dict]]:
+    """The devices and every score for what this person may see. Shared: do not change it."""
+
+    def work(c):
+        rows = passport.fleet(member)
+        parts = scores(c, member.org_id, rows, member.units)
+        return rows, {"overall": overall(parts, weights(c, member.org_id)), **parts}
+
+    return cached(member, "scores", lambda: database(work), shared=True)
 
 
 @router.get("")
 def overview(member: Member) -> dict:
     def work(c):
-        rows, every = everything(c, member.org_id)
-        spots = blind_spots(c, member.org_id, rows)
+        rows, every = everything(member)
+        spots = blind_spots(c, member.org_id, rows, member.units)
         known = passport.live(rows)
-        senders = next(s["count"] for s in spots if s["key"] == "unknown_senders")
         watched = sum(r["monitoring"] == "fresh" for r in known)
+        whole = member.units is None
         return {
             "assets": len(known),
             "monitored": watched,
@@ -308,12 +328,15 @@ def overview(member: Member) -> dict:
                 for k in ("monitoring", "logging", "endpoint", "backup")
             },
             "spots": spots,
-            "quality": quality(c, member.org_id, rows, spots),
-            "unregistered_senders": senders,
-            "trend": history(c, member.org_id, ["monitoring", "logging", "endpoint"]),
-        }
+            "quality": quality(c, member.org_id, rows, spots, member.units),
+            "unregistered_senders": next((s["count"] for s in spots if s["key"] == "unknown_senders"), None),
+            # The stored history is the organization's.
+            "trend": history(c, member.org_id, ["monitoring", "logging", "endpoint"]) if whole else [],
+            "branch_only": not whole,
+            "at": now(),
+        }  # fmt: skip
 
-    return database(work)
+    return cached(member, "coverage", lambda: database(work), shared=True)
 
 
 def history(c, org_id, keys: list[str], days: int = 90) -> list[dict]:
@@ -326,14 +349,17 @@ def history(c, org_id, keys: list[str], days: int = 90) -> list[dict]:
 @router.get("/scores")
 def score_board(member: Member, days: Annotated[int, Query(ge=7, le=365)] = 90) -> dict:
     def work(c):
-        _, every = everything(c, member.org_id)
-        snapshot(c, member.org_id, every)
+        _, every = everything(member)
+        whole = member.units is None
+        if whole:  # a branch's figures must not overwrite the organization's history
+            snapshot(c, member.org_id, every)
         past = {
             r["score"]: r
             for r in c.execute(
                 "SELECT DISTINCT ON (score) score, value, day FROM score_history WHERE org_id = %s AND day < (now() AT TIME ZONE 'utc')::date ORDER BY score, day DESC",
                 (member.org_id,),
             )
+            if whole
         }
         weight = weights(c, member.org_id)
         return {
@@ -347,8 +373,9 @@ def score_board(member: Member, days: Annotated[int, Query(ge=7, le=365)] = 90) 
                 }
                 for k, s in every.items()
             ],
-            "history": history(c, member.org_id, list(every), days),
-            "can_configure": member.can("dashboards", "configure"),
+            "history": history(c, member.org_id, list(every), days) if whole else [],
+            "branch_only": not whole,
+            "can_configure": whole and member.can("dashboards", "configure"),
         }
 
     return database(work)

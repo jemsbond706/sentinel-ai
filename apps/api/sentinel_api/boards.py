@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from . import dashboard_api, datasets, metrics, priority, sources
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
+from .cache import cached
 from .board_templates import TEMPLATES, WORKSPACES, template
 from .datasets import Aggregate, Filter, Metric, TimeRange
 from .inventory import Member, Membership
@@ -426,6 +427,17 @@ def metric_panel(member: Membership, panel: Panel, view: View) -> dict:
 
 
 def panel_data(member: Membership, panel: Panel, view: View) -> dict:
+    if (
+        panel.type != "query"
+    ):  # advice is personal, metrics and external sources have their own limits
+        return fresh_panel(member, panel, view)
+    # Where the panel stands and what it is called do not change its numbers.
+    what = panel.model_dump_json(exclude={"id", "title", "x", "y", "w", "h", "pinned", "icon", "tint"})  # fmt: skip
+    asked = view.model_dump_json(exclude={"panels", "workspace"})
+    return cached(member, "panel", lambda: fresh_panel(member, panel, view), what, asked)  # fmt: skip
+
+
+def fresh_panel(member: Membership, panel: Panel, view: View) -> dict:
     if panel.type == "source":
         return {
             "kind": "source",
@@ -536,7 +548,9 @@ def facts_and_weights(member: Membership) -> tuple[dict, dict]:
             "SELECT weights FROM dashboard_priority WHERE org_id = %s", (member.org_id,)
         ).fetchone()
     )
-    return priority.collect(member), row["weights"] if row else priority.WEIGHTS
+    return cached(member, "signals", lambda: priority.collect(member)), row[
+        "weights"
+    ] if row else priority.WEIGHTS
 
 
 def marks_of(member: Membership) -> dict[str, dict]:

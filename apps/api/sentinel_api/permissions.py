@@ -194,7 +194,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/insight/(baseline|changes|device/.*)", "monitoring", "view"),
     ("GET", r"/insight/advice", "overview", "view"),
     ("POST", r"/insight/advice/hide", "monitoring", "acknowledge"),
-    ("POST", r"/insight/ask", "ai", "execute"),
+    ("POST", r"/insight/(ask|explain|dashboard)", "ai", "execute"),
     ("GET", r"/briefings/.*/file", "reports", "export"),
     ("GET", r"/briefings.*", "reports", "view"),
     ("POST", r"/briefings/.*/decision", "reports", "approve"),
@@ -233,6 +233,11 @@ SCOPE_AWARE = [
         r"GET /assets.*",
         r".* /dashboards.*",
         r".* /discover/.*",
+        r"(GET|PUT) /passport(/\{asset_id\}(/export)?)?",
+        r"GET /coverage(/scores)?",
+        r"GET /purple/(red|blue)",
+        r"GET /insight/(baseline|changes|advice|device/\{asset_id\})",
+        r"POST /insight/(ask|explain|dashboard)",
     )
 ]
 
@@ -680,11 +685,16 @@ def within_workspaces(
     """Without a workspace a person has none of its modules, whatever the role says."""
     if allowed is None:
         return matrix
-    return {
+    kept = {
         m: a
         for m, a in matrix.items()
         if m not in WORKSPACE_OF or WORKSPACE_OF[m] & set(allowed)
     }
+    # The assistant is a tool of every workspace: it answers from what the person may see there. The AI workspace
+    # itself (models, requests, settings) stays closed.
+    if "ai" not in kept and "execute" in matrix.get("ai", ()):
+        kept["ai"] = frozenset({"execute"})
+    return kept
 
 
 def workspaces_of(matrix: dict[str, frozenset[str]]) -> list[str]:
