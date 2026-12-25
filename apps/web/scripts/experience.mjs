@@ -295,6 +295,8 @@ test("Nazar home: four zones, each opens its sections and leads back home", { sk
     await page.goto(web + "/uz");
     await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
     assert.equal(await page.locator(".zone-tile").count(), 4);
+    assert.equal(await page.locator(".zone-tile button, .zone-tile-go").count(), 0);
+    assert.doesNotMatch(await page.locator(".zone-tiles").innerText(), /\bKirish\b/);
     const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"], ["AI markazi", "/uz/ai"]];
     for (const [title, path] of zones) {
       await page.goto(web + "/uz");
@@ -304,6 +306,7 @@ test("Nazar home: four zones, each opens its sections and leads back home", { sk
       // and the sidebar lists only this zone.
       await page.locator(".section-card").first().waitFor();
       assert.ok(await page.locator(".section-card").count() > 0, `${title} shows its sections`);
+      assert.equal(await page.locator(".zone-switch a").count(), 1);
       const zoneTab = page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]');
       assert.equal((await zoneTab.textContent()).trim(), title);
       const crumbs = page.getByRole("navigation", { name: "Bosh sahifa" });
@@ -330,5 +333,43 @@ test("Nazar home: four zones, each opens its sections and leads back home", { sk
       assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "tile inside the viewport");
     }
     assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
+test("workspace menus, recent links and Ctrl+K stay scoped until returning home", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await page.evaluate(() => {
+      localStorage.setItem("sentinel.favorites", JSON.stringify(["assets", "siem"]));
+      localStorage.setItem("sentinel.recent", JSON.stringify(["assets", "siem"]));
+    });
+    await page.goto(web + "/en/blue");
+    const sidebar = page.locator(".sidebar");
+    await sidebar.locator('.nav-recent a[href="/en/siem"]').waitFor({ state: "attached" });
+    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
+    const filter = sidebar.locator(".nav-search input");
+    await filter.fill("Asset inventory");
+    await sidebar.locator(".nav-empty").waitFor();
+    assert.equal(await sidebar.locator('a[href="/en/assets"]').count(), 0);
+    await filter.fill("");
+    const requests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/api/search") requests.push("inventory");
+    });
+    await page.keyboard.press("Control+k");
+    const palette = page.locator("dialog.palette");
+    await palette.getByRole("combobox").fill("Asset inventory");
+    await palette.locator(".palette-empty").waitFor();
+    assert.equal(await palette.getByRole("option").count(), 0);
+    // Keep the search open beyond the device debounce interval.
+    await page.waitForTimeout(450);
+    assert.deepEqual(requests, []);
+    await page.keyboard.press("Escape");
+    await page.locator(".crumb-home").click();
+    await page.locator(".zone-tiles").waitFor();
+    await page.keyboard.press("Control+k");
+    await palette.getByRole("combobox").fill("core");
+    await palette.getByRole("option", { name: /Core switch/ }).waitFor();
+    assert.ok(requests.length > 0);
   } finally { await context.close(); }
 });

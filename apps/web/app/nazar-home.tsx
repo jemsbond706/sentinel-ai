@@ -103,7 +103,6 @@ export async function NazarHome({ locale }: { locale: Locale }) {
                 <span className="zone-tile-inside">
                   <small>{z.inside}:</small> {inside.map((nav) => labels[nav]).join(" · ")}
                 </span>
-                <span className="zone-tile-go">{z.enter} <Icon name="right" size={16} /></span>
               </Link>
             </li>
           );
