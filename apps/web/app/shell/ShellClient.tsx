@@ -1,5 +1,6 @@
 "use client";
 
+import { currentResult, readAssets, type SearchResult } from "./search-result";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -437,18 +438,21 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [assets, setAssets] = useState<{ id: string; name: string; address: string }[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const current = currentResult(result, query, scope);
+  const assets = current?.rows;
+  const searching = query.trim().length >= 2 && !current;
+  const status = current?.status;
+  const failure = !status || status === 200 ? null : status === 401 ? t.states.unauthorized
+    : status === 403 ? t.states.forbidden : status === 503 || status === 504 ? t.states.offline : t.states.error;
 
   useEffect(() => { dialog.current?.showModal(); }, []);
 
   // Debounced, cancellable asset search through the same-origin proxy (the session cookie is httpOnly).
   useEffect(() => {
     const text = query.trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (text.length < 2) { setAssets([]); setSearching(false); return; }
+    if (text.length < 2) return;
     const controller = new AbortController();
-    setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
         const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, {
@@ -462,10 +466,11 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
           window.location.replace(window.location.pathname);
           return;
         }
-        const results = response.ok && received === scope ? await response.json() : [];
-        if (!controller.signal.aborted) setAssets(results);
-      } catch { /* aborted or offline: keep the last result */ }
-      if (!controller.signal.aborted) setSearching(false);
+        const data = received === scope ? await readAssets(response) : { status: 502, rows: [] };
+        if (!controller.signal.aborted) setResult({ query: text, scope, ...data });
+      } catch {
+        if (!controller.signal.aborted) setResult({ query: text, scope, status: 503, rows: [] });
+      }
     }, 220);
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [query, scope]);
@@ -478,7 +483,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
     for (const value of themes) if (value !== theme) list.push({ id: `theme-${value}`, group: t.palette.actions, label: `${t.palette.switchTheme}: ${t.themes[value]}`, run: () => { onTheme(value); onClose(); } });
     list.push({ id: "copilot", group: t.palette.actions, label: t.palette.openCopilot, run: () => { onCopilot(); onClose(); } });
     if (onFullscreen) list.push({ id: "fullscreen", group: t.palette.actions, label: t.shell.fullscreen, run: () => { onFullscreen(); onClose(); } });
-    for (const asset of assets) list.push({ id: `asset-${asset.id}`, group: t.palette.devices, label: asset.name, hint: asset.address, run: () => go(`/${locale}/assets?asset=${asset.id}`) });
+    for (const asset of assets ?? []) list.push({ id: `asset-${asset.id}`, group: t.palette.devices, label: asset.name, hint: asset.address, run: () => go(`/${locale}/assets?asset=${asset.id}`) });
     return list;
   }, [items, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
 
@@ -502,7 +507,7 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
           <input autoFocus role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
             aria-activedescendant={shown[index] ? `palette-${shown[index].id}` : undefined}
             aria-label={t.palette.title} placeholder={t.palette.placeholder} value={query}
-            onChange={(event) => { setQuery(event.target.value); setCursor(0); }} />
+            onChange={(event) => { if (event.target.value.trim() !== query.trim()) setResult(null); setQuery(event.target.value); setCursor(0); }} />
           <kbd>Esc</kbd>
         </div>
         <ul id="palette-list" role="listbox" aria-label={t.palette.title}>
@@ -519,8 +524,9 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
               </li>
             );
           })}
-          {shown.length === 0 && <li role="presentation" className="muted small palette-empty">{searching ? t.palette.searching : t.palette.empty}</li>}
+          {!failure && shown.length === 0 && <li role="presentation" className="muted small palette-empty">{searching ? t.palette.searching : t.palette.empty}</li>}
         </ul>
+        {failure && <p role="status" className="muted small">{t.palette.devices} — {failure}</p>}
         <p className="palette-foot muted small">{t.palette.footer}</p>
       </div>
     </dialog>

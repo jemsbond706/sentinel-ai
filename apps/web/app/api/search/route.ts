@@ -1,3 +1,4 @@
+import { readAssets } from "../../shell/search-result";
 import { NextResponse } from "next/server";
 import { inventoryRequest, sessionScope } from "../../session";
 
@@ -11,8 +12,8 @@ export async function GET(request: Request) {
   // A query typed into a previous account's screen must not reach the new account.
   if (expected !== null && expected !== scope) return NextResponse.json([], { status: 409, headers });
   if (q.length < 2) return NextResponse.json([], { headers });
+  if (scope === "anonymous") return NextResponse.json([], { status: 401, headers });
   const response = await inventoryRequest(`/assets?${new URLSearchParams({ q, limit: "8" })}`);
-  if (!response?.ok) return NextResponse.json([], { status: response?.status === 401 ? 401 : 200, headers });
-  const rows = (await response.json()) as { id: string; name: string; address: string }[];
-  return NextResponse.json(rows.map(({ id, name, address }) => ({ id, name, address })), { headers });
+  const { status, rows } = await readAssets(response);
+  return NextResponse.json(rows, { status, headers });
 }
