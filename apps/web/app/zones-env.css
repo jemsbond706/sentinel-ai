@@ -225,10 +225,11 @@ html[data-theme="enterprise-light"] .hourly { --seg-medium: #ca8a04; }
 .hourly-stack .seg { display: block; min-height: 3px; flex-basis: 0; }
 .hourly-stack .seg:last-child { border-radius: 4px 4px 0 0; }
 .hourly-tip { position: absolute; bottom: calc(100% + .3rem); transform: translateX(-50%); z-index: 5; display: grid; gap: .1rem;
-  padding: .4rem .6rem; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); font-size: .75rem; white-space: nowrap;
+  padding: .4rem .6rem; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); font-size: .75rem; width: min(14rem, 100%); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere;
   box-shadow: 0 6px 18px #0007; pointer-events: none; }
 .hourly-axis { display: flex; gap: 2px; padding-left: 1.8rem; font-size: .66rem; color: var(--text-2); }
 .hourly-axis span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; }
+.hourly-range { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .6rem; padding-left: 1.8rem; font-size: .66rem; color: var(--text-2); }
 .hourly-table { margin-top: .5rem; font-size: .8rem; }
 .hourly-table summary { cursor: pointer; color: var(--text-2); }
 .event-timeline { list-style: none; margin: .5rem 0 0; padding: 0 0 0 .9rem; border-left: 2px solid var(--border-strong); display: grid; gap: .55rem; }
@@ -300,6 +301,7 @@ details.panel > summary h2 { display: inline; }
 .sev-critical { background: var(--c-critical); } .sev-high { background: var(--c-high); }
 .sev-medium { background: var(--c-medium); } .sev-low { background: var(--c-info); }
 .sev-text-critical { color: var(--c-critical); font-weight: 700; } .sev-text-high { color: var(--c-high); font-weight: 700; }
+.attention-row .chip.sev, section[aria-labelledby="alerts-list"] .chip.sev { background: transparent; color: var(--text); }
 .chip.sev-chip { color: #fff; border-color: transparent; }
 .chip.sev-chip.sev-medium { color: #111; }
 .as-risk { display: inline-flex; align-items: center; gap: .4rem; font-variant-numeric: tabular-nums; }

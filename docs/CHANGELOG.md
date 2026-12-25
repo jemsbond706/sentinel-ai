@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- Monitoring now shows device status totals in a ring beside the overall assessment. On small screens
+  you can jump straight to the feed. New signals have a text badge, and opening the new signal count
+  focuses the first matching row. Long titles stay readable in the details panel.
+- The monitor pauses refreshes through a write and its server response. An old administrator role
+  cannot keep alert actions visible during an outage. The details panel retains confirmed changes
+  when an alert leaves the list and avoids ambiguous name matches in incomplete device inventories.
+  Existing deployment settings, API endpoints and stored data are unchanged.
+
+- Status, topology and incident pages now open alerts through links bound to the originating session.
+  Existing direct links remain supported. Unknown alert identifiers are removed from the browser location.
+
+- Check the account before loading a refresh or following a monitoring link with device details.
+  The notification menu can open retained history during a list outage in the same session.
+
+- Monitoring labels real and simulated alerts per device. A newly retrieved alert history updates
+  confirmed closures. The page marks old check results as stale and updates the notification menu
+  directly when alert access changes. Device status text uses the theme's high-contrast text color.
+
+- Administrators can confirm removal of retired simulator targets before saving a collector policy.
+  Alert history distinguishes device retirement from recovery. Out-of-window activity cannot produce
+  a quiet chart, and a malformed session response no longer hides a source's refusal.
+
+- Monitoring now opens with a status summary, six indicators and a searchable feed of alerts and security
+  events. Select a signal to inspect its source, affected device and audit history. The activity chart
+  and its table use UTC dates and hours. A full-screen details view is available on phones.
+- Choose manual refresh or an interval of 30 seconds, one minute or five minutes. A hidden tab suspends
+  polling. The page distinguishes an outage from an empty result, an expired session and a denied source.
+  The last complete refresh time remains visible during a partial outage.
+- Monitoring refresh updates the notification menu and untouched settings. Conflicting drafts are blocked
+  until reloaded. Duplicate alerts count once and inconsistent device or event totals cannot produce an
+  all-clear. Switching accounts clears the command palette. Search checks for a session change even when
+  automatic refresh is off. Temporary outages preserve drafts and disable saving until recovery.
+  Opening new signals clears filters. An open audit history retries on the next refresh after an outage.
+  The chart preserves the returned time window at UTC hour boundaries. Contradictory totals hide the
+  chart and retain risk warnings. The new-signal count tracks rows still available in the feed.
+  Device search and signal ordering use device names and precise event timestamps.
+- Changing accounts clears previous monitoring data, notifications, filters and forms. The server rejects
+  submissions from a previous session. Incomplete collector settings stay read-only. Historical alerts
+  remain accessible after the device is deleted. Existing API roles, database and deployment settings
+  are unchanged. See [Monitoring](MONITORING_OVERVIEW.md) for tests and limitations.
+
 - AI Studio can resume planning and implementation locally in WSL using private checkpoints. Queue errors now distinguish an elapsed job limit from an early cancellation and report observed reconnect attempts.
 
 - AI Studio requests GPT-6.3 Astra for planning and code review, and Claude Fable 5.2 for specification review, implementation and repairs.

@@ -251,6 +251,10 @@ next-env.d.ts
 /model-weights/
 /customer-data/
 
+# Local synthetic browser evidence is reproducible from the monitoring suite.
+/artifacts/monitoring/screenshots/
+/artifacts/monitoring/preview/
+
 # Offline GeoIP database for the attack map (scripts/download-geoip.sh); licensed data, not committed.
 data/geoip/*.mmdb
 data/geoip/*.mmdb.gz

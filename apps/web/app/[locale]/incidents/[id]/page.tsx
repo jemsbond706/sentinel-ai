@@ -1,3 +1,4 @@
+import { AlertLink } from "../../../monitoring/AlertLink";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "../../../messages";
@@ -64,7 +65,7 @@ export default async function IncidentDetail({ params, searchParams }: {
               <div><dt>{t.incidents.assignee}</dt><dd>{incident.assignee ?? t.incidents.unassigned}</dd></div>
               <div><dt>{t.common.created}</dt><dd>{when(incident.created_at)} · {incident.created_by ?? (incident.origin === "agent" ? "🤖 Nazar AI" : t.common.none)}</dd></div>
               <div><dt>{t.common.updated}</dt><dd>{when(incident.updated_at)}</dd></div>
-              {incident.alert_id && <div><dt>{t.incidents.alertLinked}</dt><dd><Link href={`/${locale}/monitoring?alert=${incident.alert_id}`}>{incident.alert_id.slice(0, 8)}</Link></dd></div>}
+              {incident.alert_id && <div><dt>{t.incidents.alertLinked}</dt><dd><AlertLink locale={locale} row={{ id: incident.alert_id, asset_id: null }}>{incident.alert_id.slice(0, 8)}</AlertLink></dd></div>}
               {incident.description && <div><dt>{t.common.description}</dt><dd className="pre">{incident.description}</dd></div>}
             </dl>
             {admin && <form className="inventory-form scope-form" action={updateIncident.bind(null, locale, incident.id)}>

@@ -12,14 +12,18 @@ import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes
 import { savePreferences } from "../preferences-actions";
 import { Submit } from "../submit";
 import { copy } from "../ui-copy";
+import { formatDuration } from "../metrics";
+import { ScopedLink } from "../monitoring/ScopedLink";
+import { onAlertsUpdated, onAlertsRevoked, onSessionChanged } from "./alert-access";
 import { Icon, type IconName } from "./Icon";
 import type { NavId } from "./nav";
 
 export type ShellNavItem = { id: NavId; icon: IconName; label: string; href?: string; planned?: boolean };
 export type ShellNavGroup = { id: string; label: string; items: ShellNavItem[] };
 export type ShellZone = { id: ZoneId; label: string; icon: IconName; href: string; groups: ShellNavGroup[] };
-export type ShellNotification = { id: string; name: string; age: string; acknowledged: boolean };
+export type ShellNotification = { reference?: string; id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
+  scope: string;
   locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[]; zones: ShellZone[]; settings: ShellNavGroup;
   account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
   role: "admin" | "viewer" | null;
@@ -72,6 +76,9 @@ export function ShellClient(props: ShellProps) {
   const [canFullscreen, setCanFullscreen] = useState(false);
 
   // A one-time password only opens the password form; the API refuses every other request until it is changed.
+  const [previousAccount, setPreviousAccount] = useState<ShellProps["account"]>(null);
+  useEffect(() => onSessionChanged(() => { setPalette(false); setPreviousAccount(account); }), [account]);
+  const sessionChanging = account !== null && previousAccount === account;
   const mustChange = Boolean(account?.password_change_required);
   useEffect(() => {
     if (mustChange && !pathname.endsWith("/account/password")) router.replace(`/${locale}/account/password`);
@@ -128,7 +135,7 @@ export function ShellClient(props: ShellProps) {
   // The cookie is the local cache: it applies at once even if the API is slow or unreachable. A failed
   // save is deliberately quiet: this browser keeps the choice, and the next sign-in here uploads it again
   // (see signIn in session.ts) while the account still has nothing saved.
-  const signedIn = Boolean(account?.username) && !mustChange;
+  const signedIn = !sessionChanging && Boolean(account?.username) && !mustChange;
   const remember = (change: { mode?: Mode; theme?: Theme }) => {
     if (signedIn) void savePreferences(change).catch(() => false);
   };
@@ -250,15 +257,15 @@ export function ShellClient(props: ShellProps) {
             <span className={`health ${health.api}`} role="status" title={health.detail}>
               <i aria-hidden="true" /><span className="health-text">{t.shell.health[health.api]}</span>
             </span>
-            <NotificationCenter locale={locale} items={notifications} count={notificationCount} />
+            <NotificationCenter locale={locale} items={notifications} count={notificationCount} signedIn={Boolean(account?.username)} />
             <button className={`icon-btn ${copilot ? "on" : ""}`} type="button" aria-pressed={copilot} onClick={toggleCopilot}
               aria-label={t.copilot.title} title={t.copilot.title}><Icon name="bot" /></button>
             {canFullscreen && (
               <button className="icon-btn hide-small" type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}
                 aria-label={t.shell.fullscreen} title={t.shell.fullscreen}><Icon name="maximize" /></button>
             )}
-            <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} signOut={props.signOut}
-              onMode={chooseMode} onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
+            {!sessionChanging && <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} signOut={props.signOut}
+              onMode={chooseMode} onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
           </div>
         </header>
         <div className="workspace-body">
@@ -269,7 +276,7 @@ export function ShellClient(props: ShellProps) {
           {copilot && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
         </div>
       </div>
-      {palette && <CommandPalette locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
+      {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
         onMode={chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
     </div>
   );
@@ -332,13 +339,40 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
   );
 }
 
-function NotificationCenter({ locale, items, count }: { locale: Locale; items: ShellNotification[] | null; count: number }) {
+function NotificationCenter({ locale, items: rendered, count: renderedCount, signedIn }: {
+  locale: Locale; items: ShellNotification[] | null; count: number; signedIn: boolean;
+}) {
   const t = copy[locale].shell;
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useOutsideClose(open, close);
+  // The list the server rendered, kept in step with the session and with the right to read alerts. When a page
+  // announces that these alerts may no longer be shown (another session, or the alert list is refused), this
+  // very list is hidden, names, identifiers and count alike. It stays hidden until the server sends a new one,
+  // which is then the truth of the current session (null when the alert list cannot be read).
+  const [revoked, setRevoked] = useState<{ list: ShellNotification[] | null } | null>(null);
+  const [update, setUpdate] = useState<{ original: ShellNotification[] | null; items: ShellNotification[]; count: number } | null>(null);
+  useEffect(() => onAlertsRevoked(() => {
+    setRevoked({ list: rendered });
+    setUpdate(null);
+  }), [rendered]);
+  useEffect(() => onAlertsUpdated(({ alerts, at, references }) => {
+    const open = alerts.filter((row) => !row.resolvedAt);
+    setRevoked(null);
+    setUpdate({
+      original: rendered, count: open.length,
+      items: open.slice(0, 8).map((row) => ({
+        id: row.id, reference: references?.[row.id], name: row.deviceName ?? "—", acknowledged: !!row.acknowledgedAt,
+        age: row.openedAt ? copy[locale].dash.ago.replace("{age}", formatDuration(at - Date.parse(row.openedAt), copy[locale].units)) : "—",
+      })),
+    });
+  }), [locale, rendered]);
+  const hidden = revoked !== null && revoked.list === rendered;
+  const current = update?.original === rendered ? update : null;
+  const items = hidden ? null : current?.items ?? rendered;
+  const count = hidden ? 0 : current?.count ?? renderedCount;
   return (
-    <div className="popover-host" ref={ref}>
+    <div className="popover-host" ref={ref} data-testid="notifications" data-revoked={hidden}>
       <button className="icon-btn" type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((value) => !value)}
         aria-label={count ? `${t.notifications}: ${count}` : t.notifications} title={t.notifications}>
         <Icon name="bell" />{count > 0 && <span className="badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
@@ -346,14 +380,14 @@ function NotificationCenter({ locale, items, count }: { locale: Locale; items: S
       {open && (
         <div className="popover" role="dialog" aria-label={t.notifications}>
           <p className="popover-title">{t.notifications}</p>
-          {items === null ? <p className="muted small">{t.notificationsSignedOut}</p>
+          {items === null ? <p className="muted small" data-testid="notifications-unavailable">{signedIn ? t.notificationsUnavailable : t.notificationsSignedOut}</p>
             : items.length === 0 ? <p className="muted small">{t.notificationsEmpty}</p>
             : <ul role="list">{items.map((item) => (
               <li key={item.id}>
-                <Link href={`/${locale}/monitoring?alert=${item.id}`} onClick={() => setOpen(false)}>
+                <ScopedLink locale={locale} target="monitoring" reference={item.reference} alertId={item.id}>
                   <strong>{item.name}</strong>
                   <span className="muted small">{item.age}{item.acknowledged ? ` · ${t.acknowledged}` : ""}</span>
-                </Link>
+                </ScopedLink>
               </li>))}</ul>}
           <p className="muted small">{t.notificationsNote}</p>
         </div>
@@ -394,8 +428,8 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
 
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
-function CommandPalette({ locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
-  locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
+function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
+  scope: string; locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
   onMode: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
@@ -417,13 +451,24 @@ function CommandPalette({ locale, mode, theme, items, onClose, onMode, onTheme, 
     setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, { signal: controller.signal });
-        setAssets(response.ok ? await response.json() : []);
+        const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, {
+          headers: { "X-Session-Scope": scope }, signal: controller.signal, cache: "no-store",
+        });
+        if (controller.signal.aborted) return;
+        const received = response.headers.get("X-Session-Scope");
+        if (response.status === 409 || (received && received !== scope)) {
+          dialog.current?.close();
+          document.body.hidden = true;
+          window.location.replace(window.location.pathname);
+          return;
+        }
+        const results = response.ok && received === scope ? await response.json() : [];
+        if (!controller.signal.aborted) setAssets(results);
       } catch { /* aborted or offline: keep the last result */ }
       if (!controller.signal.aborted) setSearching(false);
     }, 220);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query]);
+  }, [query, scope]);
 
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   const commands = useMemo<Command[]>(() => {

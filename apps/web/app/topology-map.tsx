@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ScopedLink } from "./monitoring/ScopedLink";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Locale } from "./messages";
@@ -108,7 +109,7 @@ function timeline(e: Engagement, names: Map<string, string>, t: (typeof topology
   return steps;
 }
 
-export function TopologyMap({ locale, data }: { locale: Locale; data: MapData }) {
+export function TopologyMap({ locale, data, alertRefs }: { locale: Locale; data: MapData; alertRefs: Record<string, string> }) {
   const t = topologyCopy[locale];
   const router = useRouter();
   const admin = data.role === "admin";
@@ -554,7 +555,9 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
                   <span className="kind">{p.kind === "alert" ? t.problem.alertKind : t.problem[p.kind]}{p.ref ? ` · ${p.ref}` : ""}{p.overdue ? ` · ${t.problem.overdue}` : ""}</span>
                   <b>{p.kind === "alert" ? t.problem.alert : p.kind === "attack" ? fill(t.problem.attackLine, { count: p.count ?? 0, source: p.source ?? "—" }) : p.title}</b>
                   {p.kind === "attack" && p.title && <small>{p.title}</small>}
-                  <Link href={`/${locale}${p.kind === "incident" ? `/incidents/${p.id}` : p.kind === "vulnerability" ? `/vulnerabilities?open=${p.id}` : p.kind === "alert" ? `/monitoring?alert=${p.id}` : `/siem`}`}>{t.open} →</Link>
+                  {p.kind === "alert"
+                    ? <ScopedLink locale={locale} target="monitoring" reference={p.id ? alertRefs[p.id] : undefined}>{t.open} →</ScopedLink>
+                    : <Link href={"/" + locale + (p.kind === "incident" ? "/incidents/" + p.id : p.kind === "vulnerability" ? "/vulnerabilities?open=" + p.id : "/siem")}>{t.open} →</Link>}
                 </li>
               ))}</ul>
             )}

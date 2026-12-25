@@ -176,6 +176,17 @@ test("viewer role stays read-only in Expert mode and API proxies reject anonymou
     await page.goto(web + "/en/monitoring");
     await page.getByRole("heading", { name: "Check schedule" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Save schedule" }).count(), 0);
+    // The monitoring centre gives a viewer the same picture and no write control at all, in every mode.
+    for (const mode of ["easy", "professional", "expert"]) {
+      await page.goto(web + "/en/status");
+      await pickMode(page, mode);
+      await page.goto(web + "/en/monitoring");
+      await page.getByRole("heading", { name: /^Overall status:/ }).waitFor();
+      for (const name of ["Save schedule", "Acknowledge", "Save collector settings"]) {
+        assert.equal(await page.getByRole("button", { name }).count(), 0, `${mode}: ${name}`);
+      }
+      assert.equal(await page.getByRole("link", { name: "Open incident" }).count(), 0, mode);
+    }
   } finally { await context.close(); }
   const anonymousReport = await fetch(web + "/api/report?locale=en", { redirect: "manual" });
   assert.equal(anonymousReport.status, 401);

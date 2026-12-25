@@ -1,10 +1,12 @@
+import { openAlerts } from "../alert-rows";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { isOk, loadAccess, loadAlerts, platformHealth } from "../api";
 import { formatDuration } from "../metrics";
 import type { Locale } from "../messages";
 import { modeCookie, parseMode, parseTheme, themeCookie } from "../preferences";
-import { currentSession, signOut } from "../session";
+import { references } from "../monitoring/navigation";
+import { currentSession, sessionScope, signOut } from "../session";
 import { copy } from "../ui-copy";
 import { roadmapModules } from "../modules-copy";
 import { navLabels } from "./labels";
@@ -19,6 +21,7 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   const store = await cookies();
   const mode = parseMode(store.get(modeCookie)?.value);
   const theme = parseTheme(store.get(themeCookie)?.value);
+  const scope = await sessionScope() ?? "anonymous";
   const [account, health, access, alerts] = await Promise.all([currentSession(), platformHealth(), loadAccess(), loadAlerts()]);
 
   const labels = navLabels(locale, mode);
@@ -46,17 +49,18 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   const groups: ShellNavGroup[] = [...zoneNav.flatMap((zone) => zone.groups), settings];
 
   const now = isOk(alerts) ? alerts.at : health.at;
-  const open = isOk(alerts) ? alerts.data.filter((alert) => !alert.resolved_at) : null;
+  const open = isOk(alerts) ? openAlerts(alerts.data) : null;
+  const links = await references("monitoring", open?.slice(0, 8).map((row) => row.id) ?? []);
   const detail = health.api === "up" ? t.shell.healthDetailUp
     : Object.entries(health.checks).filter(([, value]) => value === "down").map(([name]) => name).join(", ") || t.shell.healthDetailDown;
 
   return (
-    <ShellClient
+    <ShellClient key={scope} scope={scope}
       locale={locale} mode={mode} theme={theme} groups={groups} zones={zoneNav} settings={settings}
       account={account} role={isOk(access) ? access.data.role : null}
       health={{ api: health.api, detail }}
       notifications={open === null ? null : open.slice(0, 8).map((alert) => ({
-        id: alert.id, name: alert.device_name, acknowledged: Boolean(alert.acknowledged_at),
+        id: alert.id, reference: links[alert.id], name: alert.device_name, acknowledged: Boolean(alert.acknowledged_at),
         age: t.dash.ago.replace("{age}", formatDuration(now - Date.parse(alert.opened_at), t.units)),
       }))}
       notificationCount={open?.length ?? 0}

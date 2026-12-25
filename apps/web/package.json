@@ -7,9 +7,9 @@
     "build": "next build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test scripts/ops-console.test.mjs scripts/glance.test.mjs scripts/origin.test.mjs scripts/i18n.test.mjs scripts/preferences.test.mjs scripts/metrics.test.mjs",
+    "test:unit": "node --test scripts/ops-console.test.mjs scripts/glance.test.mjs scripts/origin.test.mjs scripts/i18n.test.mjs scripts/preferences.test.mjs scripts/metrics.test.mjs scripts/monitoring-overview.test.mjs",
     "test:smoke": "node --test scripts/smoke.mjs",
-    "test:browser": "node --test --test-concurrency=1 scripts/browser.mjs scripts/experience.mjs scripts/knowledge-browser.mjs scripts/secops-browser.mjs scripts/platform-browser.mjs scripts/ai-defense-browser.mjs"
+    "test:browser": "node --test --test-concurrency=1 scripts/browser.mjs scripts/experience.mjs scripts/knowledge-browser.mjs scripts/secops-browser.mjs scripts/platform-browser.mjs scripts/ai-defense-browser.mjs scripts/monitoring-center.mjs"
   },
   "dependencies": {
     "d3-geo": "3.1.2",
