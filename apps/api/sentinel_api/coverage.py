@@ -300,13 +300,17 @@ def snapshot(c, org_id, every: dict[str, dict]) -> None:
             )
 
 
+def computed(c, org_id, rows: list[dict], units=None) -> dict[str, dict]:
+    parts = scores(c, org_id, rows, units)
+    return {"overall": overall(parts, weights(c, org_id)), **parts}
+
+
 def everything(member) -> tuple[list[dict], dict[str, dict]]:
     """The devices and every score for what this person may see. Shared: do not change it."""
 
     def work(c):
         rows = passport.fleet(member)
-        parts = scores(c, member.org_id, rows, member.units)
-        return rows, {"overall": overall(parts, weights(c, member.org_id)), **parts}
+        return rows, computed(c, member.org_id, rows, member.units)
 
     return cached(member, "scores", lambda: database(work), shared=True)
 

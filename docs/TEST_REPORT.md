@@ -5,12 +5,13 @@
 | Guruh | Natija |
 |---|---|
 | API unit | 549 test: 492 o‘tdi, 57 tasi jonli bazasiz o‘tkazib yuborildi, xato yo‘q |
-| API jonli PostgreSQL va Redis (`test_live`, `test_intelligence_live`, ruxsatlar) | 69/69 |
+| API jonli PostgreSQL va Redis (`test_live`, `test_intelligence_live`, `test_assistant_live`, `test_isolation_live`) | Hammasi o‘tdi (77 test) |
+| Haqiqiy tashqi serverlar (`test_drivers_real`, 3 guruh) | 11/11 har guruhda |
 | Web unit | 118/118 |
-| Monitoring markazi (Codex #01, #02 bilan) | 71/71 |
+| Monitoring markazi (Codex #01, #02, #72 bilan) | 73/73, 0 skip |
 | Yo‘nalishlar | 12/12 |
 | Dashboard va builder | 8/8 |
-| Aqlli tahlil sahifalari | 11/11 |
+| Aqlli tahlil sahifalari | 13/13 |
 | Eski 20 ta suite (smoke, brauzer, xavfsizlik) | 67 o‘tdi, 0 xato, 1 tasi o‘tkazildi (screenshot sozlamasi) |
 | tsc, eslint, ruff, build | Toza |
 

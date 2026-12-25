@@ -12,4 +12,14 @@ Yangi modullardagi tergov, tavsiya, yordamchi va hisobotlar **qoidalar asosida**
 
 Loglar va hujjatlar ishonchsiz ma’lumot deb olinadi: ulardagi matn qoida yoki so‘rovga aylana olmaydi.
 
-Til modelini yordamchiga ulash keyingi qadam: model faqat shu 15 ta javobdan birini tanlaydi, raqamni esa baza beradi.
+## Lokal model (`assistant.py`)
+
+| Vazifa | Model nima qiladi | Model bo‘lmasa |
+|---|---|---|
+| Savolni tanish | Ruxsat etilgan mavzulardan birini tanlaydi | So‘zlar bo‘yicha qoida |
+| Matndan dashboard | Ruxsat etilgan tayyor panellardan tanlaydi, saqlashni odam bosadi | Panel nomidagi so‘zlar |
+| Erkin izoh (`AI_ASSISTANT_TEXT=true`) | 2–3 gap. Boshqa til, ma’lumotda yo‘q raqam, havola bo‘lsa ko‘rsatilmaydi | O‘chiq |
+
+Raqam va “Nimaga e’tibor berish kerak” har doim qoidadan. Model SQL yozmaydi va hech narsani o‘zgartirmaydi.
+
+Haqiqiy model sinovi (GitHub Actions, protsessorda, 19 savol, uch til): `qwen3:4b` 16–17 ta, `qwen2.5:7b` 16 ta savolni to‘g‘ri tanidi. Panel tanlashda 7b aniqroq. O‘zbekcha erkin matn ikkalasida ham sifatsiz, ruscha va inglizchada ba’zan asossiz da’vo bor, shu sabab u standart holatda o‘chiq.

@@ -112,6 +112,18 @@ class Intelligence(unittest.TestCase):
         self.assertIn("ruxsatingiz yo‘q", said.json()["text"])
         self.assertNotIn("Hidden finding", said.text)
 
+    def test_the_worker_saves_the_scores_of_the_day(self):
+        from sentinel_api import intelligence_worker
+
+        with connect_postgres() as c:
+            c.execute("DELETE FROM score_history WHERE org_id = %s", (self.org,))
+        with self.assertNoLogs("sentinel_api.intelligence_worker", "ERROR"):
+            intelligence_worker.snapshots()
+        with connect_postgres() as c:
+            saved = c.execute("SELECT value FROM score_history WHERE org_id = %s AND score = 'monitoring'", (self.org,)).fetchone()  # fmt: skip
+        shown = next(s for s in self.get("/coverage/scores", self.admin)["scores"] if s["key"] == "monitoring")  # fmt: skip
+        self.assertEqual(saved[0], shown["score"])
+
     # ---------- identity ----------
 
     def test_identity_never_merges_by_itself_and_loses_nothing(self):

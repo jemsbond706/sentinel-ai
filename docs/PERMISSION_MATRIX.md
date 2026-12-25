@@ -5,7 +5,7 @@
 | Modul | Amal | Endpointlar | Rollar soni |
 |---|---|---|---|
 | ai | configure | 2: `POST /dashboard/brief`, `PUT /ai/settings` | 2/24 |
-| ai | execute | 2: `POST /insight/ask`, `POST /knowledge/ask` | 21/24 |
+| ai | execute | 4: `POST /insight/ask`, `POST /insight/dashboard`, `POST /insight/explain`, `POST /knowledge/ask` | 21/24 |
 | ai | view | 2: `GET /ai/status`, `GET /ai/usage` | 21/24 |
 | ai_defense | configure | 6: `DELETE /ai-defense/assets/{asset_id}`, `POST /ai-defense/assets`, `POST /ai-defense/inspect`, `PUT /ai-defense/assets/{asset_id}`, `PUT /ai-defense/demo`, `PUT /ai-defense/policy` | 2/24 |
 | ai_defense | resolve | 2: `POST /ai-defense/events/{event_id}/incident`, `POST /ai-defense/events/{event_id}/status` | 3/24 |

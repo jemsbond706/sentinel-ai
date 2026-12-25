@@ -41,3 +41,9 @@ Kod, sahifa, API, jadval, ruxsat va testlar jadvali: `FEATURE_INVENTORY.md`, oxi
 7. `migrations/041_intelligence.sql`: eski bazada qayta bajarilishi.
 
 Test natijalari: `TEST_REPORT.md`. Tezlik: `PERFORMANCE_REPORT.md`. Ma’lum muammolar: `KNOWN_ISSUES.md`. Bajarilmagan ishlar: `REMAINING_TASKS.md`. O‘zgargan fayllar: `git diff --stat 87a2f60..nazar-enterprise`.
+
+## PR #72 va keyingi bosqich
+
+PR #72 ning ikkala commiti (`ec6da3f`, `9a7cb9e`) muallifi saqlangan holda olindi: `d927ca4`, `81729ba`. CI’dagi takroriy qadam bitta qilindi va o‘tkazib yuborilgan test endi xato hisoblanadi. #67–#69 funksiyalari avvaldan bor. #70 g‘oyasi (tugmalar rolga mos) yangi builderda tekshirildi: boards-browser 7. Hech bir PR merge qilinmadi.
+
+Talablar inventari, commit, fayl va cheklovlar: `REQUIREMENTS_INVENTORY.md`.

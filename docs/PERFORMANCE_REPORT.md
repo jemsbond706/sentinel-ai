@@ -22,6 +22,22 @@
 | Tavsiyalar | 894 | Odatiy holat | 607 |
 | Haftalik hisobot | 1159 | Blue Team dashboardi | 477 |
 
-**Bir vaqtda 20 foydalanuvchi, 60 ta og‘ir so‘rov: xato yo‘q, lekin mediana 3.7 s, eng uzuni 6.9 s.** Sabab: pasport va qamrov har so‘rovda butun parkni qayta hisoblaydi. Bunday yuklama kutilsa, natijani 30–60 soniya keshlash birinchi qadam.
+**20 foydalanuvchi, 60 ta og‘ir so‘rov (pasportlar, qamrov, tergov):**
 
-Sinov haqiqiy Docker muhitida emas, dastur ichida (TestClient) o‘tkazildi. Millionlab hodisa sinalmagan.
+| Hajm | Oldin: mediana / eng uzuni | Hozir |
+|---|---|---|
+| 100 ming hodisa | 4439 / 7854 ms | 333 / 639 ms |
+| 1 mln hodisa, 1 mln log | xatolar bilan (503) | 942 / 2104 ms, xatosiz |
+
+Nima o‘zgardi: natija 20 soniya umumiy (`cache.py`, bitta hisob, qolganlar kutadi), o‘zgarishdan keyin darhol yangilanadi; ikkita indeks (`042_scale.sql`); PostgreSQL JIT o‘chirildi; dashboard signallari parallel. Kesh tashkilot, filial va huquq bo‘yicha alohida.
+
+| 1 mln hodisa, ms | Birinchi ochilish | Keyingi 20 s |
+|---|---|---|
+| Pasportlar / bitta pasport | 502 / 20 | 14 / 19 |
+| Qamrov / ballar | 683 / 396 | 11 / 13 |
+| Purple / tavsiyalar | 815 / 1013 | 11 / 10 |
+| Tergov / replay (1 kun) | 139 / 299 | 139 / 285 |
+| Blue Team dashboardi | 1268 | 18 |
+| Haftalik hisobot | 1467 | 1499 |
+
+Sinov dastur ichida (TestClient) o‘tkazildi, tarmoq va brauzer vaqti kirmaydi.

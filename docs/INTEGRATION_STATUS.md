@@ -2,14 +2,14 @@
 
 ## Integratsiyalar markazi
 
-19 ta ichki plugin. Har birining o‘z namunasi bor va u `test_intelligence_rules.py` da tekshiriladi.
+19 ta ichki plugin. Har birining o‘z namunasi bor va u `tests/test_intelligence_rules.py` da tekshiriladi.
 
 | Tekshirilgani | Pluginlar |
 |---|---|
 | To‘liq yo‘l: HTTP orqali qabul qilish yoki o‘qish, saqlash, takrorni aniqlash | `wazuh-alerts`, `netbox` (sinov serveri), `stix`, `csv-assets` |
 | Faqat namunada | `suricata-eve`, `zeek-notice`, `falco`, `grafana-alerts`, `cef`, `leef`, `otlp-logs`, `mqtt-bridge`, `xml-events`, `librenms`, `proxmox-vm`, `taxii`, `misp`, `defectdojo`, `dependency-track` |
 
-**Hech bir plugin haqiqiy tashqi mahsulotga ulab sinalmagan**: bu muhitda ularning serveri va kaliti yo‘q. Faqat PostgreSQL, MariaDB, Redis va Prometheus haqiqiy serverda sinalgan (`DATA_SOURCES.md`).
+**Hech bir plugin haqiqiy tashqi mahsulotga ulab sinalmagan**: bu muhitda ularning serveri va kaliti yo‘q. Ma’lumot manbalarining 16 tasi haqiqiy serverda sinalgan (`DATA_SOURCES.md`).
 
 ## Protokollar
 

@@ -7,7 +7,7 @@ import signal
 import threading
 import time
 
-from . import coverage, engine, healing
+from . import coverage, engine, healing, passport
 from .common import database
 from .monitoring_worker import heartbeat
 
@@ -20,8 +20,8 @@ def snapshots() -> None:
     for org in database(lambda c: c.execute("SELECT id FROM organizations").fetchall()):
 
         def save(c, org_id=org["id"]):
-            _, every = coverage.everything(c, org_id)
-            coverage.snapshot(c, org_id, every)
+            rows = passport.estate(c, org_id)
+            coverage.snapshot(c, org_id, coverage.computed(c, org_id, rows))
 
         try:
             database(save)

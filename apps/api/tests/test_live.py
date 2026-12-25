@@ -32,6 +32,8 @@ if LIVE:
 
 @unittest.skipUnless(LIVE, "needs NAZAR_LIVE_TESTS=1 and a *_test database")
 class Live(unittest.TestCase):
+    SESSION = 600
+
     @classmethod
     def setUpClass(cls):
         accounts.migrate()
@@ -111,7 +113,7 @@ class Live(unittest.TestCase):
                 )
         with connect_redis() as r:
             key = "sentinel:session:" + digest(token)
-            r.set(key, str(account), ex=600)
+            r.set(key, str(account), ex=getattr(cls, "SESSION", 600))
             r.sadd(f"sentinel:account-sessions:{account}", key)
         return {"id": account, "name": name, "h": {"Authorization": "Bearer " + token}}
 
@@ -291,7 +293,11 @@ class Live(unittest.TestCase):
                 (made["id"],),
             )
         with connect_redis() as r:
-            r.set("sentinel:session:" + digest(token), made["id"], ex=600)
+            r.set(
+                "sentinel:session:" + digest(token),
+                made["id"],
+                ex=600,
+            )
         him = {"h": {"Authorization": "Bearer " + token}}
         target = self.people["guest"]["id"]
         for body in ({"role_key": "org_admin"}, {"role_key": "soc_l3"}):

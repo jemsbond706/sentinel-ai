@@ -17,6 +17,19 @@ O‘z kodimizni o‘zimiz ko‘rib chiqdik. Mustaqil pentest o‘tkazilmagan.
 | `pip-audit` | 1 ta: `pillow 13.0.0`, CVE-2026-137940, tuzatilgan versiyasi hali yo‘q. U hisobot kutubxonalari bilan keladi. Zaif qism (ImageMath) Nazar’da chaqirilmaydi va Nazar rasm fayllarini ochmaydi |
 | `security-smoke.mjs` | 11/11 |
 
+## 2026-12-25: hamma endpoint bo‘yicha ajratish sinovi
+
+`test_isolation_live.py` har bir marshrutni begona tashkilot, boshqa yo‘nalish, boshqa filial va har bir rol nomidan chaqiradi. Topilgan va yopilgan sizishlar (bitta tashkilot ichida, yo‘nalishlar orasida):
+
+| Joy | Nima ko‘rinardi |
+|---|---|
+| Topologiya xaritasi | Incident, topilma, hujum nomlari va pentest rejalari |
+| Faoliyat jurnali | Boshqa yo‘nalish yozuvlari |
+| Smena topshirish | Uzilgan qurilmalar nomi |
+| O‘zgarishlar | Audit nomi |
+
+Tashkilotlar orasida sizish topilmadi. Yana: tashqi MariaDB’ga administrator hisobi bilan ulanganda `SELECT ... INTO OUTFILE` serverga fayl yoza olardi. Endi fayl, tashqi tarmoq va jarayon funksiyalari uchala SQL turida rad etiladi.
+
 ## Yangi modullar
 
 | Tekshiruv | Natija |

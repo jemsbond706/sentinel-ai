@@ -49,6 +49,7 @@ ASKED = [
 
 @unittest.skipUnless(LIVE and URL, "needs NAZAR_REAL_MODEL and the live database")
 class RealModel(unittest.TestCase):
+    SESSION = 7200  # a model on a processor takes longer than the usual test session
     person = classmethod(test_live.Live.person.__func__)
     call = test_live.Live.call
 
