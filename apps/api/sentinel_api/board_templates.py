@@ -54,20 +54,22 @@ def _kpis(*items) -> list[dict]:
 
 
 BAD = {"good": "down"}
+# What is open right now, whenever it began: the time filter must never hide an old open finding.
+NOW = {"good": "down", "all_time": True}
 UP = {"good": "up"}
 K = {
     "assets": (T("Qurilmalar", "Assets", "Устройства"), "assets", "", "count", None, {}),
     "offline": (T("Aloqasi yo‘q", "Offline devices", "Не в сети"), "assets", "status:offline", "count", None, {**BAD, "warn": 1, "critical": 3}),
     "uptime": (T("Tizim mavjudligi", "Availability", "Доступность"), "availability", "", "percent", "device.up", {**UP, "unit": "%", "warn": 99, "critical": 95}),
-    "alerts": (T("Ochiq ogohlantirishlar", "Open alerts", "Открытые оповещения"), "alerts", "status:open", "count", None, {**BAD, "warn": 1}),
-    "incidents": (T("Faol insidentlar", "Active incidents", "Активные инциденты"), "incidents", "incident.active:true", "count", None, {**BAD, "warn": 1}),
-    "critical": (T("Kritik insidentlar", "Critical incidents", "Критические инциденты"), "incidents", "incident.active:true AND severity:critical", "count", None, {**BAD, "critical": 1}),
+    "alerts": (T("Ochiq ogohlantirishlar", "Open alerts", "Открытые оповещения"), "alerts", "status:open", "count", None, {**NOW, "warn": 1}),
+    "incidents": (T("Faol insidentlar", "Active incidents", "Активные инциденты"), "incidents", "incident.active:true", "count", None, {**NOW, "warn": 1}),
+    "critical": (T("Kritik insidentlar", "Critical incidents", "Критические инциденты"), "incidents", "incident.active:true AND severity:critical", "count", None, {**NOW, "critical": 1}),
     "attacks": (T("Hujum hodisalari", "Attack events", "События атак"), "events", ATT, "count", None, BAD),
     "attackers": (T("Hujum manbalari", "Attack sources", "Источники атак"), "events", ATT, "unique", "source.ip", BAD),
     "severe": (T("Kritik hodisalar", "Critical events", "Критические события"), "events", ATT + " AND severity:critical", "count", None, {**BAD, "critical": 1}),
-    "vulns": (T("Ochiq zaifliklar", "Open vulnerabilities", "Открытые уязвимости"), "vulnerabilities", "finding.active:true", "count", None, {**BAD, "warn": 1}),
-    "critvulns": (T("Kritik zaifliklar", "Critical vulnerabilities", "Критические уязвимости"), "vulnerabilities", "finding.active:true AND severity:critical", "count", None, {**BAD, "critical": 1}),
-    "overdue": (T("Muddati o‘tgan", "Overdue fixes", "Просроченные исправления"), "vulnerabilities", "finding.overdue:true", "count", None, {**BAD, "critical": 1}),
+    "vulns": (T("Ochiq zaifliklar", "Open vulnerabilities", "Открытые уязвимости"), "vulnerabilities", "finding.active:true", "count", None, {**NOW, "warn": 1}),
+    "critvulns": (T("Kritik zaifliklar", "Critical vulnerabilities", "Критические уязвимости"), "vulnerabilities", "finding.active:true AND severity:critical", "count", None, {**NOW, "critical": 1}),
+    "overdue": (T("Muddati o‘tgan", "Overdue fixes", "Просроченные исправления"), "vulnerabilities", "finding.overdue:true", "count", None, {**NOW, "critical": 1}),
     "latency": (T("O‘rtacha kechikish", "Average latency", "Средняя задержка"), "availability", "", "avg", "network.latency", {**BAD, "unit": "ms"}),
     "p95": (T("Kechikish p95", "Latency p95", "Задержка p95"), "availability", "", "p95", "network.latency", {**BAD, "unit": "ms"}),
     "logs": (T("Log xabarlari", "Log messages", "Сообщения журналов"), "logs", "", "count", None, {}),

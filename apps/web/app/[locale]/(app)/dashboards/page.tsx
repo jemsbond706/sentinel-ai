@@ -1,86 +1,17 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { Library, type Section } from "../../../boards/library";
+import type { Library as Data } from "../../../boards/types";
+import { loadLive } from "../../../live-data";
 import { isLocale } from "../../../messages";
-import { inventoryRequest } from "../../../session";
-import { createDashboard } from "../../../dashboard-studio-actions";
-import { DashboardStudio } from "../../../dashboard-studio";
-import { studioCopy, type Dashboard, type Metrics, type WidgetSpec } from "../../../dashboard-studio-copy";
+import { currentSession } from "../../../session";
 
-async function getJson<T>(path: string): Promise<T | null> {
-  try {
-    const r = await inventoryRequest(path);
-    return r?.ok ? ((await r.json()) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-export default async function DashboardsPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ id?: string; error?: string }>;
-}) {
+export default async function Dashboards({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ id?: string; section?: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const { id, error } = await searchParams;
-  const t = studioCopy[locale];
-
-  const [list, metricsData, catalogData] = await Promise.all([
-    getJson<{ dashboards: Dashboard[] }>("/custom-dashboards"),
-    getJson<Metrics>("/custom-dashboards/metrics"),
-    getJson<{ widgets: WidgetSpec[] }>("/custom-dashboards/catalog"),
-  ]);
-  const dashboards = list?.dashboards ?? [];
-  const current = id ? dashboards.find((d) => d.id === id) : undefined;
-
-  return (
-    <>
-      <div className="inventory">
-        <header className="page-head">
-          <div>
-            <h1>{t.title}</h1>
-            <p className="muted">{t.subtitle}</p>
-          </div>
-        </header>
-
-        {current && metricsData && catalogData ? (
-          <DashboardStudio locale={locale} dashboard={current} metrics={metricsData} catalog={catalogData.widgets} />
-        ) : (
-          <>
-            {error && <p className="error" role="alert">{t.namePlaceholder}</p>}
-            <section className="panel inventory-panel">
-              <h2>{t.create}</h2>
-              <form className="inventory-form studio-create" action={createDashboard.bind(null, locale)}>
-                <label>{t.nameLabel}
-                  <input name="name" required maxLength={120} placeholder={t.namePlaceholder} />
-                </label>
-                <button className="button">{t.newDashboard}</button>
-              </form>
-            </section>
-
-            <section className="panel inventory-panel">
-              <h2>{t.mine}</h2>
-              {dashboards.length === 0 ? (
-                <p className="muted">{t.emptyList}</p>
-              ) : (
-                <ul className="studio-list" role="list">
-                  {dashboards.map((d) => (
-                    <li key={d.id}>
-                      <Link href={`/${locale}/dashboards?id=${d.id}`} className="studio-list-card">
-                        <strong>{d.name}</strong>
-                        <small className="muted">{d.layout.length} widget</small>
-                        <span className="studio-open">{t.open} →</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </div>
-    </>
-  );
+  if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
+  const { id, section } = await searchParams;
+  // Links from the first dashboard studio.
+  if (id && /^[0-9a-f-]{36}$/.test(id)) redirect(`/${locale}/dashboards/${id}`);
+  const start: Section = section === "favorites" || section === "mine" || section === "templates" ? section : "all";
+  return <Library locale={locale} section={start} initial={await loadLive<Data>(`/dashboards?section=${start}&limit=48`)} />;
 }

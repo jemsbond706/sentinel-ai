@@ -1,3 +1,4 @@
+import { Hub, HubTabs } from "../../../boards/hub";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Direction, Value, loadScope, loadVulns } from "../../../directions";
@@ -19,10 +20,14 @@ import { inventoryRequest } from "../../../session";
 import { InfoNote } from "../../../info-note";
 
 /** Red Team zone: verdict and pictures first, then the figures (not in Simple mode), the rule, the sections and the knowledge base. */
-export default async function Red({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Red({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ view?: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
+  if ((await searchParams).view !== "details") {
+    const hub = await Hub({ locale, path: "/red", board: "tpl:risk-findings", title: zonesCopy[locale].zones.red.title });
+    if (hub) return hub;
+  }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const k = homeCopy[locale].redKpi;
   const h = zonesCopy[locale].hero.red;
@@ -49,6 +54,7 @@ export default async function Red({ params }: { params: Promise<{ locale: string
   );
   return (
     <>
+      <HubTabs locale={locale} path="/red" on="details" />
       <Direction locale={locale} id="red" after={<KnowledgeAsk locale={locale} category="penetration_testing" title={k.ask} />}>
         {hero}
         <dl className="sec-kpis">

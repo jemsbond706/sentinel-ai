@@ -17,7 +17,7 @@ function request(path: string, options: RequestInit = {}) {
   }).catch(() => null);
 }
 
-export async function inventoryRequest(path: string, options: RequestInit = {}) {
+export async function inventoryRequest(path: string, options: RequestInit = {}, timeout = 5000) {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
@@ -26,7 +26,7 @@ export async function inventoryRequest(path: string, options: RequestInit = {}) 
     headers: { ...options.headers, ...authorization(token) },
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeout),
   }).catch(() => null);
 }
 

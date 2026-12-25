@@ -271,7 +271,7 @@ _EXEC = {
 
 # key -> (default interface mode, default workspace dashboard, matrix)
 ROLES: dict[str, tuple[str, str, Matrix]] = {
-    "org_admin": ("expert", "tpl:platform-health", _all()),
+    "org_admin": ("expert", "tpl:executive", _all()),
     "director": ("easy", "tpl:executive", _EXEC),
     "deputy_director": ("easy", "tpl:executive", _EXEC),
     "ciso": (

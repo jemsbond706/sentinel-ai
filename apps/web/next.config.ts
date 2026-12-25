@@ -34,7 +34,9 @@ const config: NextConfig = {
   },
   output: "standalone",
   // Knowledge uploads are forwarded by a server action; the API enforces its own 10 MB limit.
-  experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  // A page visited in the last 20 seconds opens from the browser's memory at once; dashboards then refresh their
+  // figures in the background. Signing in or out and every saved change empty that memory.
+  experimental: { serverActions: { bodySizeLimit: "11mb" }, staleTimes: { dynamic: 20 } },
   poweredByHeader: false,
 };
 

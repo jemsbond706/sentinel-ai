@@ -1,3 +1,4 @@
+import { Hub, HubTabs } from "../../../boards/hub";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -22,10 +23,14 @@ import { ActivityChart, RecentEvents } from "../../../glance";
 const band = { good: "healthy", fair: "attention", poor: "critical" } as const;
 
 /** Blue Team zone: verdict and pictures first, then the figures (not in Simple mode), the sections and the knowledge base. */
-export default async function Blue({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Blue({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ view?: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
+  if ((await searchParams).view !== "details") {
+    const hub = await Hub({ locale, path: "/blue", board: "tpl:soc-overview", title: zonesCopy[locale].zones.blue.title });
+    if (hub) return hub;
+  }
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
   const k = homeCopy[locale].blueKpi;
   const s = homeCopy[locale].securityKpi;
@@ -61,6 +66,7 @@ export default async function Blue({ params }: { params: Promise<{ locale: strin
   );
   return (
     <>
+      <HubTabs locale={locale} path="/blue" on="details" />
       <Direction locale={locale} id="blue" after={<KnowledgeAsk locale={locale} category="cyber_defense" title={k.ask} />}>
         {hero}
         <dl className="sec-kpis">

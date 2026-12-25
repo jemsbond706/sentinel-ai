@@ -124,7 +124,8 @@ class Live(unittest.TestCase):
                 ).fetchall()
             ]
             for table in ("approvals", "approval_policy", "iam_audit", "data_sources", "saved_searches", "dashboard_marks", "dashboard_priority", "custom_dashboards",
-                          "incidents", "security_events", "monitoring_samples",
+                          "incidents",
+                "vulnerabilities", "security_events", "monitoring_samples",
                 "monitoring_schedules", "monitoring_alerts", "asset_events", "org_features", "assets", "member_units", "memberships", "org_roles", "org_units"):  # fmt: skip
                 c.execute(f"DELETE FROM {table} WHERE org_id = ANY(%s::uuid[])", (ids,))  # type: ignore[arg-type]
             c.execute("DELETE FROM local_accounts WHERE id = ANY(%s)", (people,))
@@ -493,6 +494,31 @@ class Live(unittest.TestCase):
                 {},
                 board["id"],
             )
+
+    def test_old_open_findings_are_never_hidden_by_the_time_filter(self):
+        with connect_postgres() as c:
+            c.execute(
+                """INSERT INTO vulnerabilities (org_id, id, fingerprint, title, severity, due_at, first_seen)
+                   VALUES (%s, %s, %s, 'Old but open', 'critical', now(), now() - interval '40 days')""",
+                (self.org, uuid4(), secrets.token_hex(32)),
+            )
+        for board in ("executive", "risk-findings"):
+            got = self.call(
+                self.admin, "GET", f"/dashboards/tpl:{board}", expect=200
+            ).json()
+            tile = next(
+                p
+                for p in got["layout"]
+                if p["title"]["en"] == "Critical vulnerabilities"
+            )
+            data = self.call(
+                self.admin,
+                "POST",
+                f"/dashboards/tpl:{board}/panels/data",
+                {"time": {"last": "1h"}},
+                200,
+            ).json()
+            self.assertEqual(data["panels"][tile["id"]]["total"], 1, board)
 
     def test_a_dashboard_does_not_hand_out_data_rights(self):
         panel = {"id": "a", "title": "Incidents", "viz": "stat", "dataset": "incidents"}

@@ -23,7 +23,7 @@ const en = {
     expert: { name: "Expert", short: "Expert", hint: "High-density view for security analysts" },
   },
   themes: {
-    "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
+    nazar: "Nazar", "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
     graphite: "Graphite", "enterprise-light": "Enterprise Light", "oled-black": "OLED Black", "command-center": "Command Center", cyberpunk: "Cyberpunk Neon",
   },
   nav: {
@@ -197,7 +197,7 @@ const uz: Copy = {
     expert: { name: "Ekspert", short: "Ekspert", hint: "Xavfsizlik tahlilchilari uchun zich ko‘rinish" },
   },
   themes: {
-    "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
+    nazar: "Nazar", "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
     graphite: "Graphite", "enterprise-light": "Enterprise Light", "oled-black": "OLED Black", "command-center": "Command Center", cyberpunk: "Cyberpunk Neon",
   },
   nav: {
@@ -369,7 +369,7 @@ const ru: Copy = {
     expert: { name: "Эксперт", short: "Эксперт", hint: "Плотный вид для аналитиков безопасности" },
   },
   themes: {
-    "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
+    nazar: "Nazar", "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
     graphite: "Графит", "enterprise-light": "Enterprise Light", "oled-black": "OLED Black", "command-center": "Command Center", cyberpunk: "Cyberpunk Neon",
   },
   nav: {

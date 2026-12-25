@@ -1,20 +1,21 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { LanguageSwitch, NazarMark } from "../chrome";
 import { homeCopy } from "../home-copy";
 import { zoneOfPath, type ZoneId } from "../zones";
-import { zonesCopy } from "../zones-copy";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
 import { savePreferences } from "../preferences-actions";
 import { Submit } from "../submit";
 import { copy } from "../ui-copy";
+import { boardCopy } from "../boards/copy";
+import { nz } from "../nz";
 import { formatDuration } from "../metrics";
 import { ScopedLink } from "../monitoring/ScopedLink";
-import { onAlertsUpdated, onAlertsRevoked, onSessionChanged } from "./alert-access";
+import { announceShellAlerts, onShellAlerts, onAlertsUpdated, onAlertsRevoked, onSessionChanged } from "./alert-access";
 import { Icon, type IconName } from "./Icon";
 import type { NavId } from "./nav";
 
@@ -24,6 +25,8 @@ export type ShellZone = { id: ZoneId; label: string; icon: IconName; href: strin
 export type ShellNotification = { reference?: string; id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
   scope: string;
+  main: (ShellNavItem & { zone?: ZoneId })[];
+  person: { name: string; role: string; position: string; organization: string; minutes: number | null; expires: string | null; branch: boolean } | null;
   locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[]; zones: ShellZone[]; settings: ShellNavGroup;
   account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
   role: "admin" | "viewer" | null;
@@ -60,7 +63,7 @@ function useOutsideClose(open: boolean, close: () => void) {
 }
 
 export function ShellClient(props: ShellProps) {
-  const { locale, mode, theme, groups, zones, settings, account, role, health, notifications, notificationCount, children } = props;
+  const { locale, mode, theme, groups, zones, settings, account, role, health: rendered, notifications, notificationCount, children, main, person, scope } = props;
   const t = copy[locale];
   const pathname = usePathname();
   const router = useRouter();
@@ -74,6 +77,25 @@ export function ShellClient(props: ShellProps) {
   const [recent, setRecent] = useState<string[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+
+  // The shell outlives the pages, so its live facts are refreshed here and not by navigation.
+  const [health, setHealth] = useState(rendered);
+  useEffect(() => {
+    if (!account?.username) return;
+    const timer = window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch("/api/shell", { headers: { "X-Session-Scope": scope }, cache: "no-store" });
+        // The browser is signed in as someone else now: start over instead of mixing two people's screens.
+        if (response.status === 409) { window.location.reload(); return; }
+        if (!response.ok) throw new Error();
+        const got = await response.json();
+        setHealth({ api: got.api, detail: got.down.join(", ") || copy[locale].shell.healthDetailUp });
+        if (got.alerts) announceShellAlerts({ now: got.now, count: got.count, alerts: got.alerts });
+      } catch { setHealth({ api: "down", detail: copy[locale].shell.healthDetailDown }); }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [account?.username, scope, locale]);
 
   // A one-time password only opens the password form; the API refuses every other request until it is changed.
   const [previousAccount, setPreviousAccount] = useState<ShellProps["account"]>(null);
@@ -136,15 +158,15 @@ export function ShellClient(props: ShellProps) {
   // save is deliberately quiet: this browser keeps the choice, and the next sign-in here uploads it again
   // (see signIn in session.ts) while the account still has nothing saved.
   const signedIn = !sessionChanging && Boolean(account?.username) && !mustChange;
-  const remember = (change: { mode?: Mode; theme?: Theme }) => {
+  const remember = (change: { theme: Theme }) => {
     if (signedIn) void savePreferences(change).catch(() => false);
   };
+  // Only the public demo page lets a visitor try the three modes. For an account the administrator assigns it.
   const chooseMode = (next: Mode) => {
-    if (next === mode) return;
+    if (next === mode || account?.username) return;
     applyRootAttributes({ "data-mode": next });
     rememberPreference(modeCookie, next);
     startTransition(() => router.refresh());
-    remember({ mode: next });
   };
   const chooseTheme = (next: Theme) => {
     applyRootAttributes({ "data-theme": next }, colorScheme(next)); // instant; the cookie makes it stick across reloads
@@ -155,16 +177,15 @@ export function ShellClient(props: ShellProps) {
   const visibleGroups = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     const favoriteItems = items.filter((item) => item.href && favorites.includes(item.id));
-    // Inside a zone only its sections are listed; a search looks through every zone.
-    const zone = zones.find((entry) => entry.id === zoneOfPath(pathname));
-    const source = (needle ? groups : [...(zone?.groups ?? []), settings]).filter((group) => group.items.length);
+    // The module sections unfold under their entry in the main list; a search looks through every module.
+    const source = (needle ? groups : [{ ...settings, items: settings.items.filter((item) => !main.some((entry) => entry.id === item.id)) }]).filter((group) => group.items.length);
     const groupsOut = source.map((group) => ({
       ...group,
       items: group.items.filter((item) => !needle || item.label.toLowerCase().includes(needle))
         .filter((item) => !(item.href && favorites.includes(item.id) && !needle)),
     })).filter((group) => group.items.length);
     return { favoriteItems: needle ? [] : favoriteItems, groups: groupsOut };
-  }, [groups, zones, settings, pathname, items, favorites, filter]);
+  }, [groups, settings, main, items, favorites, filter]);
 
   const recentItems = recent.map((id) => items.find((item) => item.id === id && item.href)).filter(Boolean) as ShellNavItem[];
 
@@ -209,8 +230,18 @@ export function ShellClient(props: ShellProps) {
           <span className="sr-only">{t.shell.filterNav}</span>
           <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t.shell.filterNav} autoComplete="off" />
         </label>
-        <ZoneSwitch locale={locale} zones={zones} current={zoneOfPath(pathname)} />
         <nav aria-label={t.shell.nav}>
+          {!filter.trim() && <ul className="nav-main" role="list">{main.map((item) => {
+            const zone = zoneOfPath(pathname), direct = item.href === pathname || (item.id !== "overview" && pathname.startsWith(item.href + "/"));
+            // An entry of its own (Assets, SOC) wins over the module it also belongs to.
+            const own = main.some((other) => !other.zone && other.href === pathname);
+            const on = direct || (Boolean(item.zone) && item.zone === zone && !own);
+            const inside = item.zone && zone === item.zone ? zones.find((entry) => entry.id === zone)?.groups ?? [] : [];
+            return <li key={item.id}><Link className={`nav-link${item.zone ? ` zone-tab zone-${item.zone}` : ""}`} href={item.href!} aria-current={direct ? "page" : on ? "true" : undefined} title={item.label}>
+              <Icon name={item.icon} /><span className="nav-label">{item.label}</span><Pending /></Link>
+              {inside.length > 0 && !collapsed && <div className="nav-inside">{inside.map((group) => <div className="nav-group" key={group.id}><p className="nav-title">{group.label}</p>
+                <ul role="list">{group.items.filter((entry) => entry.href !== item.href).map(renderItem)}</ul></div>)}</div>}</li>;
+          })}</ul>}
           {visibleGroups.favoriteItems.length > 0 && (
             <div className="nav-group">
               <p className="nav-title">{t.shell.favorites}</p>
@@ -264,8 +295,8 @@ export function ShellClient(props: ShellProps) {
               <button className="icon-btn hide-small" type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}
                 aria-label={t.shell.fullscreen} title={t.shell.fullscreen}><Icon name="maximize" /></button>
             )}
-            {!sessionChanging && <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} signOut={props.signOut}
-              onMode={chooseMode} onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
+            {!sessionChanging && <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} person={person} signOut={props.signOut}
+              onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
           </div>
         </header>
         <div className="workspace-body">
@@ -277,7 +308,7 @@ export function ShellClient(props: ShellProps) {
         </div>
       </div>
       {palette && !sessionChanging && <CommandPalette scope={props.scope} locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
-        onMode={chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
+        onMode={account?.username ? undefined : chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
     </div>
   );
 }
@@ -295,13 +326,25 @@ function ModeSwitch({ locale, mode, onMode }: { locale: Locale; mode: Mode; onMo
   );
 }
 
+const personCopy: Record<Locale, Record<"login" | "role" | "position" | "organization" | "branch" | "session" | "minutes" | "assigned", string>> = {
+  uz: { login: "Login", role: "Rol", position: "Lavozim", organization: "Tashkilot", branch: "filial doirasida", session: "Sessiya", minutes: "{n} daqiqa", assigned: "Rol va interfeys rejimini administrator belgilaydi." },
+  ru: { login: "Логин", role: "Роль", position: "Должность", organization: "Организация", branch: "в рамках филиала", session: "Сессия", minutes: "{n} минут", assigned: "Роль и режим интерфейса назначает администратор." },
+  en: { login: "Username", role: "Role", position: "Position", organization: "Organization", branch: "branch scope", session: "Session", minutes: "{n} minutes", assigned: "The administrator assigns the role and the interface mode." },
+};
+
+/** The old page stays until the new one is ready; this thin line says the click was heard. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="nav-pending" aria-hidden="true" /> : null;
+}
+
 /** One menu for everything about the person and the display: theme always, and on small screens also mode,
  * language and sign-out, so the top bar stays a single row on every screen. */
-function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTheme, path }: {
+function AccountMenu({ locale, mode, theme, account, role, person, signOut, onTheme, path }: {
   locale: Locale; mode: Mode; theme: Theme; account: ShellProps["account"]; role: ShellProps["role"];
-  signOut: ShellProps["signOut"]; onMode: (value: Mode) => void; onTheme: (value: Theme) => void; path: string;
+  person: ShellProps["person"]; signOut: ShellProps["signOut"]; onTheme: (value: Theme) => void; path: string;
 }) {
-  const t = copy[locale];
+  const t = copy[locale], p = personCopy[locale];
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useOutsideClose(open, close);
@@ -310,18 +353,22 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
     <div className="popover-host account-host" ref={ref}>
       <button className="account-btn" type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((value) => !value)}
         aria-label={`${t.shell.account}: ${account.username}`}>
-        <span className="avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
-        <span className="username">{account.username}</span>
-        <span className="chip mode-chip" title={t.modes[mode].name}>{t.modes[mode].short}</span>
-        {role && <span className={`chip role ${role}`} title={t.shell.roleNote}>{t.shell.roles[role]}</span>}
+        <span className="avatar" aria-hidden="true">{(person?.name ?? account.username).slice(0, 1).toUpperCase()}</span>
+        <span className="who"><span className="username">{person?.name ?? account.username}</span>
+          <small>{person ? `${person.role} · ${t.modes[mode].name}` : role ? t.shell.roles[role] : ""}</small></span>
         <Icon name="down" size={14} />
       </button>
       {open && (
         <div className="popover account-menu" role="dialog" aria-label={t.shell.account}>
-          <p className="popover-title">{account.username}{role && <span className="muted small"> · {t.shell.roles[role]}</span>}</p>
-          <p className="muted small">{t.shell.roleNote}</p>
-          <div className="menu-row"><span>{t.shell.mode}</span><ModeSwitch locale={locale} mode={mode} onMode={onMode} />
-            <small className="muted">{t.modes[mode].hint}</small></div>
+          <p className="popover-title">{person?.name ?? account.username}</p>
+          <dl className="who-card">
+            <dt>{p.login}</dt><dd>{account.username}</dd>
+            {person && <><dt>{p.role}</dt><dd>{person.role}</dd>{person.position && <><dt>{p.position}</dt><dd>{person.position}</dd></>}
+              <dt>{p.organization}</dt><dd>{person.organization}{person.branch ? ` (${p.branch})` : ""}</dd></>}
+            <dt>{t.shell.mode}</dt><dd title={t.modes[mode].hint}>{t.modes[mode].name}</dd>
+            <dt>{p.session}</dt><dd>{p.minutes.replace("{n}", String(person?.minutes ?? 480))}</dd>
+          </dl>
+          <p className="muted small">{p.assigned}</p>
           <div className="menu-row"><span>{t.shell.language}</span><LanguageSwitch locale={locale} path={path} /></div>
           <label className="menu-row"><span>{t.shell.theme}</span>
             <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
@@ -366,6 +413,11 @@ function NotificationCenter({ locale, items: rendered, count: renderedCount, sig
         age: row.openedAt ? copy[locale].dash.ago.replace("{age}", formatDuration(at - Date.parse(row.openedAt), copy[locale].units)) : "—",
       })),
     });
+  }), [locale, rendered]);
+  useEffect(() => onShellAlerts(({ now, count, alerts }) => {
+    setRevoked(null);
+    setUpdate({ original: rendered, count, items: alerts.map((row) => ({ id: row.id, reference: row.reference, name: row.name, acknowledged: row.acknowledged,
+      age: copy[locale].dash.ago.replace("{age}", formatDuration(now - Date.parse(row.opened_at), copy[locale].units)) })) });
   }), [locale, rendered]);
   const hidden = revoked !== null && revoked.list === rendered;
   const current = update?.original === rendered ? update : null;
@@ -426,11 +478,12 @@ function CopilotPanel({ locale, onClose }: { locale: Locale; onClose: () => void
   );
 }
 
+const discoverTitle: Record<Locale, string> = { uz: "Ma’lumotlar (30 kun)", ru: "Данные (30 дней)", en: "Data (30 days)" };
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
 function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
   scope: string; locale: Locale; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
-  onMode: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot: () => void; onFullscreen?: () => void;
+  onMode?: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
   const router = useRouter();
@@ -470,20 +523,35 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [query, scope]);
 
+  const [found, setFound] = useState<{ dataset: string; total: number | null }[]>([]);
+  useEffect(() => {
+    const text = query.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (text.length < 2) { setFound([]); return; }
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => nz<{ groups: { dataset: string; total: number | null }[] }>(`/discover/universal?q=${encodeURIComponent(text)}`, { signal: stop.signal })
+      .then((r) => setFound(r.groups.filter((g) => g.total)), () => undefined), 300);
+    return () => { stop.abort(); window.clearTimeout(timer); };
+  }, [query]);
+
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [];
     for (const item of items) if (item.href) list.push({ id: `nav-${item.id}`, group: t.palette.pages, label: item.label, run: () => go(item.href as string) });
-    for (const value of modes) if (value !== mode) list.push({ id: `mode-${value}`, group: t.palette.actions, label: `${t.palette.switchMode}: ${t.modes[value].name}`, run: () => { onMode(value); onClose(); } });
+    if (onMode) for (const value of modes) if (value !== mode) list.push({ id: `mode-${value}`, group: t.palette.actions, label: `${t.palette.switchMode}: ${t.modes[value].name}`, run: () => { onMode(value); onClose(); } });
     for (const value of themes) if (value !== theme) list.push({ id: `theme-${value}`, group: t.palette.actions, label: `${t.palette.switchTheme}: ${t.themes[value]}`, run: () => { onTheme(value); onClose(); } });
     list.push({ id: "copilot", group: t.palette.actions, label: t.palette.openCopilot, run: () => { onCopilot(); onClose(); } });
     if (onFullscreen) list.push({ id: "fullscreen", group: t.palette.actions, label: t.shell.fullscreen, run: () => { onFullscreen(); onClose(); } });
     for (const asset of assets) list.push({ id: `asset-${asset.id}`, group: t.palette.devices, label: asset.name, hint: asset.address, run: () => go(`/${locale}/assets?asset=${asset.id}`) });
+    for (const group of found) list.push({
+      id: `found-${group.dataset}`, group: discoverTitle[locale], label: boardCopy[locale].datasets[group.dataset] ?? group.dataset, hint: String(group.total),
+      run: () => go(group.dataset === "users" ? `/${locale}/settings/access` : group.dataset === "dashboards" ? `/${locale}/dashboards` : `/${locale}/discover?ds=${group.dataset}&t=30d&q=${encodeURIComponent(query.trim())}`),
+    });
     return list;
-  }, [items, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
+  }, [items, found, query, assets, mode, theme, t, locale, go, onMode, onTheme, onCopilot, onFullscreen, onClose]);
 
   const needle = query.trim().toLowerCase();
-  const shown = commands.filter((command) => command.group === t.palette.devices || !needle || command.label.toLowerCase().includes(needle));
+  const shown = commands.filter((command) => command.group === t.palette.devices || command.group === discoverTitle[locale] || !needle || command.label.toLowerCase().includes(needle));
   const index = Math.min(cursor, Math.max(shown.length - 1, 0));
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -524,20 +592,6 @@ function CommandPalette({ scope, locale, mode, theme, items, onClose, onMode, on
         <p className="palette-foot muted small">{t.palette.footer}</p>
       </div>
     </dialog>
-  );
-}
-
-/** The four zones, always visible at the top of the sidebar: the current one is highlighted. */
-function ZoneSwitch({ locale, zones, current }: { locale: Locale; zones: ShellZone[]; current: ZoneId | null }) {
-  const z = zonesCopy[locale];
-  return (
-    <nav className="zone-switch" aria-label={z.zonesNav}>
-      {zones.map((zone) => (
-        <Link key={zone.id} href={zone.href} className={`zone-tab zone-${zone.id}`} aria-current={current === zone.id ? "true" : undefined} title={zone.label}>
-          <Icon name={zone.icon} size={16} /><span className="nav-label">{zone.label}</span>
-        </Link>
-      ))}
-    </nav>
   );
 }
 

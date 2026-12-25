@@ -42,3 +42,13 @@ export function onAlertsUpdated(listener: (detail: AlertUpdate) => void) {
   window.addEventListener(UPDATED, receive);
   return () => window.removeEventListener(UPDATED, receive);
 }
+
+export type ShellAlerts = { now: number; count: number; alerts: { id: string; reference?: string; name: string; acknowledged: boolean; opened_at: string }[] };
+const SHELL = "nazar:shell-alerts";
+/** The shell's own refresh of its notification list. */
+export const announceShellAlerts = (detail: ShellAlerts) => { window.dispatchEvent(new CustomEvent(SHELL, { detail })); };
+export function onShellAlerts(listener: (detail: ShellAlerts) => void) {
+  const receive = (event: Event) => listener((event as CustomEvent<ShellAlerts>).detail);
+  window.addEventListener(SHELL, receive);
+  return () => window.removeEventListener(SHELL, receive);
+}
