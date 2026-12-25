@@ -300,6 +300,113 @@ class RedisSource(Driver):
             raise SourceError("connect_failed") from error
 
 
+class Mongo(Driver):
+    port, query, language = 27017, True, "MongoDB filter"
+    # Operators that run JavaScript on the server.
+    CODE = {"$where", "$function", "$accumulator"}
+
+    def connect(self, t: Target):
+        import pymongo
+
+        options: dict = {"tls": False}
+        if t.tls != "off":
+            # The connection goes to the checked address, so the name in the certificate cannot be compared with it.
+            options = {"tls": True, "tlsAllowInvalidHostnames": True}
+            if t.ca_cert:
+                import tempfile
+
+                with tempfile.NamedTemporaryFile(
+                    "w", suffix=".pem", delete=False
+                ) as file:
+                    file.write(t.ca_cert)
+                options["tlsCAFile"] = file.name
+        if t.username:
+            options |= {"username": t.username, "password": t.secret, "authSource": "admin"}  # fmt: skip
+        try:
+            # Direct: a replica set must not send the connection to an address nobody approved.
+            return pymongo.MongoClient(
+                t.address, t.port, directConnection=True, connect=False, maxPoolSize=1, appname="nazar",
+                serverSelectionTimeoutMS=t.connect_timeout * 1000, connectTimeoutMS=t.connect_timeout * 1000,
+                socketTimeoutMS=(t.query_timeout + 1) * 1000, retryReads=False, **options,
+            )  # fmt: skip
+        except (pymongo.errors.PyMongoError, OSError, ssl.SSLError) as error:
+            raise SourceError("connect_failed") from error
+        finally:
+            if "tlsCAFile" in options:
+                os.unlink(options["tlsCAFile"])
+
+    def ask(self, t, work):
+        from pymongo import errors
+
+        client = self.connect(t)
+        try:
+            return work(client)
+        except errors.OperationFailure as error:
+            raise SourceError(
+                {18: "auth_failed", 13: "denied", 50: "timeout"}.get(
+                    error.code or 0, "bad_statement"
+                )
+            ) from error
+        except errors.ServerSelectionTimeoutError as error:
+            raise SourceError(
+                "tls_failed"
+                if "SSL" in str(error) or "certificate" in str(error)
+                else "connect_failed"
+            ) from error
+        except errors.NetworkTimeout as error:
+            raise SourceError("timeout") from error
+        except errors.PyMongoError as error:
+            raise SourceError("bad_answer") from error
+        finally:
+            client.close()
+
+    def test(self, t):
+        def work(client):
+            # Listing needs the sign-in to be right; the version alone does not.
+            client[t.database or "admin"].list_collection_names()
+            return f"MongoDB {client.server_info()['version']}"
+
+        return self.ask(t, work)
+
+    def schema(self, t):
+        return self.ask(
+            t,
+            lambda client: [
+                {"name": n, "columns": []}
+                for n in sorted(client[t.database or "admin"].list_collection_names())
+                if not n.startswith("system.")
+            ][:2000],
+        )
+
+    def run(self, t, statement):
+        """`collection | {"field": "value"}`: only find(), with MongoDB's extended JSON for dates and ids."""
+        from bson import errors as bson_errors
+        from bson import json_util
+
+        name, _, text = statement.partition("|")
+        name = name.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", name) or name.startswith("system."):  # fmt: skip
+            raise SourceError("bad_statement")
+        try:
+            wanted = json_util.loads(text.strip() or "{}")
+        except (ValueError, TypeError, bson_errors.BSONError) as error:
+            raise SourceError("bad_statement") from error
+        if not isinstance(wanted, dict):
+            raise SourceError("bad_statement")
+        if self.CODE & set(re.findall(r"\$\w+", json_util.dumps(wanted))):
+            raise SourceError("read_only")
+
+        def work(client):
+            found = client[t.database or "admin"][name].find(
+                wanted, limit=MAX_ROWS + 1, max_time_ms=t.query_timeout * 1000
+            )
+            return list(found)
+
+        rows = self.ask(t, work)
+        columns = sorted({k for r in rows for k in r if k != "_id"})[:20]
+        return table(["_id", *columns], [[str(r.get("_id")), *(r.get(c) for c in columns)] for r in rows])  # fmt: skip
+
+
 class Http(Driver):
     """Products with an HTTP API. Redirects are refused: they could lead outside the approved networks."""
 
@@ -552,6 +659,7 @@ DRIVERS: dict[str, tuple[str, str, Driver]] = {
     "mysql": ("MySQL", "database", MySQL()),
     "mariadb": ("MariaDB", "database", MySQL()),
     "clickhouse": ("ClickHouse", "database", ClickHouse()),
+    "mongodb": ("MongoDB", "database", Mongo()),
     "redis": ("Redis", "database", RedisSource()),
     "prometheus": ("Prometheus", "monitoring", Prometheus()),
     "victoriametrics": ("VictoriaMetrics", "monitoring", Victoria()),

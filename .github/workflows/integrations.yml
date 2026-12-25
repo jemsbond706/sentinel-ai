@@ -1,0 +1,84 @@
+name: Integrations
+# Real database and monitoring servers, and a real local language model, all started for the run on the hosted runner
+# with synthetic data and removed afterwards. No paid service, no secret, no address of ours.
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+      - 'services/ai-gateway/**'
+      - 'scripts/ci/**'
+      - '.github/workflows/integrations.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [sql, search, monitoring]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/api/requirements*.txt
+      - run: pip install -r apps/api/requirements-dev.txt
+      - run: scripts/ci/real-servers.sh up ${{ matrix.group }} > "$RUNNER_TEMP/servers.json"
+      - name: Drivers against the real servers
+        working-directory: apps/api
+        run: |
+          export NAZAR_REAL_SERVERS="$(cat "$RUNNER_TEMP/servers.json")"
+          python -m unittest -v tests.test_drivers_real
+        env:
+          PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
+      - if: always()
+        run: scripts/ci/real-servers.sh down
+
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The product's default chat model. Free, open weights, runs on the runner's own processor.
+      MODEL: qwen3:4b
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/api/requirements*.txt
+      - run: pip install -r apps/api/requirements-dev.txt
+      - run: |
+          docker build -q -t sentinel-postgres-local infra/docker/postgres
+          docker run -d --name pg -e POSTGRES_DB=nazar_test -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=ci-only -p 127.0.0.1:5432:5432 sentinel-postgres-local
+          docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7.4.12-alpine
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.21
+          for i in $(seq 60); do docker exec pg pg_isready -h 127.0.0.1 -U sentinel -d nazar_test && break; sleep 1; done
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 1; done
+          docker exec ollama ollama pull "$MODEL" 2>&1 | tail -1
+      - name: The assistant with the real model
+        working-directory: apps/api
+        run: python -m unittest -v tests.test_model_real
+        env:
+          PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
+          NAZAR_REAL_MODEL: http://127.0.0.1:11434
+          AI_PROVIDER: ollama
+          AI_CHAT_MODEL: qwen3:4b
+          NAZAR_LIVE_TESTS: '1'
+          NAZAR_SECRET_KEY: ci-only-key-0123456789-0123456789abcdef
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_DB: nazar_test
+          POSTGRES_USER: sentinel
+          POSTGRES_PASSWORD: ci-only
+          REDIS_URL: redis://127.0.0.1:6379/0
+          ACTIVITY_LOG_DIR: /tmp/activity
+      - if: failure()
+        run: docker logs --tail 60 ollama

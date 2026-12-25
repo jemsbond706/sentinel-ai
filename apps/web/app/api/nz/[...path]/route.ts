@@ -28,7 +28,8 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   const response = await inventoryRequest(url, {
     method: request.method, body: body || undefined,
     ...(body ? { headers: { "Content-Type": "application/json" } } : {}),
-  }, 35_000);
+  // A language model on an ordinary processor may think for two minutes.
+  }, path[0] === "insight" && write ? 150_000 : 35_000);
   if (!response) return NextResponse.json({ detail: { code: "offline" } }, { status: 503, headers: NO_STORE });
   const headers = new Headers(NO_STORE);
   for (const name of ["content-type", "content-disposition", "x-truncated", "x-total-rows"]) {

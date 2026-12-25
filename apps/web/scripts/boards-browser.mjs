@@ -193,6 +193,12 @@ test("a new person signs in with the assigned role and sees only that", { skip }
   assert.equal(await his.locator(".ws-red").count(), 0, "a workspace the role has nothing in is not offered");
   await his.goto(`${web}/uz/red`);
   await his.getByRole("heading", { level: 1, name: "Bu yo‘nalishga ruxsatingiz yo‘q" }).waitFor();
+  // The builder's controls follow the role: this one may look at dashboards, not make them.
+  await his.goto(`${web}/uz/dashboards?ws=system`); await his.locator(".nz-card").first().waitFor();
+  for (const name of ["+ Yangi dashboard", "JSON import", "Matndan tuzish"]) assert.equal(await his.getByRole("button", { name }).count(), 0, name);
+  await his.locator(".nz-card-link").first().click(); await his.waitForURL(/dashboards\/tpl/); await drawn(his);
+  assert.equal(await his.getByRole("button", { name: "Tahrirlash" }).count(), 0);
+  assert.equal(await his.evaluate(async () => (await fetch("/api/nz/dashboards", { method: "POST", body: '{"name":"x"}', headers: { "Content-Type": "application/json" } })).status), 403);
   const refused = await his.evaluate(async () => Promise.all(["iam/users", "datasources"].map(async (p) => (await fetch(`/api/nz/${p}`)).status)));
   assert.deepEqual(refused, [403, 403]);
   await page.reload();

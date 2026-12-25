@@ -8,6 +8,7 @@ pyyaml==6.0.4
 maxminddb==3.3.0
 cryptography==51.0.1
 PyMySQL==1.1.2
+pymongo==4.20.3
 python-docx==1.2.0
 openpyxl==3.1.5
 python-pptx==1.0.2

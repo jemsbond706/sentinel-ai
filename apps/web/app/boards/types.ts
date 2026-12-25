@@ -47,7 +47,7 @@ export type LibraryItem = {
   shape: { x: number; y: number; w: number; h: number; viz: Viz }[];
   mark: { favorite: boolean; views: number; viewed_at: string | null; snoozed_until: string | null; useful: boolean | null };
 };
-export type Library = { dashboards: LibraryItem[]; total: number; categories: string[]; folders: string[]; can_create: boolean };
+export type Library = { dashboards: LibraryItem[]; total: number; categories: string[]; folders: string[]; can_create: boolean; can_export: boolean; can_ask: boolean };
 export type FieldInfo = { name: string; type: "keyword" | "text" | "ip" | "number" | "date" | "bool"; values: string[]; group: boolean };
 export type DatasetInfo = { key: string; time: boolean; columns: string[]; sort: string; workspaces: string[]; fields: FieldInfo[] };
 export type Datasets = { datasets: DatasetInfo[]; aliases: Record<string, string>; can_export: boolean; can_ask: boolean };

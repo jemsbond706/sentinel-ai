@@ -48,7 +48,7 @@ jobs:
           docker run -d --name pg -e POSTGRES_DB=nazar_test -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=ci-only -p 127.0.0.1:5432:5432 sentinel-postgres-local
           docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7.4.12-alpine
           for i in $(seq 60); do docker exec pg pg_isready -h 127.0.0.1 -U sentinel -d nazar_test && break; sleep 1; done
-      - run: python -m unittest tests.test_live tests.test_intelligence_live
+      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live
         working-directory: apps/api
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
@@ -108,6 +108,8 @@ jobs:
           printf 'DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24\n' >> .env
           # Deterministic offline provider: CI never downloads models or calls an AI service.
           printf 'AI_PROVIDER=mock\n' >> .env
+          # Stored connections need a key, and only a private Docker address may be reached.
+          printf 'NAZAR_SECRET_KEY=%s\nDATASOURCE_ALLOWED_CIDRS=172.16.0.0/12\n' "$(openssl rand -hex 24)" >> .env
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
@@ -179,6 +181,20 @@ jobs:
           # Synthetic events, incidents and findings (documentation addresses only) for the dashboard suites.
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < apps/web/scripts/fixtures/boards-seed.sql
           sleep 61
+          # A second PostgreSQL that belongs to nobody: synthetic rows, a reader who may only select. The connection
+          # test of the interface runs against it and never against Nazar's own database.
+          network="$(docker inspect --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}' "$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q postgres)" | grep '_data$')"
+          SYNTHETIC="$(openssl rand -hex 16)"
+          docker run -d --name synthetic-pg --network "$network" -e POSTGRES_DB=synthetic -e POSTGRES_USER=owner -e "POSTGRES_PASSWORD=$SYNTHETIC" postgres:16-alpine
+          for i in $(seq 60); do docker exec synthetic-pg psql -h 127.0.0.1 -U owner synthetic -c 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
+          docker exec -i synthetic-pg psql -q -v ON_ERROR_STOP=1 -U owner synthetic <<SQL
+          CREATE TABLE assets (id int, name text);
+          INSERT INTO assets VALUES (1, 'synthetic-a'), (2, 'synthetic-b');
+          CREATE ROLE reader LOGIN PASSWORD '$SYNTHETIC' NOSUPERUSER;
+          GRANT SELECT ON assets TO reader;
+          SQL
+          address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' synthetic-pg)"
+          export BOARDS_PG="{\"host\":\"$address\",\"port\":5432,\"database\":\"synthetic\",\"username\":\"reader\",\"secret\":\"$SYNTHETIC\"}"
           BOARDS_USER=smoke-approver BOARDS_PASSWORD="$SMOKE_PASSWORD" BROWSER_BIN="$(command -v google-chrome)" UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" npm --prefix apps/web run test:boards
           # Real UDP/TCP to the receiver on 127.0.0.1:5514. Through the published port the receiver sees the
           # gateway of the compose ingest network as the sender, so that is the address the test registers.
@@ -204,4 +220,6 @@ jobs:
       - if: failure()
         run: docker compose --env-file .env -f infra/docker/compose.yaml logs --no-color
       - if: always()
-        run: docker compose --env-file .env -f infra/docker/compose.yaml down -v
+        run: |
+          docker rm -fv synthetic-pg || true
+          docker compose --env-file .env -f infra/docker/compose.yaml down -v

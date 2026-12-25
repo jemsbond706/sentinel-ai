@@ -729,6 +729,8 @@ def library(
         "categories": sorted({b["category"] for b in boards}),
         "folders": sorted({b["folder"] for b in boards if b["folder"]}),
         "can_create": member.can("dashboards", "create"),
+        "can_export": member.can("dashboards", "export"),
+        "can_ask": member.can("ai", "execute"),
     }
 
 

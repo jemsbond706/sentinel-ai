@@ -145,6 +145,40 @@ test("a question is answered from data, an unknown one says so", { skip }, async
   await context.close();
 });
 
+test("a model's words appear only when it answered, and only under their own question", { skip }, async () => {
+  const { page, context } = await open("/uz/insight?tab=ask&ws=system");
+  await ready(page); const input = page.locator(".in form input"), send = page.locator(".in form button").first();
+  let release; const held = new Promise((r) => { release = r; });
+  const answers = [
+    async (route) => { await held; await route.fulfill({ json: { explanation: "Eski savolning izohi", actions: [], model: "lab-model", ai_error: null } }).catch(() => undefined); },
+    (route) => route.fulfill({ json: { explanation: "Uchta qurilma jim.", actions: ["check_collector"], model: "lab-model", ai_error: null } }),
+    (route) => route.fulfill({ json: { explanation: null, actions: [], model: "lab-model", ai_error: "unsupported_number" } }),
+  ];
+  await page.route("**/api/nz/insight/explain", (route) => answers.shift()(route));
+  await page.route("**/api/nz/insight/ask", async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), can_explain: true } }); });
+  await input.fill("Monitoring qamrovim qancha?"); await send.click(); await page.getByRole("button", { name: "Izohlab bering" }).click(); await page.getByText("Mahalliy model yozyapti").waitFor();
+  await input.fill("Qaysi kritik incidentlar hali yopilmagan?"); await send.click(); await page.getByText(/Yopilmagan incidentlar/).waitFor();
+  release(); await page.waitForTimeout(300);
+  assert.equal(await page.getByText("Eski savolning izohi").count(), 0, "the explanation of the previous question must not appear");
+  await page.getByRole("button", { name: "Izohlab bering" }).click(); const said = page.getByTestId("explanation"); await said.getByText("Uchta qurilma jim.").waitFor();
+  assert.match(await said.innerText(), /lab-model/); assert.match(await said.innerText(), /collector/i);
+  await input.fill("Monitoring qamrovim qancha?"); await send.click(); await page.getByRole("button", { name: "Izohlab bering" }).click(); await page.getByText(/ma’lumotda yo‘q raqam/).waitFor();
+  await context.close();
+});
+
+test("a dashboard from a description: proposed, trimmed by the person, saved", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/dashboards?ws=blue");
+  await page.getByRole("button", { name: "Matndan tuzish" }).click(); const box = page.getByRole("dialog");
+  await box.getByLabel("Nimani ko‘rmoqchisiz?").fill("Hujumlar va attack manbalari"); await box.getByRole("button", { name: "Tuzish", exact: true }).click();
+  const list = box.getByTestId("draft").getByRole("checkbox"); await list.first().waitFor(); const n = await list.count(); assert.ok(n > 1);
+  await list.first().uncheck(); await box.getByLabel("Nomi").fill(`Matndan ${tag}`);
+  if (shots) await page.screenshot({ path: join(shots, "dashboard-draft.png") });
+  await box.getByRole("button", { name: `Yaratish va tahrirlash (${n - 1})` }).click(); await page.waitForURL(/dashboards\/[0-9a-f-]{36}/);
+  await page.waitForFunction((want) => document.querySelectorAll(".nz-panel").length >= Math.min(want, 1), n - 1);
+  await page.goto(`${web}/uz/dashboards?ws=blue`); await page.getByRole("button", { name: "Matndan tuzish" }).click(); await box.getByLabel("Nimani ko‘rmoqchisiz?").fill("qwxz"); await box.getByRole("button", { name: "Tuzish", exact: true }).click(); await box.getByText(/Mos panel topilmadi/).waitFor();
+  assert.deepEqual(problems, []); await context.close();
+});
+
 test("briefing: made, read, approved, downloaded in every format", { skip }, async () => {
   const { page, context, problems } = await open("/uz/briefings?ws=blue");
   await ready(page); await page.getByRole("button", { name: "Tuzish" }).click(); const box = page.getByRole("dialog"); await box.getByLabel("Turi").selectOption("weekly"); await box.getByLabel("Til").selectOption("uz-cyrl"); await box.getByRole("button", { name: "Tuzish" }).click();

@@ -97,6 +97,7 @@ function SourceForm({ locale, draft, kinds, problem, onClose, onSaved }: { local
   </form>;
 }
 
+const EXAMPLE: Record<string, string> = { SQL: "SELECT name, state FROM devices LIMIT 20", PromQL: "up", Lucene: "logs-* | level:error", "MongoDB filter": 'devices | {"state": "down"}' };
 function Tool({ locale, source, kind, language, problem, onClose }: { locale: Locale; source: Source; kind: "schema" | "query"; language: string; problem: (code: string) => string; onClose: () => void }) {
   const t = settingsCopy[locale].sources;
   const [tables, setTables] = useState<{ name: string; columns: { name: string; type: string }[] }[] | null>(null);
@@ -108,7 +109,7 @@ function Tool({ locale, source, kind, language, problem, onClose }: { locale: Lo
     {error && <p className="error" role="alert">{problem(error)}</p>}
     {kind === "schema" ? tables && <><p className="muted">{fill(t.tables, { n: tables.length })}</p><div style={{ maxHeight: "22rem", overflow: "auto" }}>{tables.slice(0, 500).map((x) => x.columns.length ? <details key={x.name}><summary><code>{x.name}</code></summary><p className="mono">{x.columns.map((c) => `${c.name} ${c.type}`).join(", ")}</p></details> : <p key={x.name}><code>{x.name}</code></p>)}</div></>
       : <form onSubmit={(e) => { e.preventDefault(); const statement = String(new FormData(e.currentTarget).get("statement")); setBusy(true); setError(null); nz<Omit<SourceData, "kind">>(`/datasources/${source.id}/query`, { body: { statement } }).then((r) => setResult({ kind: "source", ...r }), (x) => { setResult(null); setError(x instanceof NzError ? x.code : "error"); }).finally(() => setBusy(false)); }}>
-        <label className="nz-form">{language}<textarea name="statement" rows={4} required maxLength={4000} className="mono" /></label><div className="nz-bar" style={{ marginTop: ".4rem" }}><button className="btn small primary" disabled={busy}>{t.runNow}</button><small className="muted">{t.readonly}{result && ` · ${result.rows.length} · ${result.took_ms} ms`}</small></div>
+        <label className="nz-form">{language}<textarea name="statement" rows={4} required maxLength={4000} className="mono" placeholder={EXAMPLE[language]} /></label><div className="nz-bar" style={{ marginTop: ".4rem" }}><button className="btn small primary" disabled={busy}>{t.runNow}</button><small className="muted">{t.readonly}{result && ` · ${result.rows.length} · ${result.took_ms} ms`}</small></div>
         {result && <div style={{ maxHeight: "24rem", display: "flex" }}><DataTable {...asRows({ id: "x", type: "source", title: "", viz: "table", x: 0, y: 0, w: 24, h: 8 }, result)} locale={locale} /></div>}</form>}
   </section>;
 }

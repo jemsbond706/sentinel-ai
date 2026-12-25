@@ -23,6 +23,19 @@ class Cache(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.org, self.made = uuid4(), 0
+        # Redis stands in memory; `store = None` is a Redis that does not answer.
+        self.store: dict | None = {}
+        client = SimpleNamespace(
+            get=lambda k: self.store.get(k),
+            set=lambda k, v, ex: self.store.update({k: v}),
+        )
+        shared = mock.patch.object(
+            cache,
+            "_shared",
+            lambda work: None if self.store is None else work(client),
+        )
+        shared.start()
+        self.addCleanup(shared.stop)
 
     def work(self, value=None):
         def make():
@@ -88,6 +101,20 @@ class Cache(unittest.TestCase):
         cache.forget(self.org)
         self.assertNotEqual(cache.cached(mine, "x", self.work()), first)
         self.assertEqual(cache.cached(other, "x", self.work()), theirs)
+
+    def test_a_change_made_by_another_process_is_noticed(self):
+        me = who(self.org)
+        first = cache.cached(me, "x", self.work())
+        self.assertEqual(cache.cached(me, "x", self.work()), first)
+        self.store[f"nazar:changed:{self.org}"] = "made elsewhere"
+        self.assertNotEqual(cache.cached(me, "x", self.work()), first)
+
+    def test_without_redis_the_process_still_notices_its_own_changes(self):
+        self.store, me = None, who(self.org)
+        first = cache.cached(me, "x", self.work())
+        self.assertEqual(cache.cached(me, "x", self.work()), first)
+        cache.forget(self.org)
+        self.assertNotEqual(cache.cached(me, "x", self.work()), first)
 
     def test_an_answer_overtaken_by_a_change_is_not_kept(self):
         def during():

@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../messages";
+import { IntelPlace } from "../intel/kit";
 import { isAbort, nz, NzError } from "../nz";
 import { Icon } from "../shell/Icon";
 import { Why } from "./attention";
 import { boardCopy, errorText, fill, reasonText } from "./copy";
 import { when } from "./format";
+import { DraftDialog } from "./draft";
 import { download } from "./panel";
 import { Popover } from "./toolbar";
 import { wsHref, type WorkspaceId } from "../workspaces";
@@ -34,6 +36,7 @@ export function Library({ locale, workspace, initial, section: start }: { locale
   const [data, setData] = useState(initial);
   const [error, setError] = useState<string | null>(initial ? null : "error");
   const [list, setList] = useState(false);
+  const [draft, setDraft] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -52,7 +55,7 @@ export function Library({ locale, workspace, initial, section: start }: { locale
   const create = (body: unknown, path = "/dashboards") => act(async () => { const made = await nz<{ id: string }>(path, { body }); router.push(wsHref(locale, workspace, `/dashboards/${made.id}?edit=1`)); });
   const menu = (d: LibraryItem) => <Popover title={`${t.menu}: ${words(d.name, locale)}`} label="⋯">{(close) => <ul className="nz-actions" role="list">
     {data?.can_create && section !== "trash" && <li><button type="button" onClick={() => { close(); void create({ name: fill(t.copyOf, { name: words(d.name, locale) }).slice(0, 120), workspace }, `/dashboards/${d.id}/copy`); }}>{t.copy}</button></li>}
-    <li><button type="button" onClick={() => { close(); void act(async () => download(`${words(d.name, locale).replace(/[^\p{L}\p{N}._ -]+/gu, " ")}.json`, JSON.stringify(await nz(`/dashboards/${d.id}/export`), null, 2), "application/json")); }}>{t.export}</button></li>
+    {data?.can_export && <li><button type="button" onClick={() => { close(); void act(async () => download(`${words(d.name, locale).replace(/[^\p{L}\p{N}._ -]+/gu, " ")}.json`, JSON.stringify(await nz(`/dashboards/${d.id}/export`), null, 2), "application/json")); }}>{t.export}</button></li>}
     {d.can_edit && (section === "archived" || section === "trash"
       ? <li><button type="button" onClick={() => { close(); void act(() => nz(`/dashboards/${d.id}/state`, { method: "PUT", body: { state: "active" } })); }}>{t.restore}</button></li>
       : <><li><button type="button" onClick={() => { close(); void act(() => nz(`/dashboards/${d.id}/state`, { method: "PUT", body: { state: "archived" } })); }}>{t.archive}</button></li>
@@ -72,6 +75,7 @@ export function Library({ locale, workspace, initial, section: start }: { locale
             const chosen = event.target.files?.[0]; event.target.value = "";
             if (chosen) void chosen.text().then((text) => { try { void create({ ...JSON.parse(text), workspace }, "/dashboards/import"); } catch { setError("bad_file"); } });
           }} />
+          {data.can_ask && <button type="button" className="btn small" onClick={() => setDraft(true)}>{t.fromWords}</button>}
           <button type="button" className="btn small primary" onClick={() => void create({ name: t.newName, workspace })}>+ {t.create}</button></>}
       </header>
       <nav className="nz-tabs" aria-label={t.title}>{SECTIONS.map((s) => <button key={s} type="button" aria-current={section === s ? "page" : undefined} onClick={() => { setSection(s); setLimit(STEP); }}>{t.sections[s]}</button>)}</nav>
@@ -81,6 +85,7 @@ export function Library({ locale, workspace, initial, section: start }: { locale
         <span className="muted" role="status">{data && fill(t.found, { n: data.total })}</span><span className="nz-gap" />
         <div className="segmented" role="group"><button type="button" aria-pressed={!list} onClick={() => setList(false)}>{t.grid}</button><button type="button" aria-pressed={list} onClick={() => setList(true)}>{t.list}</button></div>
       </div>
+      {draft && <IntelPlace locale={locale} ws={workspace}><DraftDialog workspace={workspace} onClose={() => setDraft(false)} /></IntelPlace>}
       {error && <p className="error" role="alert">{errorText(locale, error)}</p>}
       {data && !data.dashboards.length && <p className="nz-state">{t.nothing}</p>}
       {list ? <div className="nz-table-wrap"><table className="nz-table"><tbody>{data?.dashboards.map((d) => <tr key={d.id}><td>{score(d)}</td><td><Link href={wsHref(locale, workspace, `/dashboards/${d.id}`)}>{words(d.name, locale)}</Link></td><td>{d.priority.reasons[0] ? reasonText(d.priority.reasons[0], locale) : ""}</td><td>{t.categories[d.category] ?? d.category}</td><td>{d.template ? t.template : d.owner}</td><td>{d.updated_at ? when(d.updated_at) : ""}</td><td>{star(d)}</td><td>{menu(d)}</td></tr>)}</tbody></table></div>
