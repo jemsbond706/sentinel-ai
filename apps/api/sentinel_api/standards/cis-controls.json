@@ -1,0 +1,32 @@
+{
+ "key": "cis-controls",
+ "name": "CIS Critical Security Controls",
+ "edition": "8.1",
+ "published": "2024-06",
+ "checked": null,
+ "source": "https://www.cisecurity.org/controls",
+ "repository": null,
+ "license": "CIS terms of use (not confirmed for commercial use): only numbers are kept, the labels are Nazar's own words",
+ "holds": "numbers and Nazar's own labels",
+ "kind": "requirement",
+ "controls": [
+  {"id": "CIS 1", "name": "List of devices", "means": ["Qurilmalar ro‘yxati", "Учёт устройств", "List of devices"]},
+  {"id": "CIS 2", "name": "List of software", "means": ["Dasturlar ro‘yxati", "Учёт программ", "List of software"]},
+  {"id": "CIS 3", "name": "Protecting data", "means": ["Ma’lumotlarni himoyalash", "Защита данных", "Protecting data"]},
+  {"id": "CIS 4", "name": "Safe settings", "means": ["Xavfsiz sozlash", "Безопасная настройка", "Safe settings"]},
+  {"id": "CIS 5", "name": "Managing accounts", "means": ["Hisoblarni boshqarish", "Управление учётными записями", "Managing accounts"]},
+  {"id": "CIS 6", "name": "Access rights", "means": ["Kirish huquqlari", "Права доступа", "Access rights"]},
+  {"id": "CIS 7", "name": "Managing weaknesses", "means": ["Zaifliklarni uzluksiz boshqarish", "Управление уязвимостями", "Managing weaknesses"]},
+  {"id": "CIS 8", "name": "Audit logs", "means": ["Audit jurnallari", "Журналы аудита", "Audit logs"]},
+  {"id": "CIS 9", "name": "Mail and browser protection", "means": ["Pochta va brauzer himoyasi", "Защита почты и браузера", "Mail and browser protection"]},
+  {"id": "CIS 10", "name": "Protection from malware", "means": ["Zararli dasturdan himoya", "Защита от вредоносных программ", "Protection from malware"]},
+  {"id": "CIS 11", "name": "Recovering data", "means": ["Ma’lumotni tiklash", "Восстановление данных", "Recovering data"]},
+  {"id": "CIS 12", "name": "Managing network equipment", "means": ["Tarmoq qurilmalarini boshqarish", "Управление сетевыми устройствами", "Managing network equipment"]},
+  {"id": "CIS 13", "name": "Watching and defending the network", "means": ["Tarmoqni kuzatish va himoyalash", "Мониторинг и защита сети", "Watching and defending the network"]},
+  {"id": "CIS 14", "name": "Training people", "means": ["Xodimlarni o‘qitish", "Обучение сотрудников", "Training people"]},
+  {"id": "CIS 15", "name": "Controlling suppliers", "means": ["Yetkazib beruvchilarni nazorat qilish", "Контроль поставщиков", "Controlling suppliers"]},
+  {"id": "CIS 16", "name": "Safety of applications", "means": ["Dasturlar xavfsizligi", "Безопасность приложений", "Safety of applications"]},
+  {"id": "CIS 17", "name": "Responding to incidents", "means": ["Hodisalarga javob berish", "Реагирование на инциденты", "Responding to incidents"]},
+  {"id": "CIS 18", "name": "Testing the defence", "means": ["Himoyani sinash", "Проверка защиты", "Testing the defence"]}
+ ]
+}

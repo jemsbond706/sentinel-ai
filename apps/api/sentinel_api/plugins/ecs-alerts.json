@@ -1,0 +1,143 @@
+{
+ "id": "nazar.ecs-alerts",
+ "name": "Elastic Common Schema alerts",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "Alert documents in ECS as nested JSON, one per line (Elastic Security, Security Onion). Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "first": [
+    "event.id",
+    "kibana.alert.uuid"
+   ]
+  },
+  "time": {
+   "path": "@timestamp"
+  },
+  "severity": {
+   "first": [
+    "event.severity",
+    "kibana.alert.severity",
+    "event.severity_label"
+   ],
+   "map": {
+    "99": "critical",
+    "73": "high",
+    "47": "medium",
+    "21": "low",
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low",
+    "informational": "information",
+    "info": "information",
+    "4": "critical",
+    "3": "high",
+    "2": "medium",
+    "1": "low"
+   },
+   "default": "information"
+  },
+  "name": {
+   "first": [
+    "rule.name",
+    "kibana.alert.rule.name"
+   ]
+  },
+  "category": {
+   "first": [
+    "event.category[0]",
+    "event.category",
+    "event.dataset"
+   ]
+  },
+  "device": {
+   "first": [
+    "host.name",
+    "observer.name"
+   ]
+  },
+  "src_ip": {
+   "path": "source.ip"
+  },
+  "dst_ip": {
+   "path": "destination.ip"
+  },
+  "src_port": {
+   "path": "source.port"
+  },
+  "dst_port": {
+   "path": "destination.port"
+  },
+  "country": {
+   "path": "source.geo.country_iso_code"
+  },
+  "subject": {
+   "path": "user.name"
+  },
+  "action": {
+   "first": [
+    "event.action",
+    "event.outcome"
+   ]
+  },
+  "message": {
+   "path": "message"
+  },
+  "vendor": {
+   "first": [
+    "observer.vendor",
+    "event.module"
+   ]
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "@timestamp": "2026-01-02T03:04:05.000Z",
+   "event": {
+    "id": "e-1",
+    "severity": 73,
+    "category": [
+     "intrusion_detection"
+    ],
+    "module": "suricata"
+   },
+   "rule": {
+    "name": "Port scan"
+   },
+   "host": {
+    "name": "so-1"
+   },
+   "source": {
+    "ip": "203.0.113.9",
+    "port": 4000
+   },
+   "destination": {
+    "ip": "192.0.2.10",
+    "port": 443
+   },
+   "message": "scan"
+  },
+  "expect": {
+   "severity": "high",
+   "name": "Port scan",
+   "category": "intrusion_detection",
+   "device": "so-1",
+   "dst_port": 443
+  }
+ }
+}

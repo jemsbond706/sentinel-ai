@@ -1,0 +1,101 @@
+{
+ "id": "nazar.crowdsec",
+ "name": "CrowdSec alerts",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "ids",
+ "docs": "CrowdSec HTTP notification with the alert list as JSON. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "uuid"
+  },
+  "time": {
+   "first": [
+    "start_at",
+    "created_at"
+   ]
+  },
+  "severity": {
+   "value": "medium"
+  },
+  "name": {
+   "path": "scenario"
+  },
+  "category": {
+   "value": "ips"
+  },
+  "device": {
+   "path": "machine_id"
+  },
+  "src_ip": {
+   "first": [
+    "source.ip",
+    "source.value"
+   ]
+  },
+  "country": {
+   "path": "source.cn"
+  },
+  "action": {
+   "path": "decisions[0].type",
+   "map": {
+    "ban": "blocked",
+    "captcha": "blocked"
+   }
+  },
+  "message": {
+   "path": "message"
+  },
+  "vendor": {
+   "value": "CrowdSec"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": [
+   {
+    "uuid": "u-1",
+    "machine_id": "edge-1",
+    "scenario": "crowdsecurity/ssh-bf",
+    "message": "Ip 203.0.113.9 performed 'crowdsecurity/ssh-bf'",
+    "events_count": 6,
+    "start_at": "2026-01-02T03:04:05Z",
+    "stop_at": "2026-01-02T03:05:05Z",
+    "source": {
+     "scope": "Ip",
+     "value": "203.0.113.9",
+     "ip": "203.0.113.9",
+     "cn": "NL"
+    },
+    "decisions": [
+     {
+      "type": "ban",
+      "scope": "Ip",
+      "value": "203.0.113.9",
+      "duration": "4h",
+      "origin": "crowdsec",
+      "scenario": "crowdsecurity/ssh-bf"
+     }
+    ]
+   }
+  ],
+  "expect": {
+   "name": "crowdsecurity/ssh-bf",
+   "src_ip": "203.0.113.9",
+   "action": "blocked",
+   "severity": "medium"
+  }
+ }
+}

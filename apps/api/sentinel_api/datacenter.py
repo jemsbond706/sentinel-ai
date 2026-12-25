@@ -64,6 +64,11 @@ PROFILES = {
         {"metric": "frequency", "address": {"oid": f"{U}.3.3.1.2.1"}, "scale": 0.1}, {"metric": "input_voltage", "address": {"oid": f"{U}.3.3.1.3.1"}},
         {"metric": "output_voltage", "address": {"oid": f"{U}.4.4.1.2.1"}}, {"metric": "current", "address": {"oid": f"{U}.4.4.1.3.1"}, "scale": 0.1},
         {"metric": "power", "address": {"oid": f"{U}.4.4.1.4.1"}, "scale": 0.001}, {"metric": "load", "address": {"oid": f"{U}.4.4.1.5.1"}}]},
+    "ups_nut": {"protocol": "nut", "kind": "ups", "source": "Network UPS Tools (docs/nut-names.txt)", "points": [
+        {"metric": "on_battery", "address": {"ups": "ups", "var": "ups.status", "flag": "OB"}}, {"metric": "battery_fault", "address": {"ups": "ups", "var": "ups.status", "flag": "RB"}},
+        {"metric": "battery_charge", "address": {"ups": "ups", "var": "battery.charge"}}, {"metric": "runtime", "address": {"ups": "ups", "var": "battery.runtime"}, "scale": 0.0166667},
+        {"metric": "battery_voltage", "address": {"ups": "ups", "var": "battery.voltage"}}, {"metric": "load", "address": {"ups": "ups", "var": "ups.load"}},
+        {"metric": "input_voltage", "address": {"ups": "ups", "var": "input.voltage"}}, {"metric": "output_voltage", "address": {"ups": "ups", "var": "output.voltage"}}]},
     "redfish_server": {"protocol": "redfish", "kind": "server_hardware", "source": "DMTF Redfish DSP0268 (ComputerSystem, Thermal, Power)", "points": [
         {"metric": "health_ok", "address": {"path": "/redfish/v1/Systems/1", "pointer": "Status.Health"}, "states": {"OK": 1, "Warning": 0, "Critical": 0}},
         {"metric": "inlet_temperature", "address": {"path": "/redfish/v1/Chassis/1/Thermal", "pointer": "Temperatures[0].ReadingCelsius"}},
@@ -260,6 +265,18 @@ def fresh(point: dict, at: datetime) -> bool:
     return point["at"] is not None and at - point["at"] <= timedelta(seconds=wait)
 
 
+def link(source: dict, last: datetime | None) -> str:
+    """What is really known about a connection. An answer to a test proves the connection, not the readings."""
+    if source["last_error"]:
+        return "error"
+    if last is not None:
+        wait = max(STALE, 3 * (source["interval_seconds"] or 0))
+        if now() - last > timedelta(seconds=wait):
+            return "stale"
+        return "synthetic" if source["synthetic"] else "receiving"
+    return "confirmed" if source["last_ok_at"] else "not_connected"
+
+
 def everything(c, org_id) -> dict:
     p = {"o": org_id}
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
@@ -365,7 +382,9 @@ def energy(c, org_id) -> list[dict]:
 def overview(member: Member) -> dict:
     def work(c):
         d = everything(c, member.org_id)
-        sources = c.execute("SELECT id, name, protocol, host, port, enabled, interval_seconds, last_ok_at, last_error, failures, next_try_at FROM dc_sources WHERE org_id = %s ORDER BY name", (member.org_id,)).fetchall()  # fmt: skip
+        sources = c.execute("SELECT s.id, s.name, s.protocol, s.host, s.port, s.enabled, s.synthetic, s.interval_seconds, s.last_ok_at, s.last_error, s.failures, s.next_try_at, (SELECT max(p.at) FROM dc_points p WHERE p.org_id = s.org_id AND p.source_id = s.id) AS last_reading_at FROM dc_sources s WHERE s.org_id = %s ORDER BY s.name", (member.org_id,)).fetchall()  # fmt: skip
+        for s in sources:
+            s["link"] = link(s, s["last_reading_at"])
         return {**d, "kpi": kpis(c, member.org_id, d), "energy": energy(c, member.org_id), "sources": sources,
             "can_edit": member.can("datacenter", "edit"), "can_configure": member.can("datacenter", "configure"), "can_acknowledge": member.can("datacenter", "acknowledge")}  # fmt: skip
 
@@ -571,7 +590,7 @@ def take_out(rack_id: UUID, asset_id: UUID, member: Member) -> None:
 
 class SourceInput(Strict):
     name: Text(80, 1)
-    protocol: Literal["snmp", "modbus", "redfish", "rest", "prometheus", "zabbix", "influxdb", "webhook"]  # fmt: skip
+    protocol: Literal["snmp", "modbus", "redfish", "rest", "prometheus", "zabbix", "influxdb", "nut", "webhook"]  # fmt: skip
     host: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._:-]{0,253}$")] = ""
     port: Annotated[int, Field(ge=0, le=65535)] = 0
     username: Text(120) = ""
@@ -584,6 +603,8 @@ class SourceInput(Strict):
     interval_seconds: Annotated[int, Field(ge=30, le=86400)] = 60
     timeout_seconds: Annotated[int, Field(ge=1, le=30)] = 5
     enabled: bool = True
+    # A simulator or a recording. Its readings are drawn like any other and always carry this mark.
+    synthetic: bool = False
 
 
 def keep_source(member, source_id: UUID, payload: SourceInput, create: bool) -> str | None:  # fmt: skip
@@ -667,6 +688,8 @@ def test(source_id: UUID, member: Member) -> dict:
     except SourceError as error:
         return {"ok": False, "error": error.code}
     rows = [{"equipment": names[p["equipment_id"]], "metric": p["metric"], "value": got.get((p["equipment_id"], p["metric"]))} for p in points]  # fmt: skip
+    if any(r["value"] is not None for r in rows):
+        database(lambda c: c.execute("UPDATE dc_sources SET last_ok_at = coalesce(last_ok_at, now()), last_error = NULL WHERE org_id = %s AND id = %s", (member.org_id, source_id)))  # fmt: skip
     return {"ok": any(r["value"] is not None for r in rows), "error": None, "readings": rows}  # fmt: skip
 
 

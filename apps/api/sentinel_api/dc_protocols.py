@@ -26,6 +26,7 @@ PROTOCOLS = {  # protocol -> (default port, what an address needs)
     "prometheus": (9090, ("query",)),
     "zabbix": (443, ("item",)),
     "influxdb": (8086, ("query",)),
+    "nut": (3493, ("ups", "var")),
     "webhook": (0, ("key",)),
 }
 OID = re.compile(r"\d+(\.\d+){3,60}")
@@ -73,6 +74,13 @@ def check_address(protocol: str, address: dict) -> dict:
     if protocol == "zabbix":
         need("item", lambda v: re.fullmatch(r"\d{1,20}", v))
         return {"item": address["item"]}
+    if protocol == "nut":
+        need("ups", lambda v: re.fullmatch(r"[A-Za-z0-9._-]{1,60}", v))
+        need("var", lambda v: re.fullmatch(r"[a-z0-9]+(\.[a-z0-9_-]+){1,6}", v))
+        flag = address.get("flag") or None  # one word of ups.status, such as OB or LB
+        if flag is not None and not re.fullmatch(r"[A-Z]{2,10}", str(flag)):
+            raise ValueError("flag")
+        return {k: v for k, v in (("ups", address["ups"]), ("var", address["var"]), ("flag", flag)) if v}  # fmt: skip
     if protocol == "influxdb":
         # Flux can also write and call other servers; a reading needs neither.
         need("query", lambda v: v.strip().startswith("from(") and len(v) <= 1000 and not re.search(r"\b(to|http|import|sql|requests)\b", v))  # fmt: skip
@@ -247,7 +255,44 @@ def influxdb(t, options, points):
     return out
 
 
-READERS = {"snmp": snmp, "modbus": modbus, "redfish": pages, "rest": pages, "prometheus": prometheus, "zabbix": zabbix, "influxdb": influxdb}  # fmt: skip
+# ---------- Network UPS Tools ----------
+
+
+def nut(t, options, points):
+    """`LIST VAR` of each UPS and nothing else: the protocol also has SET and INSTCMD, which are not written here."""
+    got: dict = {}
+    try:
+        with socket.create_connection((t.address, t.port), t.connect_timeout) as s:
+            s.settimeout(t.query_timeout)
+            lines = s.makefile("r", encoding="utf-8", errors="replace", newline="\n")
+            for ups in sorted({p["ups"] for p in points.values()}):
+                s.sendall(f"LIST VAR {ups}\n".encode())
+                first = lines.readline(1000).strip()
+                if first == "ERR DATA-STALE" or first == "ERR DRIVER-NOT-CONNECTED":
+                    continue  # the daemon itself has lost the UPS: its values are unknown, not old
+                if first.startswith("ERR"):
+                    raise SourceError("auth_failed" if "ACCESS" in first else "bad_statement")  # fmt: skip
+                if first != f"BEGIN LIST VAR {ups}":
+                    raise SourceError("bad_answer")
+                for _ in range(1000):
+                    line = lines.readline(2000)
+                    if not line or line.startswith("END LIST"):
+                        break
+                    if m := re.fullmatch(r'VAR (\S+) (\S+) "((?:[^"\\]|\\.)*)"', line.strip()):  # fmt: skip
+                        got[m[1], m[2]] = re.sub(r"\\(.)", r"\1", m[3])
+    except TimeoutError as error:
+        raise SourceError("timeout") from error
+    except OSError as error:
+        raise SourceError("connect_failed") from error
+    out = {}
+    for key, p in points.items():
+        value = got.get((p["ups"], p["var"]))
+        if value is not None:
+            out[key] = int(p["flag"] in value.split()) if p.get("flag") else value
+    return out
+
+
+READERS = {"nut": nut, "snmp": snmp, "modbus": modbus, "redfish": pages, "rest": pages, "prometheus": prometheus, "zabbix": zabbix, "influxdb": influxdb}  # fmt: skip
 
 
 def read(source: dict, secret: str, points: dict) -> dict:

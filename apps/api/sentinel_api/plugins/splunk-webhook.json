@@ -1,0 +1,104 @@
+{
+ "id": "nazar.splunk-webhook",
+ "name": "Splunk alert webhook",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "Webhook alert action of Splunk; the first result row is taken. Name the columns src, dest, user, severity in the search. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "sid"
+  },
+  "time": {
+   "path": "result._time"
+  },
+  "severity": {
+   "path": "result.severity",
+   "map": {
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low",
+    "informational": "information",
+    "info": "information"
+   },
+   "default": "medium"
+  },
+  "name": {
+   "path": "search_name"
+  },
+  "category": {
+   "first": [
+    "result.category",
+    "app"
+   ]
+  },
+  "device": {
+   "first": [
+    "result.host",
+    "result.dvc"
+   ]
+  },
+  "src_ip": {
+   "first": [
+    "result.src",
+    "result.src_ip"
+   ]
+  },
+  "dst_ip": {
+   "first": [
+    "result.dest",
+    "result.dest_ip"
+   ]
+  },
+  "subject": {
+   "path": "result.user"
+  },
+  "action": {
+   "path": "result.action"
+  },
+  "message": {
+   "path": "result._raw"
+  },
+  "vendor": {
+   "value": "Splunk"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "sid": "s1",
+   "search_name": "Brute force",
+   "app": "search",
+   "owner": "admin",
+   "results_link": "https://splunk.example/",
+   "result": {
+    "_time": "1767323045",
+    "host": "idx-1",
+    "src": "203.0.113.9",
+    "dest": "192.0.2.10",
+    "user": "root",
+    "severity": "high",
+    "_raw": "failed password"
+   }
+  },
+  "expect": {
+   "severity": "high",
+   "name": "Brute force",
+   "subject": "root",
+   "dst_ip": "192.0.2.10"
+  }
+ }
+}

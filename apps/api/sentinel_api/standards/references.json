@@ -1,0 +1,44 @@
+[
+ {
+  "name": "MITRE ATT&CK Enterprise",
+  "edition": "20.2",
+  "source": "https://attack.mitre.org/",
+  "license": "MITRE ATT&CK terms of use: free use with attribution",
+  "opens": "/knowledge"
+ },
+ {
+  "name": "MITRE D3FEND",
+  "edition": "1.6.0",
+  "source": "https://d3fend.mitre.org/",
+  "license": "MITRE D3FEND terms: free use with attribution",
+  "opens": null
+ },
+ {
+  "name": "CWE",
+  "edition": "5.0",
+  "source": "https://cwe.mitre.org/",
+  "license": "CWE terms of use: free use with attribution",
+  "opens": "/knowledge"
+ },
+ {
+  "name": "CVE and NVD",
+  "edition": "live",
+  "source": "https://nvd.nist.gov/",
+  "license": "CVE terms of use; NVD: public domain",
+  "opens": "/knowledge"
+ },
+ {
+  "name": "CVSS",
+  "edition": "4.0",
+  "source": "https://www.first.org/cvss/v4-0/",
+  "license": "FIRST: free use with attribution",
+  "opens": "/vulnerabilities"
+ },
+ {
+  "name": "OWASP SAMM",
+  "edition": "2",
+  "source": "https://owaspsamm.org/",
+  "license": "CC BY-SA 4.0",
+  "opens": null
+ }
+]
