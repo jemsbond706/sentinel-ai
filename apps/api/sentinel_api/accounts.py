@@ -20,6 +20,9 @@ from .storage import connect_postgres
 def migrate() -> None:
     migrations = Path(__file__).with_name("migrations")
     with connect_postgres() as connection:
+        # Requests are cut off after two seconds. A new index on millions of rows takes longer, and an update that is
+        # cut off would keep the API from starting at all.
+        connection.execute("SET LOCAL statement_timeout = 0")
         connection.execute("SELECT pg_advisory_xact_lock(48120401)")
         for migration in sorted(migrations.glob("*.sql")):
             connection.execute(migration.read_text(encoding="utf-8"))

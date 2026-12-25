@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field, model_validator
 
 from .auth import BoundedBodyRoute, no_cache
+from .cache import cached
 from .common import Strict, Text, database, fail, log, now, one, person
 from .inventory import Member
 from .topology import Device, infer_links
@@ -200,7 +201,7 @@ def read(member: Member, inferred: bool = True, at: datetime | None = None) -> d
             "can_edit": member.can("topology", "edit"),
         }
 
-    return database(work)
+    return cached(member, "twin", lambda: database(work), inferred, at)
 
 
 class NodeInput(Strict):

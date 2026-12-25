@@ -87,7 +87,9 @@ def gather(c, member, kind: str, value: str, hours: int) -> dict:
     t = target(c, member, kind, value)
     p = {"o": org, "h": hours, "ips": t["ips"], "names": t["names"], "w": [like(w) for w in t["words"]], "assets": t["assets"], "l": EVENTS}  # fmt: skip
     where = """org_id = %(o)s AND occurred_at > now() - make_interval(hours => %(h)s) AND (src_ip = ANY(%(ips)s::inet[]) OR dst_ip = ANY(%(ips)s::inet[])
-        OR lower(device) = ANY(%(names)s) OR lower(subject) = ANY(%(names)s) OR (cardinality(%(w)s::text[]) > 0 AND (message ILIKE ANY(%(w)s) OR subject ILIKE ANY(%(w)s) OR name ILIKE ANY(%(w)s))))"""
+        OR lower(device) = ANY(%(names)s) OR lower(subject) = ANY(%(names)s)"""
+    # Words need every row of the period; without them each part has its own index.
+    where += " OR message ILIKE ANY(%(w)s) OR subject ILIKE ANY(%(w)s) OR name ILIKE ANY(%(w)s))" if t["words"] else ")"  # fmt: skip
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     got: dict = {"target": t, "missing": []}
 

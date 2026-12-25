@@ -51,11 +51,12 @@ LEFT JOIN LATERAL (SELECT reachable, latency_ms, observed_at FROM monitoring_sam
     WHERE org_id = a.org_id AND asset_id = a.id ORDER BY observed_at DESC LIMIT 1) l ON true
 LEFT JOIN (SELECT asset_id, max(last_seen) AS last_seen FROM syslog_sources WHERE org_id = %(o)s AND asset_id IS NOT NULL GROUP BY 1) s
     ON s.asset_id = a.id
-LEFT JOIN (SELECT sender, max(received_at) AS last_seen FROM syslog_messages
-    WHERE org_id = %(o)s AND received_at > now() - make_interval(days => %(d)s) GROUP BY 1) m ON m.sender = a.address
+LEFT JOIN LATERAL (SELECT received_at AS last_seen FROM syslog_messages WHERE org_id = a.org_id AND sender = a.address
+    AND received_at > now() - make_interval(days => %(d)s) ORDER BY received_at DESC LIMIT 1) m ON true
 LEFT JOIN (SELECT lower(device) AS device, max(occurred_at) AS last_seen,
         count(*) FILTER (WHERE family = 'attack' AND severity IN ('critical', 'high')) AS severe
-    FROM security_events WHERE org_id = %(o)s AND occurred_at > now() - make_interval(days => %(d)s) AND device IS NOT NULL GROUP BY 1) e
+    FROM security_events WHERE org_id = %(o)s AND occurred_at > now() - make_interval(days => %(d)s) AND device IS NOT NULL
+      AND (%(one)s::uuid IS NULL OR lower(device) = (SELECT lower(name) FROM assets WHERE org_id = %(o)s AND id = %(one)s)) GROUP BY 1) e
     ON e.device = lower(a.name)
 LEFT JOIN (SELECT asset_id, jsonb_agg(jsonb_build_object('id', id, 'title', title, 'severity', severity, 'status', status, 'due_at', due_at)) AS items
     FROM vulnerabilities WHERE org_id = %(o)s AND asset_id IS NOT NULL GROUP BY 1) v ON v.asset_id = a.id

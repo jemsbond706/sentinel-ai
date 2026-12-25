@@ -107,7 +107,10 @@ class Intelligence(unittest.TestCase):
         self.assertIn("findings", [m["what"] for m in look["analysis"]["missing"]])
         self.get("/purple/red", blue, 403)
         said = self.call(blue, "POST", "/insight/ask", {"question": "Qaysi topilmalar ochiq?"})  # fmt: skip
-        self.assertEqual(said.status_code, 403)
+        # The assistant is open in every workspace; what it may say is not.
+        self.assertEqual((said.status_code, said.json()["blocks"]), (200, []))
+        self.assertIn("ruxsatingiz yo‘q", said.json()["text"])
+        self.assertNotIn("Hidden finding", said.text)
 
     # ---------- identity ----------
 

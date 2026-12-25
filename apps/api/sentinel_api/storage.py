@@ -13,7 +13,8 @@ def connect_postgres():
         user=os.getenv("POSTGRES_USER", "sentinel"),
         password=os.getenv("POSTGRES_PASSWORD"),
         connect_timeout=2,
-        options="-c statement_timeout=2000",
+        # Compiling a query costs more than running the short ones this API sends.
+        options="-c statement_timeout=2000 -c jit=off",
     )
 
 

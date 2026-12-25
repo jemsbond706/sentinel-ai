@@ -6,6 +6,7 @@ are read through the data set engine, so a person's role and branch scope limit 
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from statistics import mean, pstdev
 
@@ -412,24 +413,23 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
             reasons=[{"code": "logs_silent", "n": round(silent)}], action="check_syslog", floor=50,
         )  # fmt: skip
 
+    # First, because the others compare with the number of devices it finds. The rest do not wait for each other.
     attempt("availability", "assets", availability)
-    attempt("incident", "incidents", incidents)
-    attempt("vuln", "vulnerabilities", vulns)
-    attempt(
-        "attack", "siem", events("event.family:attack", "attacks", "review_attacks")
-    )
-    attempt("auth", "siem", events("event.category:login", "auth", "review_logins"))
-    attempt(
-        "vpn",
-        "siem",
-        events("event.category:vpn AND event.state:problem", "vpn", "check_vpn"),
-    )
-    attempt("logs", "logs", logs)
-    attempt("overdue", "vulnerabilities", overdue)
-    attempt("unowned", "vulnerabilities", unowned)
-    attempt("ai_errors", "ai", ai_errors)
-    attempt("ai_agents", "ai", ai_agents)
-    attempt("ai_threats", "ai_defense", ai_threats)
+    others = (
+        ("incident", "incidents", incidents),
+        ("vuln", "vulnerabilities", vulns),
+        ("attack", "siem", events("event.family:attack", "attacks", "review_attacks")),
+        ("auth", "siem", events("event.category:login", "auth", "review_logins")),
+        ("vpn", "siem", events("event.category:vpn AND event.state:problem", "vpn", "check_vpn")),
+        ("logs", "logs", logs),
+        ("overdue", "vulnerabilities", overdue),
+        ("unowned", "vulnerabilities", unowned),
+        ("ai_errors", "ai", ai_errors),
+        ("ai_agents", "ai", ai_agents),
+        ("ai_threats", "ai_defense", ai_threats),
+    )  # fmt: skip
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda job: attempt(*job), others))
     return out
 
 

@@ -5,7 +5,9 @@ see them: an administrator of another organization, a person limited to another 
 A new route is covered the moment it exists. Conditions as in test_live.py; all data is synthetic.
 """
 
+import secrets
 import unittest
+from unittest import mock
 from uuid import uuid4
 
 from tests import test_live
@@ -14,7 +16,7 @@ from tests.test_live import LIVE
 if LIVE:
     from fastapi.routing import APIRoute
 
-    from sentinel_api import permissions
+    from sentinel_api import cache, permissions
     from sentinel_api.main import app
     from sentinel_api.storage import connect_postgres
 
@@ -272,6 +274,33 @@ class Isolation(unittest.TestCase):
         for path in (f"/passport/{self.fw}", f"/insight/device/{self.fw}", f"/passport/{self.fw}/export"):  # fmt: skip
             self.assertEqual(self.call(who, "GET", path).status_code, 404, path)
         self.assertEqual(self.call(who, "PUT", f"/passport/{self.fw}", {"model": "x"}).status_code, 404)  # fmt: skip
+
+    def test_shared_answers_follow_changes_and_never_reach_a_wider_or_narrower_reader(self):  # fmt: skip
+        branch, whole, name = self.person("org_admin", units=[self.far]), self.admin, f"new-{secrets.token_hex(3)}"  # fmt: skip
+        paths = ("/passport", "/coverage", "/coverage/scores", "/insight/advice", "/purple/blue", "/dashboards")  # fmt: skip
+        with mock.patch.object(cache, "SECONDS", 60):
+            try:
+                for path in paths:  # the wider reader fills the cache first
+                    self.assertEqual(self.call(whole, "GET", path).status_code, 200)
+                    for who in (branch, self.foreign):
+                        text = self.call(who, "GET", path).text.replace(f"{MARK}-dashboard", "")  # fmt: skip
+                        self.assertNotIn(MARK, text, path)
+                        self.assertNotIn("bukhara-fw", text, path)
+                self.assertNotIn(name, self.call(whole, "GET", "/passport").text)
+                self.call(whole, "PUT", f"/passport/{self.sam}", {"location": "x", "model": name}, 204)  # fmt: skip
+                self.call(whole, "PUT", f"/assets/{self.sam}", {"name": name, "address": "192.0.2.2", "kind": "firewall"}, 200)  # fmt: skip
+                # The change is seen at once, not after the cache runs out.
+                for who in (whole, branch):
+                    self.assertIn(name, self.call(who, "GET", "/passport").text)
+                self.assertNotIn(name, self.call(self.foreign, "GET", "/passport").text)
+                # A record written past the API (a collector, a worker) waits for the time limit and no longer.
+                with connect_postgres() as c:
+                    c.execute("UPDATE assets SET name = 'samarkand-fw' WHERE id = %s", (self.sam,))  # fmt: skip
+                self.assertIn(name, self.call(whole, "GET", "/passport").text)
+                cache._kept.clear()
+                self.assertIn("samarkand-fw", self.call(whole, "GET", "/passport").text)
+            finally:
+                cache._kept.clear()
 
 
 if __name__ == "__main__":
