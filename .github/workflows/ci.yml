@@ -39,6 +39,7 @@ jobs:
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends snmpd nut-server
           sudo systemctl disable --now snmpd nut-server || true
+          dpkg -L nut-server | grep -E '/(upsd|dummy-ups)$'
       - run: ruff check apps/api services/ai-gateway
       - run: ruff format --check apps/api services/ai-gateway
       - run: python -m unittest discover -s .github/ai-studio -v

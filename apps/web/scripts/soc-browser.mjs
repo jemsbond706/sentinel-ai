@@ -36,7 +36,9 @@ const shot = (page, name) => process.env.UI_SCREENSHOT_DIR && page.screenshot({ 
 test("the data hall is drawn in 3D, answers to the keyboard and has a flat view with the same figures", { skip }, async () => {
   const { page, context, problems } = await open("/uz/datacenter?ws=system");
   await scene(page);
-  await page.locator(".sp-names").getByText("UPS-A", { exact: true }).waitFor();
+  // Names that would cover one another give way, and those in trouble come first.
+  await page.locator('.sp-names [data-tone="bad"]:not([hidden])').first().waitFor();
+  await page.locator(".sp-names").getByText("UPS-A", { exact: true }).waitFor({ state: "attached" });
   const lit = () => page.evaluate(() => { const c = document.querySelector(".sp canvas"), s = document.createElement("canvas"); s.width = 80; s.height = 60; const x = s.getContext("2d"); x.drawImage(c, 0, 0, 80, 60); return new Set(Array.from(new Uint32Array(x.getImageData(0, 0, 80, 60).data.buffer))).size; });
   await shot(page, "hall");
   const image = () => page.locator(".sp-stage").screenshot().then((b) => b.toString("base64"));

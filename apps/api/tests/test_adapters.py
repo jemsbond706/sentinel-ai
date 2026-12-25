@@ -116,7 +116,13 @@ class HandOver(unittest.TestCase):
         self.assertEqual(text, "host-1 (address-1, address-2) in room-1, person-1 saw host-1 at 12:30:45")  # fmt: skip
 
 
-@unittest.skipUnless(Path("/lib/nut/upsd").exists() and Path("/lib/nut/dummy-ups").exists(), "needs Network UPS Tools (apt install nut-server)")  # fmt: skip
+def nut(name: str) -> str | None:
+    """Debian and Ubuntu have moved these between releases. /sbin/upsd comes last: it can be a wrapper that refuses."""
+    places = ("/lib/nut", "/usr/libexec/nut", "/usr/lib/x86_64-linux-gnu/nut", "/usr/lib/nut", "/sbin", "/usr/sbin")  # fmt: skip
+    return next((f"{p}/{name}" for p in places if Path(p, name).exists()), None)
+
+
+@unittest.skipUnless(nut("upsd") and nut("dummy-ups"), "needs Network UPS Tools (apt install nut-server)")  # fmt: skip
 class Nut(unittest.TestCase):
     """A real upsd with its own simulator driver. No UPS has been asked: REAL DEVICE VERIFICATION REQUIRED."""
 
@@ -134,9 +140,9 @@ class Nut(unittest.TestCase):
         env = {**os.environ, "NUT_CONFPATH": cls.dir, "NUT_STATEPATH": cls.dir, "NUT_ALTPIDPATH": cls.dir, "NUT_PIDPATH": cls.dir}  # fmt: skip
         user = ["-u", "root"] if os.geteuid() == 0 else []
         quiet = {"env": env, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        cls.running = [subprocess.Popen(["/lib/nut/dummy-ups", "-F", "-a", "ups", *user], **quiet)]  # fmt: skip
+        cls.running = [subprocess.Popen([nut("dummy-ups"), "-F", "-a", "ups", *user], **quiet)]  # fmt: skip
         time.sleep(1)
-        cls.running.append(subprocess.Popen(["/lib/nut/upsd", "-F", *user], **quiet))
+        cls.running.append(subprocess.Popen([nut("upsd"), "-F", *user], **quiet))
         time.sleep(2)
 
     @classmethod
