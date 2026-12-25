@@ -23,7 +23,6 @@ router = APIRouter(tags=["forecasts"], route_class=BoundedBodyRoute, dependencie
 PAST, AHEAD = 14, 14  # days
 LEAST_HOURS, LEAST_DAYS = 48, 3
 WATCHED = ("temperature", "inlet_temperature", "supply_temperature", "humidity", "battery_temperature", "battery_charge", "runtime", "fuel", "load", "power")  # fmt: skip
-STALE = timedelta(hours=26)
 
 
 def line(points: list[tuple[float, float]]) -> tuple[float, float]:
@@ -83,26 +82,27 @@ def look_ahead(points: list[tuple[float, float]], limits: dict) -> dict:
 def compute(org_id) -> dict:
     def work(c):
         c.execute("SET LOCAL statement_timeout = '60s'")
-        points = c.execute("SELECT p.equipment_id, p.metric, p.low_critical, p.low_warning, p.high_warning, p.high_critical, e.name FROM dc_points p JOIN dc_equipment e ON e.org_id = p.org_id AND e.id = p.equipment_id WHERE p.org_id = %s AND p.metric = ANY(%s)", (org_id, list(WATCHED))).fetchall()  # fmt: skip
+        points = c.execute("SELECT p.equipment_id, p.metric, p.low_critical, p.low_warning, p.high_warning, p.high_critical, p.at, p.origin, s.interval_seconds, e.name FROM dc_points p JOIN dc_equipment e ON e.org_id = p.org_id AND e.id = p.equipment_id LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.origin IN ('production', 'synthetic') AND p.org_id = %s AND p.metric = ANY(%s)", (org_id, list(WATCHED))).fetchall()  # fmt: skip
         rows: dict = {}
         for r in c.execute(
-            """SELECT equipment_id, metric, date_trunc('hour', at) AS h, percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS v FROM dc_readings
-               WHERE org_id = %s AND metric = ANY(%s) AND at > now() - make_interval(days => %s) GROUP BY 1, 2, 3 ORDER BY 3""",
+            """SELECT equipment_id, metric, origin, date_trunc('hour', at) AS h, percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS v FROM dc_readings
+               WHERE org_id = %s AND metric = ANY(%s) AND at > now() - make_interval(days => %s) GROUP BY 1, 2, 3, 4 ORDER BY 4""",
             (org_id, list(WATCHED), PAST),
         ):
-            rows.setdefault((r["equipment_id"], r["metric"]), []).append(
+            rows.setdefault((r["equipment_id"], r["metric"], r["origin"]), []).append(
                 (r["h"], r["v"])
             )
         c.execute("DELETE FROM forecasts WHERE org_id = %s", (org_id,))
         kept = 0
         for p in points:
-            got = rows.get((p["equipment_id"], p["metric"]), [])
-            if not got or now() - got[-1][0] > STALE:
-                continue  # an old series says nothing about tomorrow
+            # One origin only: a line through real and simulated values would describe neither.
+            got = rows.get((p["equipment_id"], p["metric"], p["origin"]), [])
+            if not got or not datacenter.fresh(p, now()):
+                continue  # a sensor that is silent now says nothing about tomorrow
             last = got[-1][0]
             f = look_ahead([((h - last) / timedelta(days=1), v) for h, v in got], p)
             f |= {"name": p["name"], "unit": datacenter.METRICS[p["metric"]][0], "until": last, "history": [[round((h - last) / timedelta(days=1), 2), round(v, 2)] for h, v in got[:: max(len(got) // 60, 1)]]}  # fmt: skip
-            c.execute("INSERT INTO forecasts (org_id, kind, subject, subject_id, metric, body) VALUES (%s, 'datacenter', %s, %s, %s, %s)", (org_id, str(p["equipment_id"]), p["equipment_id"], p["metric"], Jsonb(plain_json(f))))  # fmt: skip
+            c.execute("INSERT INTO forecasts (org_id, kind, subject, subject_id, metric, body, origin) VALUES (%s, 'datacenter', %s, %s, %s, %s, %s)", (org_id, str(p["equipment_id"]), p["equipment_id"], p["metric"], Jsonb(plain_json(f)), p["origin"]))  # fmt: skip
             kept += 1
         return {"forecasts": kept}
 
@@ -112,9 +112,9 @@ def compute(org_id) -> dict:
 @router.get("/forecasts")
 def read(member: Member) -> dict:
     def work(c):
-        rows = c.execute("SELECT subject_id AS id, metric, made_at, body FROM forecasts WHERE org_id = %s", (member.org_id,)).fetchall()  # fmt: skip
+        rows = c.execute("SELECT f.subject_id AS id, f.metric, f.made_at, f.body, f.origin FROM forecasts f LEFT JOIN dc_equipment e ON e.org_id = f.org_id AND e.id = f.subject_id LEFT JOIN dc_rooms r ON r.org_id = e.org_id AND r.id = e.room_id WHERE f.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR r.unit_id = ANY(%(u)s))", {"o": member.org_id, "u": member.units}).fetchall()  # fmt: skip
         dates = []
-        if member.can("assets", "view"):
+        if member.can("assets", "view") and member.units is None:
             dates = c.execute("SELECT id, title, kind, due_on, due_on - current_date AS days FROM calendar_items WHERE org_id = %s AND done_at IS NULL AND due_on <= current_date + 90 ORDER BY due_on LIMIT 50", (member.org_id,)).fetchall()  # fmt: skip
         return rows, dates
 
@@ -123,7 +123,7 @@ def read(member: Member) -> dict:
     order = {"trend": 0, "no_trend": 1, "little_data": 2}
     items.sort(key=lambda x: (order[x["state"]], x.get("limit", {}).get("days", 999), x["name"], x["metric"]))  # fmt: skip
     disks, why = [], None
-    if member.can("monitoring", "view"):
+    if member.can("monitoring", "view") and member.units is None:
         try:
             for x in metrics.query(metrics.available(member), insight.DISK):
                 disks.append({"name": x["metric"].get("name") or x["metric"].get("instance", "?"), "mount": x["metric"].get("mountpoint", ""), "days": metrics.number(x["value"][1])})  # fmt: skip

@@ -266,6 +266,11 @@ SCOPE_AWARE = [
         r"GET /purple/(red|blue)",
         r"GET /insight/(baseline|changes|advice|device/\{asset_id\})",
         r"POST /insight/(ask|explain|dashboard)",
+        r"GET /alert-groups(/.*)?",
+        r"(POST|PUT) /alert-groups/.*/(acknowledge|owner|close|reopen)",
+        r"GET /datacenter(/catalog|/equipment/\{equipment_id\})?",
+        r"POST /datacenter/alarms/\{alarm_id\}/acknowledge",
+        r"GET /forecasts",
     )
 ]
 

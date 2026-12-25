@@ -10,11 +10,16 @@ W = {
     "made": ("Nazar qoidalari asosida avtomatik tuzilgan; mas’ul xodim tasdiqlamaguncha qoralama hisoblanadi.", "Составлено автоматически по правилам Nazar; до утверждения ответственным является черновиком.", "Compiled automatically by Nazar's rules; a draft until the responsible person approves it."),
     "facts": ("Aniqlangan faktlar", "Установленные факты", "Established facts"), "timeline": ("Voqealar ketma-ketligi", "Хронология", "Timeline"),
     "causes": ("Ehtimoliy sabablar (taxmin)", "Вероятные причины (предположение)", "Probable causes (assumption)"), "against": ("Taxminga zid ma’lumotlar", "Данные против предположения", "Evidence against"),
+    "evidence": ("Dalillar", "Доказательства", "Evidence"),
+    "synthetic": ("DIQQAT: bu ish sintetik sinov ma’lumotidan tuzilgan, real hodisa emas.", "ВНИМАНИЕ: дело построено на данных синтетической проверки, это не реальное событие.", "NOTE: this case was made from synthetic test data. It is not a real event."),
+    "engine": ("Xulosani qoidalar yozgan (versiya {v}), til modeli ishlatilmagan. Umumiy ishonch: {sure}.", "Вывод составлен правилами (версия {v}), языковая модель не использовалась. Общая уверенность: {sure}.", "Written by rules (version {v}), without a language model. Overall confidence: {sure}."),
+    "sure": {"high": ("yuqori", "высокая", "high"), "medium": ("o‘rta", "средняя", "medium"), "low": ("past", "низкая", "low")},
+    "source": {"event": ("Hodisa", "Событие", "Event"), "outage": ("Uzilish", "Обрыв", "Outage"), "slow": ("Sekinlashish", "Замедление", "Slow answer"), "datacenter": ("Data center", "ЦОД", "Data centre"), "ai": ("AI hodisasi", "Событие AI", "AI event"), "finding": ("Topilma", "Находка", "Finding"), "indicator": ("Indikator", "Индикатор", "Indicator")},
     "missing": ("Yetishmayotgan ma’lumotlar", "Недостающие данные", "Missing data"), "impact": ("Biznesga ta’siri", "Влияние на бизнес", "Business impact"),
     "actions": ("Tavsiya etilgan choralar", "Рекомендуемые меры", "Recommended measures"), "conclusion": ("Mas’ul xodim xulosasi", "Заключение ответственного", "Conclusion of the responsible person"),
     "notes": ("Tergovchi qaydlari", "Заметки следователя", "Investigator's notes"), "none": ("Bunday ma’lumot yo‘q.", "Таких данных нет.", "No such data."), "hidden": ("Huquqingiz doirasidan tashqaridagi {n} ta yozuv ko‘rsatilmadi.", "Не показано записей вне ваших прав: {n}.", "{n} records outside your rights are not shown."),
     "basis": {"measured": ("O‘lchov bilan tasdiqlangan", "Подтверждено измерением", "Confirmed by measurement"), "dependency": ("Bog‘liqlik bo‘yicha taxmin", "Предположение по зависимости", "Assumed from the dependency")},
-    "cols": {"at": ("Vaqt (UTC)", "Время (UTC)", "Time (UTC)"), "what": ("Hodisa", "Событие", "Event"), "n": ("Soni", "Кол-во", "Count"), "severity": ("Daraja", "Уровень", "Severity"), "cause": ("Sabab", "Причина", "Cause"), "sure": ("Ishonch, %", "Уверенность, %", "Confidence, %"), "name": ("Nomi", "Название", "Name"), "basis": ("Asos", "Основание", "Basis"), "crit": ("Muhimligi (1–4)", "Важность (1–4)", "Criticality (1–4)"), "author": ("Muallif", "Автор", "Author"), "text": ("Matn", "Текст", "Text")},
+    "cols": {"source": ("Manba", "Источник", "Source"), "id": ("Dalil raqami", "Номер доказательства", "Evidence id"), "at": ("Vaqt (UTC)", "Время (UTC)", "Time (UTC)"), "what": ("Hodisa", "Событие", "Event"), "n": ("Soni", "Кол-во", "Count"), "severity": ("Daraja", "Уровень", "Severity"), "cause": ("Sabab", "Причина", "Cause"), "sure": ("Ishonch, %", "Уверенность, %", "Confidence, %"), "name": ("Nomi", "Название", "Name"), "basis": ("Asos", "Основание", "Basis"), "crit": ("Muhimligi (1–4)", "Важность (1–4)", "Criticality (1–4)"), "author": ("Muallif", "Автор", "Author"), "text": ("Matn", "Текст", "Text")},
     "severity": {"critical": ("Kritik", "Критический", "Critical"), "high": ("Yuqori", "Высокий", "High"), "medium": ("O‘rta", "Средний", "Medium"), "low": ("Past", "Низкий", "Low"), "information": ("Ma’lumot", "Информация", "Information")},
     "say": {
         "seen_event": ("“{name}” hujum hodisasi {n} marta qayd etilgan.", "Событие атаки «{name}» зафиксировано раз: {n}.", "The attack event “{name}” was recorded {n} times."),
@@ -75,7 +80,13 @@ def write(c, member, case: dict, language: str) -> dict:
         {"heading": head("notes"), **table(col("at", "author", "text"), [[f"{n['at']:%Y-%m-%d %H:%M}", n["author"], n["text"]] for n in notes])},
         {"heading": head("conclusion"), "text": [case["conclusion"] or head("none")]},
     ]  # fmt: skip
+    proofs = [[own(W["source"].get(e["source"], (e["source"],) * 3)[at]), str(e["id"]), str(e["at"])[:19].replace("T", " "), say(x)] for x in f["facts"] for e in x.get("evidence", [])]  # fmt: skip
+    sections.insert(1, {"heading": head("evidence"), **table(col("source", "id", "at", "what"), proofs[:200])})  # fmt: skip
     first = [head("made")]
+    if case["findings"]:
+        first.append(own(W["engine"][at]).replace("{v}", str(f["engine_version"])).replace("{sure}", own(W["sure"][f["confidence"]][at])))  # fmt: skip
+        if f.get("origin", "production") != "production":
+            first.insert(0, head("synthetic"))
     if f.get("hidden"):
         first.append(own(W["hidden"][at].replace("{n}", "\1")).replace("\1", str(f["hidden"])))  # fmt: skip
     sections[0]["text"] = first + sections[0]["text"]

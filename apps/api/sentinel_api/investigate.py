@@ -235,7 +235,7 @@ def listing(member: Member) -> dict:
         "cases": database(
             lambda c: c.execute(
                 f"""SELECT i.id, i.seq, i.kind, i.value, CASE WHEN i.origin = 'auto' THEN x.name ELSE i.title END AS title, i.state, i.created_at, i.closed_at, i.origin, i.version, i.updated_at, i.reopened_at, i.group_id,
-                          g.score, g.severity, coalesce(i.due_at, g.due_at) AS due_at, g.state AS group_state, i.stage, i.paused_at, coalesce(w.username, o.username) AS owner, u.username AS author, i.findings->>'confidence' AS confidence,
+                          g.score, g.severity, coalesce(i.due_at, g.due_at) AS due_at, g.state AS group_state, coalesce(g.origin, 'production') AS telemetry, i.stage, i.paused_at, coalesce(w.username, o.username) AS owner, u.username AS author, i.findings->>'confidence' AS confidence,
                           (SELECT count(*) FROM investigation_notes n WHERE n.org_id = i.org_id AND n.investigation_id = i.id) AS notes
                    FROM investigations i LEFT JOIN local_accounts u ON u.id = i.created_by LEFT JOIN alert_groups g ON g.org_id = i.org_id AND g.id = i.group_id LEFT JOIN local_accounts o ON o.id = g.owner_id LEFT JOIN local_accounts w ON w.id = i.owner_id {AUTO}
                    WHERE i.org_id = %(o)s AND (i.origin <> 'auto' OR x.name IS NOT NULL) ORDER BY i.state = 'closed', coalesce(i.updated_at, i.created_at) DESC LIMIT 300""",
@@ -293,7 +293,7 @@ def read_case(case_id: UUID, member: Member) -> dict:
         ).fetchall()
         case.pop("org_id")
         history = c.execute("SELECT l.at, l.action, l.detail, u.username AS actor FROM investigation_log l LEFT JOIN local_accounts u ON u.id = l.actor_id WHERE l.org_id = %s AND l.investigation_id = %s ORDER BY l.id", (member.org_id, case_id)).fetchall()  # fmt: skip
-        group = c.execute("SELECT seq, score, severity, parts, state, due_at FROM alert_groups WHERE org_id = %s AND id = %s", (member.org_id, case["group_id"])).fetchone() if case["group_id"] else None  # fmt: skip
+        group = c.execute("SELECT seq, score, severity, parts, state, due_at, origin FROM alert_groups WHERE org_id = %s AND id = %s", (member.org_id, case["group_id"])).fetchone() if case["group_id"] else None  # fmt: skip
         people = c.execute("SELECT m.account_id AS id, u.username AS name FROM memberships m JOIN local_accounts u ON u.id = m.account_id WHERE m.org_id = %s AND NOT u.disabled ORDER BY 2 LIMIT 500", (member.org_id,)).fetchall()  # fmt: skip
         return {**case, "history": history, "group": group, "people": people, "notes": notes, "evidence": items, "versions": versions, "can_export": member.can("incidents", "export"), "can_edit": member.can("incidents", "edit")}  # fmt: skip
 

@@ -77,10 +77,13 @@ def write(case: dict, severity: str, mask: Mask, kind: str):
     title, facts = mask(case["title"]), [say(x) for x in f["facts"]]
     first = min((x["at"] for x in f["timeline"]), default=str(f["at"]))
     acts = [case_report.W["act"][a][2] for a in f["actions"]]
+    real = f.get("origin", "production") == "production"
+    if not real:  # the receiver must see it without opening a field
+        title = f"[SYNTHETIC TEST] {title}"
     if kind == "iris":
         return {
             "alert_title": title, "alert_description": "\n".join([*facts, "", "Probable causes (assumption):", *(f"{say(x)} ({x['confidence']}%)" for x in f["causes"])]), "alert_source": "NAZAR", "alert_source_ref": str(case["id"]),
-            "alert_severity_id": IRIS[severity], "alert_status_id": 2, "alert_source_event_time": first, "alert_note": "\n".join(acts), "alert_tags": "nazar,anonymized", "alert_customer_id": 1,
+            "alert_severity_id": IRIS[severity], "alert_status_id": 2, "alert_source_event_time": first, "alert_note": "\n".join(acts), "alert_tags": "nazar,anonymized" + ("" if real else ",synthetic-test"), "alert_customer_id": 1,
             "alert_assets": [{"asset_name": mask(a["name"]), "asset_description": "", "asset_type_id": 1} for a in f["assets"]], "alert_iocs": [],
         }  # fmt: skip
     ms = lambda v: int(datetime.fromisoformat(str(v)).timestamp() * 1000)  # noqa: E731
@@ -88,7 +91,7 @@ def write(case: dict, severity: str, mask: Mask, kind: str):
         "class_uid": 2004, "class_name": "Detection Finding", "category_uid": 2, "category_name": "Findings", "activity_id": 1, "type_uid": 200401, "severity_id": SEVERITY[severity], "time": ms(f["at"]), "message": title,
         "status_id": 2 if case["state"] == "open" else 4, "is_alert": True, "metadata": {"version": "1.4.0", "product": {"name": "NAZAR", "vendor_name": "NAZAR"}, "profiles": []},
         "finding_info": {"uid": str(case["id"]), "title": title, "desc": "\n".join(facts), "first_seen_time": ms(first), "types": sorted({x["source"] for x in f["timeline"]})},
-        "resources": [{"name": mask(a["name"])} for a in f["assets"]], "remediation": {"desc": "\n".join(acts)}, "unmapped": {"anonymized": True, "engine": f["engine"], "confidence": f["confidence"]},
+        "resources": [{"name": mask(a["name"])} for a in f["assets"]], "remediation": {"desc": "\n".join(acts)}, "unmapped": {"anonymized": True, "engine": f["engine"], "confidence": f["confidence"], "fallback_reason": f["fallback_reason"], "data_origin": f.get("origin", "production")},
     }  # fmt: skip
 
 

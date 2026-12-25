@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import dashboard_api, datasets, metrics, priority, sources
+from . import pulse as pulses
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
 from .cache import cached
@@ -789,6 +790,12 @@ def attention(
     limit: int = Param(5, ge=1, le=10),
 ) -> dict:
     return ranked(member, workspace, limit)
+
+
+@router.get("/pulse")
+def pulse(member: Member, workspace: Workspace) -> dict:
+    """Coverage and freshness beside the first dashboard of a workspace."""
+    return pulses.read(member, workspace)
 
 
 @router.get("/catalog")

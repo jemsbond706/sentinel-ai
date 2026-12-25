@@ -59,6 +59,7 @@ W = {
     "units": ("Filiallar holati", "Состояние филиалов", "Branches"), "compare": ("Oldingi davr bilan taqqoslash", "Сравнение с предыдущим периодом", "Compared with the previous period"),
     "advice": ("Tavsiya etilgan choralar", "Рекомендуемые меры", "Recommended measures"), "decisions": ("Qaror talab qiladigan masalalar", "Вопросы, требующие решения", "Decisions needed"),
     "response": ("Javob berish ko‘rsatkichlari", "Показатели реагирования", "Response figures"), "sources": ("Ma’lumot manbalari", "Источники данных", "Data sources"),
+    "apart_text": ("Sintetik sinov ma’lumoti bu hisobotga kirmagan: {devices} ta demo qurilma, {sources} ta simulyator manbasi, {groups} ta sinov alert guruhi.", "Синтетические данные в отчёт не вошли: демо-устройств {devices}, источников-симуляторов {sources}, тестовых групп оповещений {groups}.", "Synthetic data is not part of this report: {devices} demo devices, {sources} simulator sources, {groups} test alert groups."),
     "sources_text": ("Barcha raqamlar Nazar bazasidan {at} UTC holatiga olingan: inventar, monitoring tekshiruvlari, xavfsizlik hodisalari, incidentlar va topilmalar.", "Все цифры взяты из базы Nazar по состоянию на {at} UTC: инвентарь, проверки мониторинга, события безопасности, инциденты и находки.", "All figures come from the Nazar database as of {at} UTC: inventory, monitoring checks, security events, incidents and findings."),
     "none": ("Bunday yozuv yo‘q.", "Таких записей нет.", "No such records."), "no_right": ("Hisobot tuzuvchining bu ma’lumotni ko‘rish huquqi yo‘q.", "У составителя нет права на эти данные.", "The author has no right to see this data."),
     "cols": {
@@ -124,7 +125,7 @@ def cyrillic(text: str) -> str:
 def counts(c, org_id, a: datetime, z: datetime) -> dict:
     return c.execute(
         """SELECT (SELECT count(*) FROM security_events WHERE org_id = %(o)s AND family = 'attack' AND occurred_at >= %(a)s AND occurred_at < %(z)s) AS attacks,
-                  (SELECT count(*) FROM monitoring_alerts WHERE org_id = %(o)s AND opened_at >= %(a)s AND opened_at < %(z)s) AS alerts,
+                  (SELECT count(*) FROM monitoring_alerts m WHERE org_id = %(o)s AND opened_at >= %(a)s AND opened_at < %(z)s AND NOT EXISTS (SELECT 1 FROM assets s WHERE s.org_id = m.org_id AND s.id = m.asset_id AND s.simulated)) AS alerts,
                   (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND created_at >= %(a)s AND created_at < %(z)s) AS opened,
                   (SELECT count(*) FROM incidents WHERE org_id = %(o)s AND resolved_at >= %(a)s AND resolved_at < %(z)s) AS resolved,
                   (SELECT count(*) FROM vulnerabilities WHERE org_id = %(o)s AND first_seen >= %(a)s AND first_seen < %(z)s) AS found,
@@ -150,7 +151,9 @@ def write(c, member, kind: str, language: str, a: datetime, z: datetime) -> dict
     p = {"o": org, "a": a, "z": z}
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     figures, before = counts(c, org, a, z), counts(c, org, a - (z - a), a)
-    rows = passport.live(passport.estate(c, org))
+    # A report is about what is real. Demonstration devices, simulators and their alarms are counted in one sentence only.
+    every = passport.live(passport.estate(c, org))
+    rows = [r for r in every if not r["simulated"]]
     fresh = [r for r in rows if r["monitoring"] == "fresh"]
     name = c.execute("SELECT coalesce(nullif(display_name, ''), slug) AS n FROM organizations WHERE id = %s", (org,)).fetchone()["n"]  # fmt: skip
     shown = lambda k: figures[k] if may(OF[k]) else "—"  # noqa: E731
@@ -202,14 +205,14 @@ def write(c, member, kind: str, language: str, a: datetime, z: datetime) -> dict
             power = ("utility", "ups", "generator", "pdu", "ats")
             got = [
                 [e["name"], k, f"{r['value']:g} {r['unit']}".strip() if r["fresh"] else None, day(r["at"])]
-                for e in datacenter.everything(c, org)["equipment"] for k, r in e["readings"].items() if (e["kind"] in power if key == "power" else "temperature" in k or k == "humidity") and not (key == "climate" and k == "battery_temperature")
+                for e in datacenter.everything(c, org)["equipment"] for k, r in e["readings"].items() if r["origin"] == "production" and (e["kind"] in power if key == "power" else "temperature" in k or k == "humidity") and not (key == "climate" and k == "battery_temperature")
             ]  # fmt: skip
             return table(col("name", "metric", "value", "opened"), got)  # fmt: skip
         if key == "dc_alarms":
-            found = many("SELECT e.name, x.metric, x.severity, x.value, x.opened_at, x.cleared_at FROM dc_alarms x JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id WHERE x.org_id = %(o)s AND x.opened_at < %(z)s AND (x.cleared_at IS NULL OR x.cleared_at >= %(a)s) ORDER BY x.opened_at DESC LIMIT 100")  # fmt: skip
+            found = many("SELECT e.name, x.metric, x.severity, x.value, x.opened_at, x.cleared_at FROM dc_alarms x JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id WHERE x.org_id = %(o)s AND x.origin = 'production' AND x.opened_at < %(z)s AND (x.cleared_at IS NULL OR x.cleared_at >= %(a)s) ORDER BY x.opened_at DESC LIMIT 100")  # fmt: skip
             return table(col("name", "metric", "severity", "value", "opened", "closed"), [[r["name"], r["metric"], level(r["severity"]), round(r["value"], 2), day(r["opened_at"]), day(r["cleared_at"])] for r in found]) if may("datacenter") else None  # fmt: skip
         if key == "forecast":
-            found = many("SELECT body->>'name' AS name, metric, (body->'limit'->>'days')::float AS days, (body->>'confidence')::int AS sure FROM forecasts WHERE org_id = %(o)s AND body ? 'limit' ORDER BY 3")  # fmt: skip
+            found = many("SELECT body->>'name' AS name, metric, (body->'limit'->>'days')::float AS days, (body->>'confidence')::int AS sure FROM forecasts WHERE org_id = %(o)s AND origin = 'production' AND body ? 'limit' ORDER BY 3")  # fmt: skip
             return table(col("name", "metric", "days", "sure"), [[r["name"], r["metric"], r["days"], r["sure"]] for r in found]) if may("datacenter") else None  # fmt: skip
         if key == "standards":
             if not may("redteam"):
@@ -231,7 +234,7 @@ def write(c, member, kind: str, language: str, a: datetime, z: datetime) -> dict
                 return None
             from . import autopilot
 
-            found = c.execute(f"SELECT g.seq, g.score, g.severity, g.first_at, g.closed_at, (SELECT m.name FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.source = ANY(%(mine)s) ORDER BY m.count DESC LIMIT 1) AS name FROM alert_groups g WHERE g.org_id = %(o)s AND g.last_at >= %(a)s AND g.first_at < %(z)s AND {autopilot.SHOWN} ORDER BY g.score DESC LIMIT 50", {**p, "mine": autopilot.sees(member)}).fetchall()  # fmt: skip
+            found = c.execute(f"SELECT g.seq, g.score, g.severity, g.first_at, g.closed_at, (SELECT m.name FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND {autopilot.MINE} ORDER BY m.count DESC LIMIT 1) AS name FROM alert_groups g WHERE g.org_id = %(o)s AND g.origin = 'production' AND g.last_at >= %(a)s AND g.first_at < %(z)s AND {autopilot.SHOWN} ORDER BY g.score DESC LIMIT 50", {**p, **autopilot.reader(member)}).fetchall()  # fmt: skip
             return table(col("score", "name", "severity", "opened", "closed"), [[r["score"], f"#{r['seq']} {r['name']}", level(r["severity"]), day(r["first_at"]), day(r["closed_at"])] for r in found])  # fmt: skip
         if key == "decisions":
             found = []
@@ -240,7 +243,11 @@ def write(c, member, kind: str, language: str, a: datetime, z: datetime) -> dict
             if may("incidents"):
                 found += [[f"#{r['seq']} {r['title']}", level(r["severity"]), None] for r in many("SELECT seq, title, severity FROM incidents WHERE org_id = %(o)s AND status NOT IN ('resolved', 'closed') AND assignee_id IS NULL AND severity IN ('critical', 'high') LIMIT 15")]  # fmt: skip
             return table(col("name", "severity", "due"), found)
-        return {"text": [say("sources_text").format(at=f"{now():%Y-%m-%d %H:%M}")]}
+        text = [say("sources_text").format(at=f"{now():%Y-%m-%d %H:%M}")]
+        apart = c.execute("SELECT (SELECT count(*) FROM dc_sources WHERE org_id = %(o)s AND synthetic) AS sources, (SELECT count(*) FROM alert_groups WHERE org_id = %(o)s AND origin <> 'production' AND last_at >= %(a)s AND first_at < %(z)s) AS groups", p).fetchone()  # fmt: skip
+        if len(every) > len(rows) or apart["sources"] or apart["groups"]:
+            text.append(say("apart_text").format(devices=len(every) - len(rows), sources=apart["sources"], groups=apart["groups"]))  # fmt: skip
+        return {"text": text}
 
     doc = {
         "title": W["titles"][kind][at],

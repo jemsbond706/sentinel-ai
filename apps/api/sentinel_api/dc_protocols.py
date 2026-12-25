@@ -1,8 +1,9 @@
 """Reading data centre equipment. Every function here only asks: SNMP get, Modbus function codes 1 to 4, HTTP GET, one
 Flux query. There is no code that writes a register, sets an object or sends a command.
 
-`read(source, points)` returns {metric key of the caller: raw value}. A point that has no answer is simply missing: the
-caller must show it as unknown. An address is checked against the approved networks before anything is sent.
+`read(source, points)` returns {key of the caller: Measured}. A point that has no answer is simply missing: the caller
+must show it as unknown. A store such as Zabbix or InfluxDB answers with what it measured earlier, so its own time comes
+along; a device answers with what it measures now and its time is None. An address is checked against the approved networks before anything is sent.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ import json
 import re
 import socket
 import struct
+from datetime import UTC, datetime
+from typing import NamedTuple
 
 from . import engine
 from .drivers import Http, Prometheus, SourceError, Target, Zabbix, allowed_address
@@ -90,6 +93,13 @@ def check_address(protocol: str, address: dict) -> dict:
         return {"query": address["query"]}
     need("key", lambda v: 0 < len(v) <= 200)
     return {"key": address["key"].strip()}
+
+
+class Measured(NamedTuple):
+    value: object
+    at: datetime | None = (
+        None  # when it was measured; None: just now, by the device itself
+    )
 
 
 def number(value) -> float | None:
@@ -228,21 +238,37 @@ def prometheus(t, options, points):
     client.auth = "basic" if t.username else "bearer"
     for key, p in points.items():
         rows = client.run(t, p["query"])["rows"]
-        if len(rows) == 1:  # two series would be two different things under one name
-            out[key] = rows[0][-1]
+        if len(rows) != 1:  # two series would be two different things under one name
+            continue
+        # The answer carries the time of the question. timestamp() gives that of the sample behind it.
+        stamps = client.run(t, f"timestamp({p['query']}\n)")["rows"]
+        if len(stamps) == 1 and (at := number(stamps[0][-1])):
+            out[key] = Measured(rows[0][-1], datetime.fromtimestamp(at, UTC))
     return out
 
 
 def zabbix(t, options, points):
     ids = sorted({p["item"] for p in points.values()})
     rows = Zabbix().call(t, "item.get", {"itemids": ids, "output": ["itemid", "lastvalue", "lastclock", "state"]})  # fmt: skip
-    # lastclock 0: the item exists and has never been read.
-    got = {r["itemid"]: r["lastvalue"] for r in rows or [] if r.get("lastclock") not in ("0", 0, None) and str(r.get("state", "0")) == "0"}  # fmt: skip
+    got = {}
+    for r in rows or []:
+        clock = number(r.get("lastclock"))
+        # lastclock 0: the item exists and has never been read. State 1: Zabbix itself cannot read it now.
+        if clock and str(r.get("state", "0")) == "0":
+            got[r["itemid"]] = Measured(r["lastvalue"], datetime.fromtimestamp(clock, UTC))  # fmt: skip
     return {k: got[p["item"]] for k, p in points.items() if p["item"] in got}
 
 
+def flux_time(row: dict) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(row.get("_time") or "")
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
 def influxdb(t, options, points):
-    client, out = Http(), {}
+    client, out, timeless = Http(), {}, False
     client.auth = "token"
     for key, p in points.items():
         text = client.request(
@@ -250,8 +276,15 @@ def influxdb(t, options, points):
             json={"query": p["query"], "type": "flux"}, headers={"Accept": "application/csv"},
         ).text  # fmt: skip
         rows = [r for r in csv.DictReader(io.StringIO(text.strip())) if r.get("_value")]
-        if rows:
-            out[key] = max(rows, key=lambda r: r.get("_time") or "")["_value"]
+        timed = [(at, r["_value"]) for r in rows if (at := flux_time(r))]
+        timeless = timeless or bool(rows) and not timed
+        if timed:
+            at, value = max(timed, key=lambda x: x[0])
+            out[key] = Measured(value, at)
+    if timeless and not out:
+        raise SourceError(
+            "no_time"
+        )  # mean() and the like drop _time: nobody can say how old such a value is
     return out
 
 
@@ -300,7 +333,8 @@ def read(source: dict, secret: str, points: dict) -> dict:
     where = allowed_address(source["host"], source["port"])
     t = Target(source["host"], where, source["port"], username=source["username"], secret=secret, tls=source["tls"],
         ca_cert=source["ca_cert"], connect_timeout=source["timeout_seconds"], query_timeout=source["timeout_seconds"])  # fmt: skip
-    return READERS[source["protocol"]](t, source["options"], points)
+    got = READERS[source["protocol"]](t, source["options"], points)
+    return {k: v if isinstance(v, Measured) else Measured(v) for k, v in got.items()}
 
 
 # ---------- what arrives by itself ----------

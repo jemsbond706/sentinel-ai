@@ -120,6 +120,14 @@ def live(rows: list[dict]) -> list[dict]:
     return [r for r in rows if not r["duplicate_of"]]
 
 
+def actual(rows: list[dict]) -> tuple[list[dict], int, bool]:
+    """(devices to count, simulated ones left out, whether only simulated ones are there).
+
+    Demonstration devices are never added to real ones. When there is nothing else, they are shown and named as such."""
+    real = [r for r in rows if not r["simulated"]]
+    return (real, len(rows) - len(real), False) if real or not rows else (rows, 0, True)
+
+
 # ---------- risk ----------
 
 FINDING_POINTS = {

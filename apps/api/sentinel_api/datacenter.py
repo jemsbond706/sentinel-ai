@@ -26,6 +26,7 @@ from .inventory import Member
 
 router = APIRouter(prefix="/datacenter", tags=["datacenter"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
 KEEP_DAYS = 90
+AHEAD = timedelta(minutes=10)  # how far a clock may run ahead
 STALE = 900  # seconds; or three times the reading interval when that is longer
 
 SECTIONS = {
@@ -117,21 +118,30 @@ def translate(point: dict, raw) -> float | None:
     return value
 
 
-def store(c, point: dict, value: float, at: datetime) -> str:
-    """Keeps one reading and opens or closes its alarm. Returns stored, duplicate or old."""
-    new = c.execute(
-        "INSERT INTO dc_readings (org_id, equipment_id, metric, at, value) VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
-        (point["org_id"], point["equipment_id"], point["metric"], at, value),
-    ).rowcount  # fmt: skip
-    if not new:
+def store(
+    c, point: dict, value: float, at: datetime, origin: str = "production"
+) -> str:
+    """Keeps one reading under the time it was measured, and opens or closes its alarm.
+
+    Returns stored, duplicate, old (something newer is known) or stale (nothing newer is known, and this says nothing
+    about now: it is kept and shown with its time, but neither opens nor closes an alarm)."""
+    key = {"o": point["org_id"], "e": point["equipment_id"], "m": point["metric"], "v": value, "at": at, "g": origin}  # fmt: skip
+    # The same measurement read again is not a new one. A real reading takes the place of a simulated one of that moment.
+    if not c.execute(
+        """INSERT INTO dc_readings (org_id, equipment_id, metric, at, value, origin) VALUES (%(o)s, %(e)s, %(m)s, %(at)s, %(v)s, %(g)s)
+           ON CONFLICT (org_id, equipment_id, metric, at) DO UPDATE SET value = EXCLUDED.value, origin = EXCLUDED.origin, received_at = now()
+             WHERE EXCLUDED.origin = 'production' AND dc_readings.origin <> 'production'""", key).rowcount:  # fmt: skip
         return "duplicate"
-    key = {"o": point["org_id"], "e": point["equipment_id"], "m": point["metric"], "v": value, "at": at}  # fmt: skip
-    if not c.execute("UPDATE dc_points SET value = %(v)s, at = %(at)s WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND (at IS NULL OR at < %(at)s)", key).rowcount:  # fmt: skip
+    if not c.execute("UPDATE dc_points SET value = %(v)s, at = %(at)s, origin = %(g)s, received_at = now() WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND (at IS NULL OR at < %(at)s OR origin IS DISTINCT FROM %(g)s)", key).rowcount:  # fmt: skip
         return "old"  # kept in the history; it says nothing about now
+    # A real reading neither worsens nor closes the alarm of a simulator, and the other way round.
+    c.execute("UPDATE dc_alarms SET cleared_at = greatest(now(), opened_at) WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND cleared_at IS NULL AND origin <> %(g)s", key)  # fmt: skip
+    if not fresh({"at": at, "interval_seconds": point.get("interval_seconds")}, now()):  # fmt: skip
+        return "stale"
     now_is = level(point, value)
     if now_is:
         c.execute(
-            """INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at) VALUES (%(o)s, %(id)s, %(e)s, %(m)s, %(s)s, %(v)s, %(at)s)
+            """INSERT INTO dc_alarms (org_id, id, equipment_id, metric, severity, value, opened_at, origin) VALUES (%(o)s, %(id)s, %(e)s, %(m)s, %(s)s, %(v)s, %(at)s, %(g)s)
                ON CONFLICT (org_id, equipment_id, metric) WHERE cleared_at IS NULL
                DO UPDATE SET value = EXCLUDED.value, severity = CASE WHEN EXCLUDED.severity = 'critical' THEN 'critical' ELSE dc_alarms.severity END""",
             {**key, "id": uuid4(), "s": now_is},
@@ -141,8 +151,17 @@ def store(c, point: dict, value: float, at: datetime) -> str:
     return "stored"
 
 
+def origin_of(source: dict) -> str:
+    return "synthetic" if source["synthetic"] else "production"
+
+
+def possible(at: datetime) -> bool:
+    """A time the measurement can have. A wrong clock or time zone gives one in the future."""
+    return now() - timedelta(days=KEEP_DAYS) < at < now() + AHEAD
+
+
 def points_of(c, source: dict) -> list[dict]:
-    return c.execute("SELECT * FROM dc_points WHERE org_id = %s AND source_id = %s", (source["org_id"], source["id"])).fetchall()  # fmt: skip
+    return c.execute("SELECT p.*, s.interval_seconds FROM dc_points p JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %s AND p.source_id = %s", (source["org_id"], source["id"])).fetchall()  # fmt: skip
 
 
 def remember(c, source: dict, error: str | None) -> None:
@@ -165,14 +184,14 @@ def bound(source: dict) -> str:
 
 
 def ask(source: dict, points: list[dict]) -> dict:
-    """metric values by (equipment, metric), translated. Raises SourceError."""
+    """(value, time of the measurement or None) by (equipment, metric), translated. Raises SourceError."""
     try:
         secret = vault.unseal(source["secret"], bound(source)) if source["secret"] else ""  # fmt: skip
     except vault.VaultError as error:
         raise SourceError(error.code) from error
     by = {(p["equipment_id"], p["metric"]): p for p in points}
     raw = dc_protocols.read(source, secret, {k: p["address"] for k, p in by.items()})
-    return {k: translate(by[k], v) for k, v in raw.items()}
+    return {k: (translate(by[k], v.value), v.at) for k, v in raw.items()}
 
 
 def poll(source: dict) -> dict:
@@ -186,14 +205,20 @@ def poll(source: dict) -> dict:
         code = error.code
         database(lambda c: remember(c, source, code))
         return {"error": error.code}
-    at, by = now(), {(p["equipment_id"], p["metric"]): p for p in points}
+    asked, by = now(), {(p["equipment_id"], p["metric"]): p for p in points}
+    known = {k: (v, at or asked) for k, (v, at) in got.items() if v is not None}
+    good = {k: x for k, x in known.items() if possible(x[1])}
 
     def work(c):
-        good = {k: v for k, v in got.items() if v is not None}
-        for key, value in good.items():
-            store(c, by[key], value, at)
-        remember(c, source, None if good else "no_values")
-        return len(good)
+        done = [
+            store(c, by[k], v, at, origin_of(source)) for k, (v, at) in good.items()
+        ]
+        remember(c, source, None if good else "bad_time" if known else "no_values")
+        if good and len(good) < len(
+            known
+        ):  # part of it: the source works, and its errors say what was left out
+            c.execute("INSERT INTO dc_source_errors (org_id, source_id, code) SELECT %(o)s, %(i)s, 'bad_time' WHERE NOT EXISTS (SELECT 1 FROM dc_source_errors WHERE org_id = %(o)s AND source_id = %(i)s AND code = 'bad_time' AND at > now() - interval '1 hour')", {"o": source["org_id"], "i": source["id"]})  # fmt: skip
+        return sum(x != "duplicate" for x in done)
 
     stored = database(work)
     forget(source["org_id"])
@@ -246,10 +271,10 @@ def deliver(source_id: UUID, token_hash: str, body: str) -> dict | None:
                     at = moment(when) if when else now()
                 except Rejected:
                     at = None
-                if value is None or at is None or not now() - timedelta(days=KEEP_DAYS) < at < now() + timedelta(minutes=10):  # fmt: skip
+                if value is None or at is None or not possible(at):
                     count["rejected"] += 1
                     continue
-                count["duplicates" if store(c, p, value, at) == "duplicate" else "stored"] += 1  # fmt: skip
+                count["duplicates" if store(c, p, value, at, origin_of(source)) == "duplicate" else "stored"] += 1  # fmt: skip
         remember(c, source, None)
 
     database(work)
@@ -277,63 +302,90 @@ def link(source: dict, last: datetime | None) -> str:
     return "confirmed" if source["last_ok_at"] else "not_connected"
 
 
-def everything(c, org_id) -> dict:
-    p = {"o": org_id}
+def everything(c, org_id, units=None) -> dict:
+    """`units`: only the rooms of these branches, for a person limited to them. A room without a branch is the head office's."""
+    p = {"o": org_id, "u": units}
     many = lambda sql: c.execute(sql, p).fetchall()  # noqa: E731
     at = now()
-    rooms = many("SELECT r.id, r.name, u.name AS unit FROM dc_rooms r LEFT JOIN org_units u ON u.org_id = r.org_id AND u.id = r.unit_id WHERE r.org_id = %(o)s ORDER BY r.name")  # fmt: skip
-    racks = many("SELECT id, room_id, name, units, max_kw FROM dc_racks WHERE org_id = %(o)s ORDER BY name")  # fmt: skip
+    rooms = many("SELECT r.id, r.name, u.name AS unit FROM dc_rooms r LEFT JOIN org_units u ON u.org_id = r.org_id AND u.id = r.unit_id WHERE r.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR r.unit_id = ANY(%(u)s)) ORDER BY r.name")  # fmt: skip
+    p["r"] = [r["id"] for r in rooms]
+    racks = many("SELECT id, room_id, name, units, max_kw FROM dc_racks WHERE org_id = %(o)s AND room_id = ANY(%(r)s) ORDER BY name")  # fmt: skip
     items = many("""SELECT i.rack_id, i.asset_id, i.position, i.height, a.name, a.kind, host(a.address) AS address, l.reachable, l.observed_at FROM dc_rack_items i
         JOIN assets a ON a.org_id = i.org_id AND a.id = i.asset_id LEFT JOIN LATERAL (SELECT reachable, observed_at FROM monitoring_samples WHERE org_id = a.org_id AND asset_id = a.id ORDER BY observed_at DESC LIMIT 1) l ON true
-        WHERE i.org_id = %(o)s ORDER BY i.position DESC""")  # fmt: skip
-    equipment = many("SELECT id, room_id, rack_id, kind, name, model, asset_id, meters FROM dc_equipment WHERE org_id = %(o)s ORDER BY name")  # fmt: skip
-    points = many("""SELECT p.equipment_id, p.metric, p.source_id, p.value, p.at, p.low_critical, p.low_warning, p.high_warning, p.high_critical, s.interval_seconds, s.name AS source
+        WHERE i.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR a.unit_id = ANY(%(u)s)) ORDER BY i.position DESC""")  # fmt: skip
+    equipment = many("SELECT id, room_id, rack_id, kind, name, model, asset_id, meters FROM dc_equipment WHERE org_id = %(o)s AND room_id = ANY(%(r)s) ORDER BY name")  # fmt: skip
+    points = many("""SELECT p.equipment_id, p.metric, p.source_id, p.value, p.at, p.low_critical, p.low_warning, p.high_warning, p.high_critical, s.interval_seconds, s.name AS source,
+          coalesce(p.origin, CASE WHEN s.synthetic THEN 'synthetic' WHEN s.id IS NOT NULL THEN 'production' ELSE 'unknown' END) AS origin
         FROM dc_points p LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %(o)s""")  # fmt: skip
-    alarms = many("""SELECT x.id, x.equipment_id, e.name, e.kind, r.name AS room, x.metric, x.severity, x.value, x.opened_at, x.cleared_at, x.acknowledged_at FROM dc_alarms x
+    alarms = many("""SELECT x.id, x.equipment_id, e.name, e.kind, r.name AS room, x.metric, x.severity, x.value, x.origin, x.opened_at, x.cleared_at, x.acknowledged_at FROM dc_alarms x
         JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id JOIN dc_rooms r ON r.org_id = e.org_id AND r.id = e.room_id
-        WHERE x.org_id = %(o)s AND (x.cleared_at IS NULL OR x.cleared_at > now() - interval '7 days') ORDER BY x.cleared_at IS NOT NULL, x.severity, x.opened_at DESC LIMIT 200""")  # fmt: skip
+        WHERE x.org_id = %(o)s AND e.room_id = ANY(%(r)s) AND (x.cleared_at IS NULL OR x.cleared_at > now() - interval '7 days') ORDER BY x.cleared_at IS NOT NULL, x.severity, x.opened_at DESC LIMIT 200""")  # fmt: skip
     by: dict = {}
     for x in points:
         ok = fresh(x, at)
         by.setdefault(x["equipment_id"], {})[x["metric"]] = {
-            "value": round(x["value"], 2) if x["value"] is not None else None, "at": x["at"], "fresh": ok, "unit": METRICS[x["metric"]][0], "source": x["source"],
+            "value": round(x["value"], 2) if x["value"] is not None else None, "at": x["at"], "fresh": ok, "unit": METRICS[x["metric"]][0], "source": x["source"], "origin": x["origin"],
             "state": "unknown" if not ok else level(x, x["value"]) or "good",
         }  # fmt: skip
     for e in equipment:
         e["section"], e["readings"] = KIND_SECTION[e["kind"]], by.get(e["id"], {})
+        e["origin"] = blend(r["origin"] for r in e["readings"].values())
         states = [r["state"] for r in e["readings"].values()]
         e["state"] = next((s for s in ("critical", "high") if s in states), "unknown" if "unknown" in states or not states else "good")  # fmt: skip
     for r in racks:
         r["items"] = [i for i in items if i["rack_id"] == r["id"]]
         r["used"] = sum(i["height"] for i in r["items"])
         inside = [e for e in equipment if e["rack_id"] == r["id"]]
-        temps = [v for e in inside for k in ("temperature", "inlet_temperature") if (v := reading(e, k)) is not None]  # fmt: skip
-        powers = [reading(e, "power") for e in inside if e["kind"] == "pdu" and "power" in e["readings"]]  # fmt: skip
+        r["origin"] = blend(x["origin"] for e in inside for x in e["readings"].values())
+        side = "synthetic" if r["origin"] == "synthetic" else "production"
+        temps = [v for e in inside for k in ("temperature", "inlet_temperature") if (v := reading(e, k, side)) is not None]  # fmt: skip
+        powers = [reading(e, "power", side) for e in inside if e["kind"] == "pdu" and "power" in e["readings"]]  # fmt: skip
         r["temperature"] = max(temps, default=None)
+        # One meter of another origin is a missing one: half a rack is not the power of a rack.
         r["power"] = round(sum(powers), 2) if powers and None not in powers else None
         r["equipment"] = [e["id"] for e in inside]
     return {"rooms": rooms, "racks": racks, "equipment": equipment, "alarms": alarms, "at": at}  # fmt: skip
 
 
-def reading(e: dict, metric: str) -> float | None:
-    """The value only while it is fresh."""
+def blend(origins) -> str | None:
+    """The one origin of all of them, "mixed" for several, None for nothing."""
+    found = set(origins)
+    return found.pop() if len(found) == 1 else "mixed" if found else None
+
+
+def reading(e: dict, metric: str, origin: str) -> float | None:
+    """The value only while it is fresh, and only of this origin."""
     r = e["readings"].get(metric)
-    return r["value"] if r and r["fresh"] else None
+    return r["value"] if r and r["fresh"] and r["origin"] == origin else None
 
 
-def figure(value, missing: str | None = None, **inputs) -> dict:
-    return {"value": value, "missing": missing if value is None else None, "inputs": inputs}  # fmt: skip
+def figure(value, missing: str | None = None, origin: str = "production", **inputs) -> dict:  # fmt: skip
+    return {"value": value, "missing": missing if value is None else None, "origin": origin, "inputs": inputs}  # fmt: skip
 
 
-def kpis(c, org_id, d: dict) -> dict[str, dict]:
+def kpis(c, org_id, d: dict, origin: str = "production") -> dict[str, dict]:
+    """The figures of one origin. Real and simulated inputs are never added up: such a figure is left out and says why."""
     eq = d["equipment"]
+    fig = lambda value, missing=None, **inputs: figure(value, missing, origin, **inputs)  # noqa: E731  # fmt: skip
+    other = lambda chosen, *metrics: any(x["origin"] != origin for e in chosen for m in metrics if (x := e["readings"].get(m)))  # noqa: E731  # fmt: skip
 
-    def total(meters: str):
-        chosen = [e for e in eq if e["meters"] == meters]
-        got = [reading(e, "power") for e in chosen]
-        return (sum(got), None) if got and None not in got else (None, "stale_power" if got else f"no_{meters}_meter")  # fmt: skip
+    def least(chosen, *metrics) -> str:
+        """Why there is nothing to show for these readings."""
+        return "other_origin" if other(chosen, *metrics) else "no_source"
+
+    meters = [e for e in eq if e["meters"]]
+
+    def total(kind: str):
+        chosen = [e for e in meters if e["meters"] == kind]
+        got = [reading(e, "power", origin) for e in chosen]
+        return (sum(got), None) if got and None not in got else (None, "stale_power" if got else f"no_{kind}_meter")  # fmt: skip
 
     (facility, why1), (it, why2) = total("facility"), total("it")
+    sides = blend(x["origin"] for e in meters if (x := e["readings"].get("power")))
+    if sides == "mixed":
+        why1 = "mixed_origin"
+    elif sides and sides != origin:
+        why1 = "other_origin"
     pue = facility / it if facility is not None and it else None
     # Less than 1 cannot be: the meters do not measure what they were marked as.
     wrong = "impossible_pue" if pue is not None and pue < 1 else None
@@ -342,51 +394,65 @@ def kpis(c, org_id, d: dict) -> dict[str, dict]:
         """Part of the readings of 30 days with the good state. Too few readings give no figure."""
         ids = [e["id"] for e in eq if e["section"] == section and set(metrics) & set(e["readings"])]  # fmt: skip
         row = c.execute(
-            "SELECT count(*) AS n, count(*) FILTER (WHERE value = %s) AS good FROM dc_readings WHERE org_id = %s AND equipment_id = ANY(%s) AND metric = ANY(%s) AND at > now() - interval '30 days'",
-            (good, org_id, ids, list(metrics)),
+            "SELECT count(*) FILTER (WHERE origin = %s) AS n, count(*) FILTER (WHERE origin = %s AND value = %s) AS good, count(*) AS every FROM dc_readings WHERE org_id = %s AND equipment_id = ANY(%s) AND metric = ANY(%s) AND at > now() - interval '30 days'",
+            (origin, origin, good, org_id, ids, list(metrics)),
         ).fetchone()  # fmt: skip
-        return figure(round(100 * row["good"] / row["n"], 2) if row["n"] >= 100 else None, "few_readings" if ids else "no_source", readings=row["n"])  # fmt: skip
+        why = "no_source" if not ids else "few_readings" if row["n"] or not row["every"] else "other_origin"  # fmt: skip
+        return fig(round(100 * row["good"] / row["n"], 2) if row["n"] >= 100 else None, why, readings=row["n"])  # fmt: skip
 
-    charge = [v for e in eq if e["kind"] in ("ups", "battery") and (v := reading(e, "battery_charge")) is not None]  # fmt: skip
-    runtime = [v for e in eq if e["kind"] == "ups" and (v := reading(e, "runtime")) is not None]  # fmt: skip
+    stores = [e for e in eq if e["kind"] in ("ups", "battery")]
+    charge = [v for e in stores if (v := reading(e, "battery_charge", origin)) is not None]  # fmt: skip
+    runtime = [v for e in eq if e["kind"] == "ups" and (v := reading(e, "runtime", origin)) is not None]  # fmt: skip
     units, used = sum(r["units"] for r in d["racks"]), sum(r["used"] for r in d["racks"])  # fmt: skip
-    known = [r for r in d["racks"] if r["max_kw"] and r["power"] is not None]
-    temps = [v for e in eq for k in ("temperature", "inlet_temperature") if (v := reading(e, k)) is not None]  # fmt: skip
-    cooling = [e for e in eq if e["section"] == "cooling"]
-    on = [reading(e, "cooling_running") for e in cooling]
+    known = [r for r in d["racks"] if r["max_kw"] and r["power"] is not None and (r["origin"] == "synthetic") == (origin == "synthetic")]  # fmt: skip
+    heat = ("temperature", "inlet_temperature")
+    temps = [v for e in eq for k in heat if (v := reading(e, k, origin)) is not None]
+    cooling = [e for e in eq if e["section"] == "cooling" and not other([e], "cooling_running")]  # fmt: skip
+    on = [reading(e, "cooling_running", origin) for e in cooling]
     return {
-        "pue": figure(round(pue, 2) if pue and not wrong else None, wrong or why1 or why2 or "no_it_load", facility=facility, it=it),
+        "pue": fig(round(pue, 2) if pue and not wrong and sides == origin else None, wrong or why1 or why2 or "no_it_load", facility=facility, it=it),
         "power_availability": share("power", ("mains_present",), 1),
         "cooling_availability": share("cooling", ("cooling_running",), 1),
-        "battery": figure(min(charge) if charge else None, "no_source", runtime=min(runtime) if runtime else None),
-        "rack_space": figure(round(100 * used / units) if units else None, "no_racks", used=used, units=units),
-        "rack_power": figure(round(100 * sum(r["power"] for r in known) / sum(r["max_kw"] for r in known)) if known else None, "no_rack_power", racks=len(known), of=len(d["racks"])),
-        "hottest": figure(max(temps) if temps else None, "no_source"),
+        "battery": fig(min(charge) if charge else None, least(stores, "battery_charge"), runtime=min(runtime) if runtime else None),
+        "rack_space": fig(round(100 * used / units) if units else None, "no_racks", used=used, units=units),
+        "rack_power": fig(round(100 * sum(r["power"] for r in known) / sum(r["max_kw"] for r in known)) if known else None, "other_origin" if any(r["power"] is not None for r in d["racks"]) else "no_rack_power", racks=len(known), of=len(d["racks"])),
+        "hottest": fig(max(temps) if temps else None, least(eq, *heat)),
         # N+1 only when every unit is known to run and more than one does.
-        "cooling_redundancy": figure(sum(v == 1 for v in on) if on and None not in on else None, "stale" if on else "no_source", units=len(cooling)),
+        "cooling_redundancy": fig(sum(v == 1 for v in on) if on and None not in on else None, "stale" if on else least(eq, "cooling_running"), units=len(cooling)),
     }  # fmt: skip
 
 
-def energy(c, org_id) -> list[dict]:
-    """kWh per day of the facility meters, from average power. A day with under 20 hours of readings is left out."""
+def energy(c, org_id, units=None, origin: str = "production") -> list[dict]:
+    """kWh per day of the facility meters, from average power. A day with under 20 hours of readings of this origin from
+    every meter is left out, so a day is never half real and half simulated."""
     return c.execute(
-        """SELECT day, round(sum(kw * 24)::numeric, 1)::float AS kwh FROM (
-             SELECT at::date AS day, equipment_id, avg(value) AS kw, count(DISTINCT date_trunc('hour', at)) AS hours FROM dc_readings
-             WHERE org_id = %(o)s AND metric = 'power' AND at > now() - interval '30 days' AND equipment_id IN (SELECT id FROM dc_equipment WHERE org_id = %(o)s AND meters = 'facility') GROUP BY 1, 2) x
-           GROUP BY day HAVING min(hours) >= 20 AND count(*) = (SELECT count(*) FROM dc_equipment WHERE org_id = %(o)s AND meters = 'facility') ORDER BY day""",
-        {"o": org_id},
+        """WITH m AS (SELECT e.id FROM dc_equipment e JOIN dc_rooms r ON r.org_id = e.org_id AND r.id = e.room_id WHERE e.org_id = %(o)s AND e.meters = 'facility' AND (%(u)s::uuid[] IS NULL OR r.unit_id = ANY(%(u)s)))
+           SELECT day, round(sum(kw * 24)::numeric, 1)::float AS kwh FROM (
+             SELECT (at AT TIME ZONE 'utc')::date AS day, equipment_id, avg(value) AS kw, count(DISTINCT date_trunc('hour', at)) AS hours FROM dc_readings
+             WHERE org_id = %(o)s AND metric = 'power' AND origin = %(g)s AND at > now() - interval '30 days' AND equipment_id IN (SELECT id FROM m) GROUP BY 1, 2) x
+           GROUP BY day HAVING min(hours) >= 20 AND count(*) = (SELECT count(*) FROM m) ORDER BY day""",
+        {"o": org_id, "u": units, "g": origin},
     ).fetchall()
 
 
 @router.get("")
 def overview(member: Member) -> dict:
     def work(c):
-        d = everything(c, member.org_id)
-        sources = c.execute("SELECT s.id, s.name, s.protocol, s.host, s.port, s.enabled, s.synthetic, s.interval_seconds, s.last_ok_at, s.last_error, s.failures, s.next_try_at, (SELECT max(p.at) FROM dc_points p WHERE p.org_id = s.org_id AND p.source_id = s.id) AS last_reading_at FROM dc_sources s WHERE s.org_id = %s ORDER BY s.name", (member.org_id,)).fetchall()  # fmt: skip
+        org, units = member.org_id, member.units
+        d = everything(c, org, units)
+        tried = any(x["origin"] == "synthetic" for e in d["equipment"] for x in e["readings"].values())  # fmt: skip
+        sources = c.execute("""SELECT s.id, s.name, s.protocol, s.host, s.port, s.enabled, s.synthetic, s.interval_seconds, s.last_ok_at, s.last_error, s.failures, s.next_try_at, (SELECT max(p.at) FROM dc_points p WHERE p.org_id = s.org_id AND p.source_id = s.id) AS last_reading_at FROM dc_sources s
+            WHERE s.org_id = %(o)s AND (%(u)s::uuid[] IS NULL OR EXISTS (SELECT 1 FROM dc_points p JOIN dc_equipment e ON e.org_id = p.org_id AND e.id = p.equipment_id WHERE p.org_id = s.org_id AND p.source_id = s.id AND e.room_id = ANY(%(r)s))) ORDER BY s.name""", {"o": org, "u": units, "r": [r["id"] for r in d["rooms"]]}).fetchall()  # fmt: skip
         for s in sources:
             s["link"] = link(s, s["last_reading_at"])
-        return {**d, "kpi": kpis(c, member.org_id, d), "energy": energy(c, member.org_id), "sources": sources,
-            "can_edit": member.can("datacenter", "edit"), "can_configure": member.can("datacenter", "configure"), "can_acknowledge": member.can("datacenter", "acknowledge")}  # fmt: skip
+            if (
+                units is not None
+            ):  # a source can serve several branches: its address is the head office's business
+                s["host"], s["port"] = "", 0
+        return {**d, "kpi": kpis(c, org, d), "energy": energy(c, org, units), "sources": sources,
+            # The same figures of the simulators, by themselves and never inside the real ones.
+            "trial": {"kpi": kpis(c, org, d, "synthetic"), "energy": energy(c, org, units, "synthetic")} if tried else None,
+            "can_edit": member.can("datacenter", "edit") and units is None, "can_configure": member.can("datacenter", "configure") and units is None, "can_acknowledge": member.can("datacenter", "acknowledge")}  # fmt: skip
 
     return cached(member, "datacenter", lambda: database(work))
 
@@ -399,19 +465,27 @@ def catalog(member: Member) -> dict:
     }  # fmt: skip
 
 
+def mine(c, member, equipment_id: UUID) -> dict:
+    """The equipment, if it stands in a room of the person's branches."""
+    row = one(c, "dc_equipment", member.org_id, equipment_id)
+    if member.units is not None and one(c, "dc_rooms", member.org_id, row["room_id"])["unit_id"] not in member.units:  # fmt: skip
+        raise fail(404, "not_found")
+    return row
+
+
 @router.get("/equipment/{equipment_id}")
 def equipment(equipment_id: UUID, member: Member, hours: Annotated[int, Query(ge=1, le=2160)] = 24) -> dict:  # fmt: skip
     def work(c):
-        row = one(c, "dc_equipment", member.org_id, equipment_id)
+        row = mine(c, member, equipment_id)
         row.pop("org_id")
         p = {"o": member.org_id, "e": equipment_id, "h": hours, "s": max(60, hours * 3600 // 120)}  # fmt: skip
         series = c.execute(
-            """SELECT metric, date_bin(make_interval(secs => %(s)s), at, '2000-01-01') AS t, round(avg(value)::numeric, 2)::float AS v, min(value) AS low, max(value) AS high
-               FROM dc_readings WHERE org_id = %(o)s AND equipment_id = %(e)s AND at > now() - make_interval(hours => %(h)s) GROUP BY 1, 2 ORDER BY 1, 2""",
+            """SELECT metric, origin, date_bin(make_interval(secs => %(s)s), at, '2000-01-01') AS t, round(avg(value)::numeric, 2)::float AS v, min(value) AS low, max(value) AS high
+               FROM dc_readings WHERE org_id = %(o)s AND equipment_id = %(e)s AND at > now() - make_interval(hours => %(h)s) GROUP BY 1, 2, 3 ORDER BY 1, 3, 2""",
             p,
         ).fetchall()
-        points = c.execute("SELECT p.metric, p.source_id, s.name AS source, p.address, p.scale, p.shift, p.states, p.low_critical, p.low_warning, p.high_warning, p.high_critical, p.value, p.at FROM dc_points p LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %(o)s AND p.equipment_id = %(e)s ORDER BY p.metric", p).fetchall()  # fmt: skip
-        alarms = c.execute("SELECT id, metric, severity, value, opened_at, cleared_at, acknowledged_at FROM dc_alarms WHERE org_id = %(o)s AND equipment_id = %(e)s ORDER BY opened_at DESC LIMIT 50", p).fetchall()  # fmt: skip
+        points = c.execute("SELECT p.metric, p.source_id, s.name AS source, p.address, p.scale, p.shift, p.states, p.low_critical, p.low_warning, p.high_warning, p.high_critical, p.value, p.at, p.received_at, p.origin FROM dc_points p LEFT JOIN dc_sources s ON s.org_id = p.org_id AND s.id = p.source_id WHERE p.org_id = %(o)s AND p.equipment_id = %(e)s ORDER BY p.metric", p).fetchall()  # fmt: skip
+        alarms = c.execute("SELECT id, metric, severity, value, origin, opened_at, cleared_at, acknowledged_at FROM dc_alarms WHERE org_id = %(o)s AND equipment_id = %(e)s ORDER BY opened_at DESC LIMIT 50", p).fetchall()  # fmt: skip
         feeds = c.execute("SELECT id, target_id, alternative FROM twin_links WHERE org_id = %(o)s AND source_id = %(e)s AND valid_to IS NULL", p).fetchall()  # fmt: skip
         out: dict = {}
         for r in series:
@@ -640,6 +714,14 @@ def keep_source(member, source_id: UUID, payload: SourceInput, create: bool) -> 
             {"o": member.org_id, "i": source_id, **every},
         )
 
+        if old and payload.synthetic and not old["synthetic"]:
+            # It turns out to be a simulator: what it said before may not stay among the real figures either.
+            key = {"o": member.org_id, "i": source_id}
+            mine = "(org_id, equipment_id, metric) IN (SELECT org_id, equipment_id, metric FROM dc_points WHERE org_id = %(o)s AND source_id = %(i)s)"
+            c.execute(f"UPDATE dc_readings SET origin = 'unknown' WHERE origin = 'production' AND {mine}", key)  # fmt: skip
+            c.execute(f"UPDATE dc_alarms SET origin = 'unknown', cleared_at = coalesce(cleared_at, greatest(now(), opened_at)) WHERE origin = 'production' AND {mine}", key)  # fmt: skip
+            c.execute("UPDATE dc_points SET origin = 'unknown' WHERE org_id = %(o)s AND source_id = %(i)s AND origin = 'production'", key)  # fmt: skip
+
     database(work)
     log(member, "security", "datacenter.source", payload.name, level="security", protocol=payload.protocol)  # fmt: skip
     return token
@@ -687,7 +769,7 @@ def test(source_id: UUID, member: Member) -> dict:
         got = ask(source, points)
     except SourceError as error:
         return {"ok": False, "error": error.code}
-    rows = [{"equipment": names[p["equipment_id"]], "metric": p["metric"], "value": got.get((p["equipment_id"], p["metric"]))} for p in points]  # fmt: skip
+    rows = [{"equipment": names[p["equipment_id"]], "metric": p["metric"], "value": got.get((p["equipment_id"], p["metric"]), (None, None))[0], "at": got.get((p["equipment_id"], p["metric"]), (None, None))[1]} for p in points]  # fmt: skip
     if any(r["value"] is not None for r in rows):
         database(lambda c: c.execute("UPDATE dc_sources SET last_ok_at = coalesce(last_ok_at, now()), last_error = NULL WHERE org_id = %s AND id = %s", (member.org_id, source_id)))  # fmt: skip
     return {"ok": any(r["value"] is not None for r in rows), "error": None, "readings": rows}  # fmt: skip
@@ -744,7 +826,7 @@ def acknowledge(alarm_id: UUID, member: Member) -> None:
     """Someone has seen it. The alarm stays until the reading is good again."""
 
     def work(c):
-        one(c, "dc_alarms", member.org_id, alarm_id, lock=True)
+        mine(c, member, one(c, "dc_alarms", member.org_id, alarm_id, lock=True)["equipment_id"])  # fmt: skip
         c.execute("UPDATE dc_alarms SET acknowledged_at = now(), acknowledged_by = %s WHERE org_id = %s AND id = %s AND acknowledged_at IS NULL", (member.actor_id, member.org_id, alarm_id))  # fmt: skip
 
     database(work)

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query
 from psycopg.types.json import Jsonb
 from pydantic import Field
 
-from . import datacenter, documents, twin
+from . import datacenter, documents, passport, twin
 from .auth import BoundedBodyRoute, no_cache
 from .common import (
     RANK,
@@ -117,7 +117,7 @@ def slow_services(c, org_id) -> list[dict]:
                 percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE observed_at < now() - interval '15 minutes') AS high, count(*) FILTER (WHERE observed_at < now() - interval '15 minutes') AS n,
                 percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE observed_at >= now() - interval '15 minutes') AS current, count(*) FILTER (WHERE observed_at >= now() - interval '15 minutes') AS recent,
                 max(observed_at) AS last_at FROM monitoring_samples s JOIN w ON w.id = s.asset_id WHERE s.org_id = %(o)s AND s.reachable AND s.latency_ms IS NOT NULL AND s.observed_at > now() - interval '7 days' GROUP BY 1)
-           SELECT a.id, a.name, x.usual, x.current, x.last_at, (SELECT min(observed_at) FROM monitoring_samples m WHERE m.org_id = %(o)s AND m.asset_id = a.id AND m.observed_at >= now() - interval '15 minutes' AND m.latency_ms > greatest(x.high * 1.5, x.usual + 20)) AS since
+           SELECT a.id, a.name, a.simulated, x.usual, x.current, x.last_at, (SELECT min(observed_at) FROM monitoring_samples m WHERE m.org_id = %(o)s AND m.asset_id = a.id AND m.observed_at >= now() - interval '15 minutes' AND m.latency_ms > greatest(x.high * 1.5, x.usual + 20)) AS since
            FROM x JOIN assets a ON a.org_id = %(o)s AND a.id = x.asset_id WHERE x.n >= %(n)s AND x.recent >= 3 AND x.current > greatest(x.high * 1.5, x.usual + 20)""",
         {"o": org_id, "n": SLOW_NEEDS},
     ).fetchall()
@@ -145,11 +145,11 @@ def fresh_signals(c, org_id) -> tuple[list[dict], dict, int]:
         {**p, "k": addresses, "i": use},
     ) if use else ():  # fmt: skip
         target = r.pop("target")
-        out.append({**r, "source": "event", "key": key_of(r["category"], r["name"], r["src_ip"], r["device"], target), "asset_id": owner(target, r["first_at"]), "node_id": None})  # fmt: skip
+        out.append({**r, "source": "event", "key": key_of(r["category"], r["name"], r["src_ip"], r["device"], target), "asset_id": owner(target, r["first_at"]), "node_id": None, "origin": "production"})  # fmt: skip
     simple = {
-        "outage": "SELECT x.id::text AS ref, 'outage' AS category, x.device_name AS name, 'high' AS severity, x.device_name AS device, x.asset_id, x.asset_id AS node_id, x.opened_at AS at FROM monitoring_alerts x WHERE x.org_id = %(o)s AND x.opened_at > now() - interval '7 days'",
-        "datacenter": "SELECT x.id::text AS ref, x.metric AS category, e.name, x.severity, NULL AS device, e.asset_id, e.id AS node_id, x.opened_at AS at FROM dc_alarms x JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id WHERE x.org_id = %(o)s AND x.opened_at > now() - interval '7 days'",
-        "ai": "SELECT x.id::text AS ref, x.category, x.title AS name, x.severity, NULL AS device, NULL::uuid AS asset_id, NULL::uuid AS node_id, x.created_at AS at FROM ai_events x WHERE x.org_id = %(o)s AND NOT x.is_demo AND x.severity IN ('critical', 'high') AND x.created_at > now() - interval '7 days'",
+        "outage": "SELECT x.id::text AS ref, 'outage' AS category, x.device_name AS name, 'high' AS severity, x.device_name AS device, x.asset_id, x.asset_id AS node_id, x.opened_at AS at, CASE WHEN a.simulated THEN 'synthetic' ELSE 'production' END AS origin FROM monitoring_alerts x LEFT JOIN assets a ON a.org_id = x.org_id AND a.id = x.asset_id WHERE x.org_id = %(o)s AND x.opened_at > now() - interval '7 days'",
+        "datacenter": "SELECT x.id::text AS ref, x.metric AS category, e.name, x.severity, NULL AS device, e.asset_id, e.id AS node_id, x.opened_at AS at, x.origin FROM dc_alarms x JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id WHERE x.org_id = %(o)s AND x.opened_at > now() - interval '7 days'",
+        "ai": "SELECT x.id::text AS ref, x.category, x.title AS name, x.severity, NULL AS device, NULL::uuid AS asset_id, NULL::uuid AS node_id, x.created_at AS at, 'production' AS origin FROM ai_events x WHERE x.org_id = %(o)s AND NOT x.is_demo AND x.severity IN ('critical', 'high') AND x.created_at > now() - interval '7 days'",
     }  # fmt: skip
     for source, sql in simple.items():
         rows = c.execute(f"SELECT s.* FROM ({sql}) s WHERE NOT EXISTS (SELECT 1 FROM alert_refs f WHERE f.org_id = %(o)s AND f.source = '{source}' AND f.ref = s.ref) ORDER BY at LIMIT 2000", p).fetchall()  # fmt: skip
@@ -163,7 +163,7 @@ def fresh_signals(c, org_id) -> tuple[list[dict], dict, int]:
     for r in slow:
         ref = f"{r['id']}:{r['last_at']:%Y%m%d%H}"
         if ref in new:
-            out.append(single("slow", {"category": f"{r['usual']:.0f} → {r['current']:.0f} ms", "name": r["name"], "severity": "medium", "device": r["name"], "asset_id": r["id"], "node_id": r["id"]}, r["since"] or r["last_at"], ref, key_of("slow", r["id"])))  # fmt: skip
+            out.append(single("slow", {"category": f"{r['usual']:.0f} → {r['current']:.0f} ms", "name": r["name"], "severity": "medium", "device": r["name"], "asset_id": r["id"], "node_id": r["id"], "origin": "synthetic" if r["simulated"] else "production"}, r["since"] or r["last_at"], ref, key_of("slow", r["id"])))  # fmt: skip
     names = {r["name"]: r["id"] for r in c.execute("SELECT id, lower(name) AS name FROM assets WHERE org_id = %(o)s", p)}  # fmt: skip
     for s in out:
         if s["source"] == "event":
@@ -175,7 +175,7 @@ def fresh_signals(c, org_id) -> tuple[list[dict], dict, int]:
 def single(
     source: str, r: dict, at: datetime, ref: str, key: str | None = None
 ) -> dict:
-    return {**{k: r[k] for k in ("category", "name", "severity", "device", "asset_id", "node_id")}, "source": source, "key": key or key_of(source, r["category"], r["node_id"] or r["name"]),
+    return {**{k: r[k] for k in ("category", "name", "severity", "device", "asset_id", "node_id", "origin")}, "source": source, "key": key or key_of(source, r["category"], r["node_id"] or r["name"]),
         "src_ip": None, "count": 1, "blocked": 0, "passed": 0, "first_at": at, "last_at": at, "refs": [ref]}  # fmt: skip
 
 
@@ -292,6 +292,7 @@ def waiting(c, org_id) -> list[dict]:
     for r in rows:
         r["signal"] |= {k: datetime.fromisoformat(r["signal"][k]) for k in ("first_at", "last_at")} | {k: UUID(v) if (v := r["signal"][k]) else None for k in ("asset_id", "node_id")}  # fmt: skip
         r["signal"]["attempts"] = r["attempts"]
+        r["signal"].setdefault("origin", "unknown")  # queued before signals had one
     return [r["signal"] for r in rows]
 
 
@@ -317,8 +318,8 @@ def place(
     """Put one signal into its group, or open a new one."""
     g, why = find(s, groups, above)
     if not g:
-        g = {"id": uuid4(), "state": "new", "members": [], "last_at": s["last_at"], "first_at": s["first_at"], "closed_at": None, "severity": s["severity"]}  # fmt: skip
-        c.execute("INSERT INTO alert_groups (org_id, id, severity, first_at, last_at) VALUES (%s, %s, %s, %s, %s)", (org_id, g["id"], s["severity"], s["first_at"], s["last_at"]))  # fmt: skip
+        g = {"id": uuid4(), "state": "new", "members": [], "last_at": s["last_at"], "first_at": s["first_at"], "closed_at": None, "severity": s["severity"], "origin": s["origin"]}  # fmt: skip
+        c.execute("INSERT INTO alert_groups (org_id, id, severity, first_at, last_at, origin) VALUES (%s, %s, %s, %s, %s, %s)", (org_id, g["id"], s["severity"], s["first_at"], s["last_at"], s["origin"]))  # fmt: skip
         note(c, org_id, g["id"], "created")
         fresh = True
     else:
@@ -375,7 +376,11 @@ class Groups(dict):
         some = dict(self.by_asset.get(s["asset_id"], ()))
         if s["node_id"] and s["source"] != "event":
             some |= self.placed
-        return sorted(some.values(), key=lambda g: g["last_at"], reverse=True)
+        return sorted(
+            (g for g in some.values() if g["origin"] == s["origin"]),
+            key=lambda g: g["last_at"],
+            reverse=True,
+        )
 
 
 def line_of(g: dict, s: dict) -> dict | None:
@@ -387,7 +392,10 @@ def line_of(g: dict, s: dict) -> dict | None:
 
 
 def find(s: dict, groups: Groups, above) -> tuple[dict | None, str | None]:
+    """A group holds signals of one origin: a simulator is never part of a real case, and never explains one."""
     for g in groups.by_line.get((s["source"], s["key"]), {}).values():
+        if g["origin"] != s["origin"]:
+            continue
         gap = AGAIN if g["state"] == "closed" else SAME
         if s["first_at"] - line_of(g, s)["last_at"] <= gap:
             return g, "repeat"
@@ -405,7 +413,7 @@ def find(s: dict, groups: Groups, above) -> tuple[dict | None, str | None]:
 
 def add(c, org_id, g: dict, s: dict, why: str) -> dict:
     """The line of this signal with the new count, written and returned."""
-    keys = ("source", "key", "name", "category", "severity", "device", "asset_id", "node_id", "src_ip", "count", "blocked", "passed", "first_at", "last_at", "refs")  # fmt: skip
+    keys = ("source", "key", "name", "category", "severity", "device", "asset_id", "node_id", "src_ip", "count", "blocked", "passed", "first_at", "last_at", "refs", "origin")  # fmt: skip
     row = {**{k: s[k] for k in keys}, "joined_by": why}
     old = line_of(g, s)
     if old:
@@ -483,7 +491,7 @@ def root_of(members: list[dict], above) -> dict:
     return {"ideas": ideas[:3]}
 
 
-RULES = "2026.12"  # goes up whenever the rules of a conclusion change
+RULES = "2026.12.2"  # goes up whenever the rules of a conclusion change
 
 
 def conclude(c, org_id, g: dict, m: dict, above) -> dict:
@@ -507,11 +515,11 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     # Confirmed: a device the service itself stands on was seen down or slow. Otherwise the effect is an assumption.
     felt = {x["node_id"] for x in members if x["source"] in ("outage", "slow")}
     measured = {u for n in felt for u in users.get(n, ())}
-    p = {"o": org_id, "a": ids, "ips": [str(x["src_ip"]) for x in members if x["src_ip"]], "k": [x["key"] for x in members], "g": g["id"], "f": g["first_at"]}  # fmt: skip
+    p = {"o": org_id, "a": ids, "ips": [str(x["src_ip"]) for x in members if x["src_ip"]], "k": [x["key"] for x in members], "g": g["id"], "f": g["first_at"], "or": g["origin"]}  # fmt: skip
     # Both read the newest few lines per signal and per address: a busy address may be in thousands of groups.
     before = c.execute(
         """SELECT DISTINCT g.id, g.seq, g.last_at, g.classification FROM unnest(%(k)s::text[]) k(key), LATERAL (SELECT m.group_id FROM alert_members m WHERE m.org_id = %(o)s AND m.key = k.key AND m.group_id <> %(g)s ORDER BY m.last_at DESC LIMIT 10) m
-           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.last_at > now() - interval '90 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
+           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.origin = %(or)s AND g.last_at > now() - interval '90 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
     cases = c.execute("SELECT id, seq, title, severity, status FROM incidents WHERE org_id = %(o)s AND asset_id = ANY(%(a)s) AND (status NOT IN ('resolved', 'closed') OR created_at > %(f)s - interval '7 days') ORDER BY created_at DESC LIMIT 10", p).fetchall()  # fmt: skip
     findings = c.execute("SELECT id, title, severity, first_seen FROM vulnerabilities WHERE org_id = %(o)s AND asset_id = ANY(%(a)s) AND status IN ('open', 'in_progress') AND severity IN ('critical', 'high') ORDER BY severity LIMIT 10", p).fetchall()  # fmt: skip
     changes = c.execute("SELECT e.id::text AS id, e.name, e.action, e.occurred_at AS at FROM asset_events e WHERE e.org_id = %(o)s AND e.asset_id = ANY(%(a)s) AND e.occurred_at BETWEEN %(f)s - interval '24 hours' AND %(f)s ORDER BY e.id DESC LIMIT 10", p).fetchall()  # fmt: skip
@@ -520,7 +528,7 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     # The same address elsewhere is worth knowing and proves nothing: it is shown beside the case, not inside it.
     related = c.execute(
         """SELECT DISTINCT g.id, g.seq, g.last_at, 'same_address' AS why FROM (SELECT DISTINCT ip FROM unnest(%(ips)s::inet[]) ip) i, LATERAL (SELECT m.group_id FROM alert_members m WHERE m.org_id = %(o)s AND m.src_ip = i.ip AND m.group_id <> %(g)s ORDER BY m.last_at DESC LIMIT 10) m
-           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.last_at > now() - interval '7 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
+           JOIN alert_groups g ON g.org_id = %(o)s AND g.id = m.group_id WHERE g.origin = %(or)s AND g.last_at > now() - interval '7 days' ORDER BY g.last_at DESC LIMIT 10""", p).fetchall()  # fmt: skip
     back = c.execute("SELECT count(*) AS n FROM monitoring_alerts WHERE org_id = %s AND id::text = ANY(%s) AND resolved_at IS NOT NULL", (org_id, [r for x in outs for r in x["refs"]])).fetchone()["n"]  # fmt: skip
 
     facts, against, missing, actions = [], [], [], []
@@ -617,7 +625,7 @@ def conclude(c, org_id, g: dict, m: dict, above) -> dict:
     confidence = max((x["confidence"] for x in causes), default=0)
     department = "datacenter" if rooms and rooms[0]["first_at"] <= members[0]["first_at"] else "soc" if attack else "infrastructure"  # fmt: skip
     return {
-        "engine": "rules", "engine_version": RULES, "model": None, "fallback_reason": "model_not_asked", "at": at, "facts": facts, "causes": sorted(causes, key=lambda x: -x["confidence"])[:5], "against": against, "missing": missing, "actions": actions[:6],
+        "engine": "rules", "origin": g["origin"], "engine_version": RULES, "model": None, "fallback_reason": "model_not_asked", "at": at, "facts": facts, "causes": sorted(causes, key=lambda x: -x["confidence"])[:5], "against": against, "missing": missing, "actions": actions[:6],
         "confidence": "high" if confidence >= 70 and not missing else "medium" if confidence >= 45 else "low",
         "assets": [{"id": a["id"], "name": a["name"], "unit": a["unit"]} for a in assets], "services": [{"id": s["id"], "name": s["name"], "criticality": s["criticality"], "basis": "measured" if s["id"] in measured else "dependency"} for s in services],
         "at_risk": [{"id": n, "name": m["nodes"][n]["name"], "state": state[n]["state"]} for n in reached][:30], "criticality": critical, "department": department,
@@ -751,6 +759,11 @@ def visible(member, f: dict | None) -> dict | None:
         if not may(module):
             left += len(f[key])
             out[key] = []
+    if member.units is not None:
+        # The case is about this branch; whom else it may touch, and where the like has happened, is not this reader's.
+        for key in ("services", "at_risk", "related", "before"):
+            left += len(out[key])
+            out[key] = []
     return {**out, "hidden": left}
 
 
@@ -762,24 +775,37 @@ def sees(member) -> list[str]:
 
 
 # A group is shown when at least one of its signals belongs to a module the person may open.
-SHOWN = "EXISTS (SELECT 1 FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.source = ANY(%(mine)s))"
+# The lines of a group a person may read: of the modules open to them and, when they are limited to branches, about a
+# device or a room of those branches. What belongs to no branch is the head office's.
+MINE = """m.source = ANY(%(mine)s) AND (%(units)s::uuid[] IS NULL OR EXISTS (SELECT 1 FROM assets a WHERE a.org_id = m.org_id AND a.id = m.asset_id AND a.unit_id = ANY(%(units)s))
+    OR EXISTS (SELECT 1 FROM dc_equipment e JOIN dc_rooms r ON r.org_id = e.org_id AND r.id = e.room_id WHERE e.org_id = m.org_id AND e.id = m.node_id AND r.unit_id = ANY(%(units)s)))"""
+SHOWN = f"EXISTS (SELECT 1 FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND {MINE})"
+
+
+def reader(member) -> dict:
+    """What MINE and SHOWN need to know about the person."""
+    return {"mine": sees(member), "units": member.units}
 
 
 @router.get("/alert-groups")
 def listing(
     member: Member, state: Literal["open", "new", "acknowledged", "suppressed", "closed", "all"] = "open", q: Annotated[str, Query(max_length=100)] = "",
     page: Annotated[int, Query(ge=0, le=10000)] = 0, size: Annotated[int, Query(ge=1, le=100)] = 25,
+    origin: Literal["production", "synthetic"] = "production",
 ) -> dict:  # fmt: skip
+    """Real signals; those of simulators only when asked for, with their own figures."""
+
     def work(c):
-        p = {"o": member.org_id, "mine": sees(member), "s": size, "f": page * size, "q": f"%{q.strip().lower()}%", "st": state}  # fmt: skip
+        p = {"o": member.org_id, **reader(member), "s": size, "f": page * size, "q": f"%{q.strip().lower()}%", "st": state}  # fmt: skip
         states = {"open": "g.state IN ('new', 'acknowledged')", "all": "true"}.get(state, "g.state = %(st)s")  # fmt: skip
-        where = f"g.org_id = %(o)s AND {SHOWN}"
-        look = " AND EXISTS (SELECT 1 FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.source = ANY(%(mine)s) AND lower(m.name || ' ' || coalesce(m.device, '') || ' ' || coalesce(host(m.src_ip), '')) LIKE %(q)s)" if q.strip() else ""  # fmt: skip
+        real = "g.origin = 'production'"
+        where = f"g.org_id = %(o)s AND {real if origin == 'production' else 'NOT ' + real} AND {SHOWN}"
+        look = f" AND EXISTS (SELECT 1 FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND {MINE} AND lower(m.name || ' ' || coalesce(m.device, '') || ' ' || coalesce(host(m.src_ip), '')) LIKE %(q)s)" if q.strip() else ""  # fmt: skip
         rows = c.execute(
-            f"""SELECT g.id, g.seq, g.state, g.severity, g.score, g.first_at, g.last_at, g.created_at, g.due_at, g.escalated_at, g.acknowledged_at, g.classification, g.investigation_id, u.username AS owner,
+            f"""SELECT g.id, g.seq, g.state, g.severity, g.score, g.first_at, g.last_at, g.created_at, g.due_at, g.escalated_at, g.acknowledged_at, g.classification, g.investigation_id, g.origin, u.username AS owner,
                        x.name, x.sources, x.signals, x.kinds, x.devices FROM alert_groups g LEFT JOIN local_accounts u ON u.id = g.owner_id
                 CROSS JOIN LATERAL (SELECT (array_agg(m.name ORDER BY array_position(%(sv)s, m.severity), m.count DESC))[1] AS name, array_agg(DISTINCT m.source) AS sources, sum(m.count)::bigint AS signals, count(*) AS kinds, count(DISTINCT m.node_id) AS devices
-                    FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND m.source = ANY(%(mine)s)) x
+                    FROM alert_members m WHERE m.org_id = g.org_id AND m.group_id = g.id AND {MINE}) x
                 WHERE {where} AND {states}{look} ORDER BY g.state = 'closed', g.score DESC, g.last_at DESC LIMIT %(s)s OFFSET %(f)s""",
             {**p, "sv": list(SEVERITIES)},
         ).fetchall()  # fmt: skip
@@ -793,19 +819,24 @@ def listing(
                 FROM alert_groups g WHERE {where} AND g.last_at > now() - interval '30 days'""",
             p,
         ).fetchone()  # fmt: skip
-        noise = c.execute(f"SELECT coalesce(sum(m.count), 0)::bigint AS signals, count(DISTINCT m.group_id) AS groups FROM alert_members m JOIN alert_groups g ON g.org_id = m.org_id AND g.id = m.group_id WHERE {where} AND m.source = ANY(%(mine)s) AND g.last_at > now() - interval '24 hours'", p).fetchone()  # fmt: skip
+        noise = c.execute(f"SELECT coalesce(sum(m.count), 0)::bigint AS signals, count(DISTINCT m.group_id) AS groups FROM alert_members m JOIN alert_groups g ON g.org_id = m.org_id AND g.id = m.group_id WHERE {where} AND {MINE} AND g.last_at > now() - interval '24 hours'", p).fetchone()  # fmt: skip
         figures = {x: round(k[x], 1) if k[x] is not None else None for x in ("mttd", "mtta", "mttr")}  # fmt: skip
-        people = c.execute("SELECT m.account_id AS id, u.username AS name FROM memberships m JOIN local_accounts u ON u.id = m.account_id WHERE m.org_id = %(o)s AND NOT u.disabled ORDER BY 2 LIMIT 500", p).fetchall()  # fmt: skip
+        trial = c.execute(f"SELECT count(*) AS n FROM alert_groups g WHERE g.org_id = %(o)s AND NOT {real} AND g.state IN ('new', 'acknowledged') AND {SHOWN}", p).fetchone()["n"]  # fmt: skip
         return {"groups": rows, "total": total, "kpi": {**{x: k[x] for x in ("open", "critical", "late", "suppressed")}, **figures, "false_positive": round(100 * k["wrong"] / k["judged"]) if k["judged"] else None, "signals_24h": noise["signals"], "groups_24h": noise["groups"]},
-            "people": people, "can_work": member.can("alerts", "acknowledge"), "can_assign": member.can("alerts", "assign"), "can_close": member.can("alerts", "resolve"), "can_plan": member.can("alerts", "configure")}  # fmt: skip
+            "origin": origin, "synthetic_open": trial, "people": passport.possible_owners(c, member), "scoped": member.units is not None, "can_work": member.can("alerts", "acknowledge"), "can_assign": member.can("alerts", "assign"), "can_close": member.can("alerts", "resolve"), "can_plan": member.can("alerts", "configure") and member.units is None}  # fmt: skip
 
     return database(work)
 
 
 def own(c, member, group_id: UUID, lock: bool = False) -> dict:
+    """The group, if the person may read at least one line of it. To change it (`lock`), someone limited to branches needs
+    all of it: closing it would also close what is in another branch."""
     g = one(c, "alert_groups", member.org_id, group_id, lock=lock)
-    if not c.execute("SELECT 1 FROM alert_members WHERE org_id = %s AND group_id = %s AND source = ANY(%s) LIMIT 1", (member.org_id, group_id, sees(member))).fetchone():  # fmt: skip
+    p = {"o": member.org_id, "g": group_id, **reader(member)}
+    if not c.execute(f"SELECT 1 FROM alert_members m WHERE m.org_id = %(o)s AND m.group_id = %(g)s AND {MINE} LIMIT 1", p).fetchone():  # fmt: skip
         raise fail(404, "not_found")
+    if lock and member.units is not None and c.execute(f"SELECT 1 FROM alert_members m WHERE m.org_id = %(o)s AND m.group_id = %(g)s AND NOT ({MINE}) LIMIT 1", p).fetchone():  # fmt: skip
+        raise fail(403, "other_branch")
     return g
 
 
@@ -814,7 +845,8 @@ def read(group_id: UUID, member: Member) -> dict:
     def work(c):
         g = own(c, member, group_id)
         every = c.execute("SELECT * FROM alert_members WHERE org_id = %s AND group_id = %s ORDER BY first_at", (member.org_id, group_id)).fetchall()  # fmt: skip
-        mine = [m for m in every if m["source"] in sees(member)]
+        ours = {(m["source"], m["key"]) for m in c.execute(f"SELECT m.source, m.key FROM alert_members m WHERE m.org_id = %(o)s AND m.group_id = %(g)s AND {MINE}", {"o": member.org_id, "g": group_id, **reader(member)})}  # fmt: skip
+        mine = [m for m in every if (m["source"], m["key"]) in ours]
         for m in mine:
             m.pop("org_id"), m.pop("group_id")
         history = c.execute("SELECT l.at, l.action, l.detail, u.username AS actor FROM alert_log l LEFT JOIN local_accounts u ON u.id = l.actor_id WHERE l.org_id = %s AND l.group_id = %s ORDER BY l.id", (member.org_id, group_id)).fetchall()  # fmt: skip
@@ -825,7 +857,10 @@ def read(group_id: UUID, member: Member) -> dict:
             history = [{**h, "detail": ""} for h in history]
         g.pop("org_id")
         case = c.execute("SELECT findings, version, state, reopened_at FROM investigations WHERE org_id = %s AND id = %s", (member.org_id, g["investigation_id"])).fetchone()  # fmt: skip
-        g["conclusion"] = visible(member, case["findings"]) if case else None
+        whole = member.units is None or len(mine) == len(every)
+        g["conclusion"] = visible(member, case["findings"]) if case and whole else None
+        if member.units is not None:
+            g["investigation_id"] = None  # investigations are not divided by branch
         return {**g, "members": mine, "hidden": len(every) - len(mine), "history": history, "sla_minutes": next(n for f, n in SLA if g["score"] >= f)}  # fmt: skip
 
     return database(work)
@@ -837,7 +872,7 @@ def originals(group_id: UUID, member: Member, key: Annotated[str, Query(pattern=
 
     def work(c):
         own(c, member, group_id)
-        m = c.execute("SELECT * FROM alert_members WHERE org_id = %s AND group_id = %s AND key = %s AND source = ANY(%s)", (member.org_id, group_id, key, sees(member))).fetchone()  # fmt: skip
+        m = c.execute(f"SELECT m.* FROM alert_members m WHERE m.org_id = %(o)s AND m.group_id = %(g)s AND m.key = %(k)s AND {MINE}", {"o": member.org_id, "g": group_id, "k": key, **reader(member)}).fetchone()  # fmt: skip
         if not m:
             raise fail(404, "not_found")
         p = {"o": member.org_id, "refs": m["refs"], **{k: m[k] for k in ("category", "name", "src_ip", "device", "first_at", "last_at")}, "f": page * 50}  # fmt: skip
@@ -877,6 +912,8 @@ def assign(group_id: UUID, payload: Owner, member: Member) -> None:
     def work(c):
         own(c, member, group_id, lock=True)
         person(c, member.org_id, payload.owner_id)
+        if member.units is not None and payload.owner_id and payload.owner_id not in {x["id"] for x in passport.possible_owners(c, member)}:  # fmt: skip
+            raise fail(422, "owner_elsewhere")
         c.execute("UPDATE alert_groups SET owner_id = %s, updated_at = now() WHERE org_id = %s AND id = %s", (payload.owner_id, member.org_id, group_id))  # fmt: skip
         name = c.execute("SELECT username FROM local_accounts WHERE id = %s", (payload.owner_id,)).fetchone()  # fmt: skip
         note(c, member.org_id, group_id, "assigned", name["username"] if name else "", member.actor_id)  # fmt: skip
