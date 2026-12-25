@@ -36,3 +36,9 @@ test("every code the API can answer with has words", () => {
     for (const [, code] of api(file).matchAll(/fail\(\s*\d{3},\s*"(\w+)"/g)) if (!["unauthorized"].includes(code)) assert.ok(Object.hasOwn(allWords, `e_${code}`), `${file}: no words for error "${code}"`);
   for (const [, code] of api("engine").matchAll(/Rejected\("(\w+)"\)/g)) known(code);
 });
+test("score inputs, scenarios and device kinds have their own words", () => {
+  const inputs = api("coverage").slice(api("coverage").indexOf("def scores"), api("coverage").indexOf("def snapshot"));
+  for (const [, key] of inputs.matchAll(/"(\w+)": (?:up|len|n\b|logs|protected|good|timely|points|\[)/g)) known(`i_${key}`);
+  for (const [, key] of read("../app/intel/twin.tsx").match(/const SCENARIOS = \[(.*)\]/)[1].matchAll(/"(\w+)"/g)) known(`sc_${key === "maintenance" ? "planned" : key}`);
+  for (const key of ["server", "vm", "switch", "router", "firewall", "other"]) assert.ok(!/nosozlig|o‘chish|uzilish/.test(allWords[key]), key);
+});

@@ -112,7 +112,7 @@ class LoginTests(unittest.TestCase):
     """Sign-in returns the saved theme and the effective mode (own choice over the assigned one)."""
 
     def sign_in(self, saved_mode, theme):
-        from sentinel_api import auth
+        from sentinel_api import auth, mfa
 
         assigned = "easy"
         row = (
@@ -131,6 +131,8 @@ class LoginTests(unittest.TestCase):
         )
         with (
             mock.patch.object(auth, "limit_attempts"),
+            # This account has no second factor (test_intelligence_live covers accounts that do).
+            mock.patch.object(mfa, "required", return_value=False),
             mock.patch.object(auth, "check_password", return_value=True),
             mock.patch.object(auth, "connect_postgres", return_value=connection),
             mock.patch.object(auth, "connect_redis"),

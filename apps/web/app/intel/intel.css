@@ -1,7 +1,7 @@
 /* Intelligence pages: the same tokens and panels as the dashboards. */
 .in { display: flex; flex-direction: column; gap: .5rem; }
 .in .nz-bar { margin: 0; } .in-note { margin: 0; font-size: .8rem; max-width: 78rem; }
-.in-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.6rem, 1fr)); gap: .4rem; margin: 0; }
+.in-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr)); gap: .4rem; margin: 0; }
 .in-figures > div { padding: .4rem .6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .in-figures dt { font-size: .74rem; color: var(--text-2); } .in-figures dd { margin: 0; font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .in-figures .is-bad dd { color: var(--c-critical); } .in-figures .is-warn dd { color: var(--c-medium); } .in-figures .is-good dd { color: var(--c-healthy); }
@@ -40,3 +40,6 @@
 @media (max-width: 64rem) { .in-split, .in-replay { grid-template-columns: minmax(0, 1fr); } .in-list { height: 14rem; } .in-graph svg { height: 22rem; } }
 @media (pointer: coarse) { .in .btn.small { min-height: 2.25rem; } }
 .in-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; } .in-month span { display: flex; justify-content: space-between; min-height: 2.2rem; padding: .15rem .3rem; border-radius: 3px; background: var(--surface-2); font-size: .74rem; color: var(--text-2); } .in-month span:empty { background: none; } .in-month .has { color: var(--text); box-shadow: inset 0 0 0 1px var(--c-medium); } .in-month .today { box-shadow: inset 0 0 0 2px var(--accent); } .in-month b { color: var(--c-medium); }
+.nz-tabs [role="tab"][aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.in td .in-row { flex-wrap: nowrap; } .in .nz-inline { white-space: nowrap; } .in-figures > div { min-width: 0; }
+.in-replay .in-list { height: clamp(12rem, calc(100dvh - 27.5rem), 40rem); } .in-replay .in-graph svg { height: clamp(14rem, calc(100dvh - 23.5rem), 46rem); }
