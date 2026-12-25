@@ -1,3 +1,4 @@
+import { AlertLink } from "../monitoring/AlertLink";
 import Link from "next/link";
 import { isOk } from "../api";
 import { formatDuration } from "../metrics";
@@ -88,7 +89,7 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
                       {alert.resolved_at ? t.pro.resolved : alert.acknowledged_at ? t.pro.ack : t.pro.open}</span></td>
                     <td>{alert.device_name}</td>
                     <td className="num">{formatTime(alert.opened_at, locale)}</td>
-                    <td><Link href={`/${locale}/monitoring?alert=${alert.id}`}>{x.events}</Link></td>
+                    <td><AlertLink locale={locale} row={{ id: alert.id, asset_id: null }}>{x.events}</AlertLink></td>
                   </tr>
                 ))}
               </tbody>

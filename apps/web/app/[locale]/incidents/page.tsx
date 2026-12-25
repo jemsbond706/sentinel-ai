@@ -1,3 +1,4 @@
+import { resolveNavigation } from "../../monitoring/navigation";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { AlertRow, Asset } from "../../api";
@@ -24,7 +25,7 @@ export default async function Incidents({ params, searchParams }: {
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())) redirect(`/${locale}/sign-in`);
   const t = secopsCopy[locale];
-  const search = await searchParams;
+  const search = await resolveNavigation(locale, "incidents", await searchParams);
   const status = pick(search.status, incidentStatuses);
   const severity = pick(search.severity, severities);
   const active = search.active === "1";

@@ -16,7 +16,11 @@ export function InventoryShell({ locale, area, children }: {
         <header className="page-head">
           <div>
             <h1>{area === "assets" ? t.title : area === "topology" ? t.topology : monitoring.title}</h1>
-            <p className="muted">{t.demo}</p>
+            <p className="muted">{area === "monitoring" ? {
+              uz: "Simulyatsiya ma’lumotlari alohida belgilangan.",
+              ru: "Смоделированные данные помечены отдельно.",
+              en: "Simulated data is marked separately.",
+            }[locale] : t.demo}</p>
           </div>
         </header>
         {children}

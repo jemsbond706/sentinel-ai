@@ -1,8 +1,9 @@
+import { AlertLink } from "../../monitoring/AlertLink";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "../../messages";
 import { currentSession } from "../../session";
 import { AppShell } from "../../shell/AppShell";
-import Link from "next/link";
+import { openAlerts } from "../../alert-rows";
 import { isOk, loadAlerts } from "../../api";
 import { Direction } from "../../directions";
 import { homeCopy } from "../../home-copy";
@@ -17,7 +18,7 @@ export default async function Alerts({ params }: { params: Promise<{ locale: str
   const t = h.alertsTable;
   const alerts = await loadAlerts();
   const when = formatWhen(locale);
-  const rows = isOk(alerts) ? alerts.data.filter((a) => !a.resolved_at)
+  const rows = isOk(alerts) ? openAlerts(alerts.data)
     .sort((a, b) => Number(Boolean(a.acknowledged_at)) - Number(Boolean(b.acknowledged_at)) || a.opened_at.localeCompare(b.opened_at)) : [];
   return (
     <AppShell locale={locale}>
@@ -32,7 +33,7 @@ export default async function Alerts({ params }: { params: Promise<{ locale: str
                 <td data-label={t.level}><span className="chip sev sev-high">{t.availability}</span></td>
                 <td data-label={t.time}>{when(a.opened_at)}</td>
                 <td data-label={t.branch}>—</td>
-                <td data-label={t.asset}><Link href={`/${locale}/assets?asset=${a.asset_id}`}>{a.device_name}</Link></td>
+                <td data-label={t.asset}><AlertLink locale={locale} row={a}>{a.device_name}</AlertLink></td>
                 <td data-label={t.source}>{t.monitoring} <span className="chip kind-chip kind-simulated">{h.kinds.simulated}</span></td>
                 <td data-label={t.status}>{a.acknowledged_at ? <span className="chip">✓ {t.acknowledged}</span> : <span className="chip sev sev-medium">● {t.open}</span>}</td>
                 <td data-label={t.owner}>—</td>

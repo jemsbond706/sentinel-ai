@@ -160,21 +160,36 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
     await page.getByRole("button", { name: "Sign in" }).click();
     await nav(page, "Monitoring", { exact: true });
     await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
-    await page.getByText("Discovery, topology and monitoring results are simulated.").waitFor();
+    await page.getByText("Simulated data is marked separately.").waitFor();
     await page.getByRole("heading", { name: "Synthetic devices" }).waitFor();
+    // The monitoring centre leads with the overall status and its six indicators, then the signal feed.
+    await page.getByRole("heading", { name: /^Overall status:/ }).waitFor();
+    assert.equal(await page.locator("[data-kpi]").count(), 6);
+    await page.getByRole("heading", { name: "Signals", exact: true }).waitFor();
+    assert.equal(await page.locator(".refresh-controls").count(), 1, "one refresh control");
     await page.getByRole("button", { name: "Refresh" }).click();
     const alert = page.getByRole("heading", { name: "Alerts", exact: true }).locator("..")
       .getByRole("listitem").filter({ hasText: "Build VM" });
     await alert.getByRole("link", { name: "Audit events" }).click();
     await page.getByRole("heading", { name: "Audit events" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    // On a phone the details panel takes the whole screen and shows the alert's audit trail.
+    const panel = page.locator('[data-testid="mon-details"]');
+    await panel.locator('[data-testid="mon-audit"] li').first().waitFor();
+    const panelBox = await panel.boundingBox();
+    assert.ok(panelBox && Math.round(panelBox.x) === 0 && Math.round(panelBox.width) === 320, "full-screen details on a phone");
+    assert.match(page.url(), /[?&]ref=[a-zA-Z0-9_-]{39,460}/);
     const preview = process.env.MONITORING_SCREENSHOT_DIR;
     if (preview) {
       await mkdir(preview, { recursive: true });
       await page.screenshot({ path: join(preview, "monitoring-en.png"), fullPage: true });
     }
+    // Escape closes the panel; the page underneath is usable again.
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await page.getByRole("heading", { name: "Kuzatuv jadvali" }).waitFor();
+    await page.getByRole("heading", { name: /^Umumiy holat:/ }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     if (preview) await page.screenshot({ path: join(preview, "monitoring-uz.png"), fullPage: true });
   } finally {

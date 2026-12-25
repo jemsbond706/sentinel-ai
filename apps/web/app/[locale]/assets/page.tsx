@@ -1,3 +1,4 @@
+import { resolveNavigation } from "../../monitoring/navigation";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { InventoryShell } from "../../inventory-chrome";
@@ -39,7 +40,7 @@ export default async function Inventory({ params, searchParams }: {
   const response = await inventoryRequest("/inventory/access");
   if (!response || response.status === 401) redirect(`/${locale}/sign-in`);
   const canEdit = response.ok && (await response.json()).role === "admin";
-  const search = await searchParams;
+  const search = await resolveNavigation(locale, "assets", await searchParams);
   const query = new URLSearchParams();
   const q = typeof search.q === "string" ? search.q.slice(0, 120) : "";
   if (q) query.set("q", q);

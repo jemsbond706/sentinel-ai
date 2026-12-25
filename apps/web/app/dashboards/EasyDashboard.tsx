@@ -1,3 +1,4 @@
+import { AlertLink } from "../monitoring/AlertLink";
 import Link from "next/link";
 import { isOk } from "../api";
 import { formatDuration } from "../metrics";
@@ -57,7 +58,7 @@ export function EasyDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
                     <ol>{e.steps.map((step) => <li key={step}>{step.replace("{name}", alert.device_name)}</li>)}</ol>
                     <p className="muted small">{e.ruleBased}</p>
                   </details>
-                  <Link href={`/${locale}/monitoring?alert=${alert.id}`}>{e.details}</Link>
+                  <AlertLink locale={locale} row={{ id: alert.id, asset_id: null }}>{e.details}</AlertLink>
                 </li>
               ))}
             </ul>

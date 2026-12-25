@@ -1,0 +1,864 @@
+{
+"stage": "NAZAR 1-bosqich — Monitoring va tezkor xavfsizlik hodisalari markazi",
+"generated": "2026-12-25",
+"revision": "Lokal auditdan keyingi sinov nusxasi",
+"executedByAgent": true,
+"note": "Claude Code fayllarni tahrirladi. Sinovlar alohida nusxada lokal Node 24, Chrome va faqat sintetik hisoblar bilan bajarildi. Asosiy baza ishlatilmadi. Har bir mezon uchun ko‘rsatilgan sonlar tegishli buyruqlarning jami. Origin sinovlari unit to‘plamida ham bor.",
+"overall": "Avtomatik sinovlar o‘tdi",
+"commands": [
+{
+"command": "npm run lint",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 0,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "Test soni qo‘llanmaydi",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "npm run typecheck",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 0,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "Test soni qo‘llanmaydi",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "npm run test:unit",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 103,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "npm run build",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 0,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "Test soni qo‘llanmaydi",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "node --test scripts/origin.test.mjs",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 2,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "npm run test:smoke",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 3,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "npm run test:browser",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 100,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "node --test scripts/monitoring-smoke.mjs",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 1,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+},
+{
+"command": "node --test scripts/security-smoke.mjs",
+"cwd": "apps/web",
+"exitCode": 0,
+"passed": 11,
+"failed": 0,
+"skipped": 0,
+"result": "O‘tdi",
+"reason": "",
+"evidence": "artifacts/monitoring/report.json#commands"
+}
+],
+"criteria": [
+{
+"requirement": "T01",
+"criterion": "Q01",
+"test": "S01",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S01)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "full",
+"name": "S01 block order, single title, and the first screen at 1366x768 (with alerts and empty)"
+}
+],
+"exitCode": 0,
+"passed": 100,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T02",
+"criterion": "Q02",
+"test": "S02",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S02)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S02 system totals come from `totals`, zero stays zero and unknown never becomes zero"
+},
+{
+"suite": "test:unit",
+"name": "S02 the 120-device list and the 5000-device count are separate limits"
+},
+{
+"suite": "test:unit",
+"name": "S02 severity breakdown: missing level is 0, missing or broken breakdown is no data, repeats are not events"
+},
+{
+"suite": "test:unit",
+"name": "S02 an unknown severity key is never added to the total, and an answer with nothing usable is an error"
+},
+{
+"suite": "test:unit",
+"name": "S02 alert statistics inside the loaded page and the 100-alert coverage flag"
+},
+{
+"suite": "test:unit",
+"name": "S02 a broken alert list is an error, never a shorter or an empty list; a real empty list is zero"
+},
+{
+"suite": "test:unit",
+"name": "S02 the verdict rests on confirmed figures only"
+},
+{
+"suite": "test:unit",
+"name": "S02 green needs fresh data, checked devices and live channels"
+},
+{
+"suite": "test:unit",
+"name": "S02 inconsistent channel, device and hourly totals cannot produce an all-clear"
+},
+{
+"suite": "test:unit",
+"name": "S02 all consumers count duplicate alerts once and reject malformed lifecycle timestamps"
+},
+{
+"suite": "test:unit",
+"name": "S02 contradictory SIEM totals never display quiet hours or hide severe activity"
+},
+{
+"suite": "test:unit",
+"name": "S02 missing simulation flags remain labelled and totals respect the API limit"
+},
+{
+"suite": "test:unit",
+"name": "S02 individual alert provenance and S04 audit updates use identifiers"
+},
+{
+"suite": "test:unit",
+"name": "S02 a newer scheduled failure overrides an all-clear verdict without rewriting live totals"
+},
+{
+"suite": "test:unit",
+"name": "S02 a sample taken during the load counts at response time without changing request order"
+},
+{
+"suite": "full",
+"name": "S02 indicators match their sources, period and coverage"
+},
+{
+"suite": "full",
+"name": "S02 mixed devices and synthetic alerts retain their source labels during a partial outage"
+},
+{
+"suite": "full",
+"name": "S02 Easy keeps raw coverage for 99 distinct alerts from a page of 100"
+},
+{
+"suite": "full",
+"name": "S02 real and simulated alerts in one feed keep distinct labels"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T03",
+"criterion": "Q03",
+"test": "S03",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S03)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S03 the key is source + id: the same id from two sources stays two rows, a repeated row stays one"
+},
+{
+"suite": "test:unit",
+"name": "S03 levels are never invented and the raw log line is not carried"
+},
+{
+"suite": "test:unit",
+"name": "S03 important order: critical, high, then open unacknowledged alerts; newest first; stable on ties"
+},
+{
+"suite": "test:unit",
+"name": "S03 times are normalized to UTC: zones, naive stamps, late arrivals and unreadable values"
+},
+{
+"suite": "test:unit",
+"name": "S03 nine important signals: the tab shows eight, the ninth stays loaded"
+},
+{
+"suite": "test:unit",
+"name": "S03 strict calendar timestamps and sub-millisecond ordering"
+},
+{
+"suite": "full",
+"name": "S03 signal feed: important first, eight rows, no duplicates, closed alerts are not active"
+},
+{
+"suite": "full",
+"name": "S03 duplicate alerts count once and S04 a port without an address stays visible"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T04",
+"criterion": "Q04",
+"test": "S04",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S04)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S04 strict UUID, audit states and audit parsing"
+},
+{
+"suite": "test:unit",
+"name": "S04 audit times survive the trip backend -> route -> browser"
+},
+{
+"suite": "test:unit",
+"name": "S04 the affected device is matched by identifier or exact name, and missing fields stay empty"
+},
+{
+"suite": "test:unit",
+"name": "S04 a historical alert cannot acquire the identity of a different device with its old name"
+},
+{
+"suite": "test:unit",
+"name": "S04 a source is not a device and ambiguous names give no asset link"
+},
+{
+"suite": "test:unit",
+"name": "S04 a scheduled observation is fresh only for fifteen minutes"
+},
+{
+"suite": "full",
+"name": "S04 details panel: selection, focus, Escape, Tab, late answers, direct links"
+},
+{
+"suite": "full",
+"name": "S04 phone: the details panel takes the whole screen"
+},
+{
+"suite": "full",
+"name": "S04 audit refreshes when the first alert list recovers"
+},
+{
+"suite": "full",
+"name": "S04 failed audit after acknowledgement is retried on the next poll"
+},
+{
+"suite": "full",
+"name": "S04 closure time distinguishes recovery, retirement and unavailable cause"
+},
+{
+"suite": "full",
+"name": "S04 audit confirms closure before manual refresh and prevents acknowledgement"
+},
+{
+"suite": "full",
+"name": "S04 old scheduled samples outside the live list are stale in the table and details"
+},
+{
+"suite": "full",
+"name": "S04 a delayed poll cannot undo a newer audit closure or restore a notification"
+},
+{
+"suite": "full",
+"name": "S04 fresh audit updates the notification menu while the alert list is offline"
+},
+{
+"suite": "full",
+"name": "S04 a same-session notification loads existing history during an alert list outage"
+},
+{
+"suite": "full",
+"name": "S04 notification links open history in a new tab and expire on account change"
+},
+{
+"suite": "full",
+"name": "S04 alert retains the exact asset link when both device sources are down"
+},
+{
+"suite": "full",
+"name": "S04 a selected event keeps its SIEM filter after leaving the feed"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T05",
+"criterion": "Q05",
+"test": "S05",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S05)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S05 only the allowed refresh intervals are accepted"
+},
+{
+"suite": "test:unit",
+"name": "S05 the first good answer of a source is its baseline; later new keys are counted once"
+},
+{
+"suite": "test:unit",
+"name": "S05 a failed refresh keeps the last good data and time, marks it stale, and recovers"
+},
+{
+"suite": "test:unit",
+"name": "S05 a source that never answered has no data to call stale, and its first answer is a baseline"
+},
+{
+"suite": "test:unit",
+"name": "S05 a key is announced once per session, however many keys were seen in between"
+},
+{
+"suite": "test:unit",
+"name": "S05 partial summaries preserve last success and fresh severe events prevent a green verdict"
+},
+{
+"suite": "test:unit",
+"name": "S05 a collector outage cannot advance the last successful time"
+},
+{
+"suite": "test:unit",
+"name": "S05 new indicator counts only visible keys after the page rolls over"
+},
+{
+"suite": "full",
+"name": "S05 refresh: one control, stored interval, one timer, hidden tab, slow answers"
+},
+{
+"suite": "full",
+"name": "S05 outage, recovery, new-signal counter, and what a refresh must not disturb"
+},
+{
+"suite": "full",
+"name": "S05 a delayed poll cannot undo an acknowledged alert"
+},
+{
+"suite": "full",
+"name": "S05 settings refresh pristine fields, preserve conflicts and persist both admin saves"
+},
+{
+"suite": "full",
+"name": "S05 polling that starts before a write and finishes during a slow server render cannot revert it"
+},
+{
+"suite": "full",
+"name": "S05 a temporary collector or monitoring outage retains a disabled draft"
+},
+{
+"suite": "full",
+"name": "S05 both drafts survive an overview outage combined with a denied alert list"
+},
+{
+"suite": "full",
+"name": "S05 opening new signals reveals matching rows even after search and device filtering"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T06",
+"criterion": "Q06",
+"test": "S06",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S06)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S06 chart: 25 columns cover the rolling 24 hours, empty hours are zeros, rows outside are dropped"
+},
+{
+"suite": "test:unit",
+"name": "S06 a timeline row that cannot be read makes the timeline no data, and an absent count is not zero"
+},
+{
+"suite": "test:unit",
+"name": "S06 filters combine with search, search covers loaded rows only, and reset restores everything"
+},
+{
+"suite": "test:unit",
+"name": "S06 summary rejects another period and includes the first signal in a new UTC hour"
+},
+{
+"suite": "test:unit",
+"name": "S06 the chart keeps the SQL window when a response arrives in the following hour"
+},
+{
+"suite": "test:unit",
+"name": "S06 summary risk survives contradictory hours on both sides of the visible range"
+},
+{
+"suite": "full",
+"name": "S06 chart and table agree; filters, search and reset; indicators do not move"
+},
+{
+"suite": "full",
+"name": "S06 a 48-hour response cannot populate the 24-hour summary"
+},
+{
+"suite": "full",
+"name": "S06 an attack outside the displayed day cannot produce a quiet chart"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T07",
+"criterion": "Q07",
+"test": "S07",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser; node --test scripts/monitoring-smoke.mjs; node --test scripts/security-smoke.mjs",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S07)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S07 a refused source keeps nothing: 403 and 401 remove the earlier data, an outage does not"
+},
+{
+"suite": "test:unit",
+"name": "S07 another session starts from nothing: no data, no seen keys and no time of the earlier one survive"
+},
+{
+"suite": "test:unit",
+"name": "S07 the session mark is strict, and a snapshot without one is not used"
+},
+{
+"suite": "test:unit",
+"name": "S07 the collector form needs both sources to confirm the administrator and a completely read configuration"
+},
+{
+"suite": "test:unit",
+"name": "S07 the role is display-only and fails closed; untrusted text stays plain text"
+},
+{
+"suite": "test:unit",
+"name": "S07 a session change learnt outside a refresh leaves nothing: the page is blank until the new session answers"
+},
+{
+"suite": "test:unit",
+"name": "S07 an unknown target outside the fixtures or invalid collector switch blocks replacement"
+},
+{
+"suite": "test:unit",
+"name": "S07 settings allow a missing schedule only when explicitly null and reject malformed intervals"
+},
+{
+"suite": "test:unit",
+"name": "S07 deleted inventory fixtures remain explicit policy targets"
+},
+{
+"suite": "full",
+"name": "S07 roles, organizations and untrusted text"
+},
+{
+"suite": "full",
+"name": "S07 one open page: the admin of A becomes a viewer of B"
+},
+{
+"suite": "full",
+"name": "S07 a late answer of session A and an audit answer of session B at the same time"
+},
+{
+"suite": "full",
+"name": "S07 a 403 removes the refused data, the open panel and the write controls"
+},
+{
+"suite": "full",
+"name": "S07 old administrator forms cannot submit in another session"
+},
+{
+"suite": "full",
+"name": "S07 SIEM refusal removes a selected event and recovery restores the feed"
+},
+{
+"suite": "full",
+"name": "S07 partial collector settings never offer a replacement form"
+},
+{
+"suite": "full",
+"name": "S07 switching sessions unmounts asset search and removes the previous query"
+},
+{
+"suite": "full",
+"name": "S07 account change during manual search never mixes asset lists without polling"
+},
+{
+"suite": "full",
+"name": "S07 a malformed source in a different session never retains old organization data"
+},
+{
+"suite": "full",
+"name": "S07 an audit response without a session mark is never rendered"
+},
+{
+"suite": "full",
+"name": "S07 collector denial checks the account on both refresh and first load"
+},
+{
+"suite": "full",
+"name": "S07 a deleted fixture needs explicit confirmation before its policy can be removed"
+},
+{
+"suite": "full",
+"name": "S07 a notification from the old account cannot forward its alert ID"
+},
+{
+"suite": "full",
+"name": "S07 device and SIEM links discard filters on account changes"
+},
+{
+"suite": "full",
+"name": "S07 the new account displays its healthy blocks when one payload is malformed"
+},
+{
+"suite": "full",
+"name": "S07 audit row and incident links opened in a new tab stay bound to the account"
+},
+{
+"suite": "full",
+"name": "S07 ordinary selection, legacy alert and acknowledgement remain bound across reloads"
+},
+{
+"suite": "full",
+"name": "S07 old Status links do not transfer an alert ID on a new tab or reload"
+}
+],
+"exitCode": 0,
+"passed": 215,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T08",
+"criterion": "Q08",
+"test": "S08",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S08)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "full",
+"name": "S08 nine themes, three languages, three modes, five widths, keyboard and 200% zoom"
+},
+{
+"suite": "full",
+"name": "S08 chart tooltips remain inside the plot at both edges"
+},
+{
+"suite": "full",
+"name": "S08 alert table contrast is at least 4.5:1 on all nine themes"
+}
+],
+"exitCode": 0,
+"passed": 100,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T09",
+"criterion": "Q09",
+"test": "S09",
+"result": "Sinovlar o‘tdi",
+"command": "npm run test:unit; npm run test:browser",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S09)",
+"artifacts/monitoring/report.json#commands"
+],
+"cases": [
+{
+"suite": "test:unit",
+"name": "S09 collector rows are checked before they reach the panel"
+},
+{
+"suite": "test:unit",
+"name": "S09 every source is judged on its own: malformed, empty and failed answers"
+},
+{
+"suite": "test:unit",
+"name": "S09 a deleted asset keeps its alert, malformed lifecycle fields never create an open alert"
+},
+{
+"suite": "test:unit",
+"name": "S09 individual corrupt responses never reach the view model"
+},
+{
+"suite": "full",
+"name": "S09 each source fails on its own; request counts; long delays"
+},
+{
+"suite": "full",
+"name": "S09 a malformed polling payload affects only the damaged source"
+},
+{
+"suite": "full",
+"name": "S09 invalid chart timestamp cannot crash the other blocks"
+},
+{
+"suite": "full",
+"name": "S09 malformed account confirmation cannot retain denied alerts"
+},
+{
+"suite": "full",
+"name": "S09 alert refusal and recovery request each source exactly once per click"
+},
+{
+"suite": "full",
+"name": "S09 a newer scheduled check supersedes a cached live device"
+},
+{
+"suite": "full",
+"name": "S09 confirming the first role after an outage requests each source once"
+}
+],
+"exitCode": 0,
+"passed": 203,
+"failed": 0,
+"skipped": 0
+},
+{
+"requirement": "T10",
+"criterion": "Q10",
+"test": "S10",
+"result": "Sinovlar o‘tdi",
+"command": "barcha buyruqlar",
+"reason": "",
+"evidence": [
+"apps/web/scripts/monitoring-center.mjs (S10)",
+"artifacts/monitoring/report.json#commands",
+"artifacts/monitoring/screenshots/overview.png",
+"artifacts/monitoring/screenshots/details.png",
+"artifacts/monitoring/screenshots/mobile.png",
+"artifacts/monitoring/screenshots/mobile-details.png",
+"artifacts/monitoring/screenshots/tablet.png",
+"artifacts/monitoring/screenshots/partial-error.png"
+],
+"cases": [
+{
+"suite": "full",
+"name": "S10 synthetic screenshots"
+}
+],
+"exitCode": 0,
+"passed": 220,
+"failed": 0,
+"skipped": 0
+}
+],
+"screenshots": {
+"directory": "artifacts/monitoring/screenshots/",
+"producedBy": "apps/web/scripts/monitoring-center.mjs (S10 synthetic screenshots)",
+"files": [
+{
+"name": "overview.png",
+"size": "1366x768",
+"present": true,
+"sha256": "de4e444e4810f0e88f9a0c02a061eb770cdfc76d10581314b8fa408d207ac392"
+},
+{
+"name": "details.png",
+"size": "1920x1080",
+"present": true,
+"sha256": "f5fbfecc44d5efc54c292c7dd151abab792813f358f82180df1667a484bf3cb5"
+},
+{
+"name": "mobile.png",
+"size": "320x900",
+"present": true,
+"sha256": "9af0701b9cef66ce602d4def42e60c877d9c14c3d46ac3def628b2bb254df791"
+},
+{
+"name": "mobile-details.png",
+"size": "390x844",
+"present": true,
+"sha256": "ae186e3dd03e1563c16630e5782a750994177bb64e4e09654bd79941e1ae0b43"
+},
+{
+"name": "tablet.png",
+"size": "768x1024",
+"present": true,
+"sha256": "0f5e6b3c8ab9546ae92e59f58821032f3ffcc5c75864c6ae97ffffb39b85eb7e"
+},
+{
+"name": "partial-error.png",
+"size": "1366x768",
+"present": true,
+"sha256": "cf1773842ba34b29bf7959113da37eb9daf57242b05fcd348a3c4e484d74843c"
+}
+],
+"reason": "PNG fayllar Studio topshirig‘ining alohida evidence papkasida saqlanadi. Ular matnli kod o‘zgarishlariga qo‘shilmaydi."
+},
+"additionalChecks": {
+"ruff": {
+"exitCode": 0
+},
+"ruff format --check": {
+"exitCode": 0
+},
+"actionlint": {
+"exitCode": 0
+},
+"API": {
+"exitCode": 0,
+"passed": 417
+},
+"AI gateway": {
+"exitCode": 0,
+"passed": 13
+},
+"studio": {
+"exitCode": 0,
+"passed": 13
+},
+"inventory": {
+"exitCode": 0,
+"passed": 1
+},
+"collector": {
+"exitCode": 0,
+"passed": 1
+},
+"collectors": {
+"exitCode": 0,
+"passed": 1
+},
+"knowledge": {
+"exitCode": 0,
+"passed": 1
+},
+"logs": {
+"exitCode": 0,
+"passed": 1
+},
+"scope": {
+"exitCode": 0,
+"passed": 1
+},
+"secops": {
+"exitCode": 0,
+"passed": 3
+},
+"platform": {
+"exitCode": 0,
+"passed": 1
+},
+"preferences": {
+"exitCode": 0,
+"passed": 1
+},
+"ai-defense": {
+"exitCode": 0,
+"passed": 3
+}
+},
+"priorRun": "Avvalgi versiyaning birinchi brauzer sinovida 59 ta test o‘tdi, birinchi kirish sinovida kutish vaqti tugadi. Alohida qayta sinov o‘tdi. Keyingi versiyada sessiya almashganda menyu erta ko‘rinishi aniqlandi. Tuzatishdan so‘ng S07 alohida muvaffaqiyatli takrorlandi. Ochgan alert ro‘yxatdan chiqqach, fokus qaytishi sinovi ham eski nusxada xato berdi. Yakuniy to‘plam yangi sintetik muhitda smoke sinovlaridan kamida 61 soniya keyin boshlandi. S09 dastlab ochiq alertni faqat sakkizta muhim signal orasidan qidirdi. Test endi alert ro‘yxatini bevosita tekshiradi."
+}

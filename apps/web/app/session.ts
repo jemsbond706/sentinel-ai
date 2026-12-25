@@ -47,6 +47,18 @@ export async function hasSessionCookie() {
   return Boolean((await cookies()).get(cookieName)?.value);
 }
 
+/**
+ * Opaque mark of the current session: 16 hex characters of a labelled SHA-256 of the session token, or null
+ * without a session. Pages that keep data on screen between refreshes compare it to notice that the browser is
+ * now signed in as someone else. It is one-way and truncated, so it identifies nothing and authorizes nothing.
+ */
+export async function sessionScope(): Promise<string | null> {
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("nazar.session.scope\n" + token));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export type SessionAccount = {
   username?: string; unavailable?: boolean; mode?: string; platform_operator?: boolean; password_change_required?: boolean;
 };
@@ -57,7 +69,14 @@ export const currentSession = cache(async (): Promise<SessionAccount | null> => 
   const response = await request("me", { headers: authorization(token) });
   if (response?.status === 401) return null;
   if (!response?.ok) return { unavailable: true };
-  return response.json();
+  const account = await response.json().catch(() => null);
+  if (!account || typeof account.username !== "string" || !account.username.trim()
+      || (account.mode !== undefined && typeof account.mode !== "string")
+      || (account.platform_operator !== undefined && typeof account.platform_operator !== "boolean")
+      || (account.password_change_required !== undefined && typeof account.password_change_required !== "boolean")) {
+    return { unavailable: true };
+  }
+  return account;
 });
 
 /** PUT /preferences with a token that is not in the cookie yet (used during sign-in). Best effort. */

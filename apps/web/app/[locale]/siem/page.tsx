@@ -1,3 +1,4 @@
+import { resolveNavigation } from "../../monitoring/navigation";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { intelCopy, verdictTone, type Verdict } from "../../intel-copy";
@@ -27,7 +28,7 @@ export default async function Siem({ params, searchParams }: {
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   const t = siemCopy[locale];
   const ti = intelCopy[locale];
-  const search = await searchParams;
+  const search = await resolveNavigation(locale, "siem", await searchParams);
   const hours = hoursOf(one(search.hours));
   const family = one(search.family) === "attack" || one(search.family) === "system" ? one(search.family)! : "";
   const severity = ["critical", "high", "medium", "low", "information"].includes(one(search.severity) ?? "") ? one(search.severity)! : "";
