@@ -270,6 +270,16 @@ test("S02 indicators match their sources, period and coverage", async (t) => {
     assert.match(await second.page.locator('[data-testid="mon-truncated"]').innerText(), /3 of 4000/);
     assert.match(await kpi(second.page, "devices-up"), /3990[\s\S]*of 4000/);
     assert.equal(await second.page.getByTestId("mon-fleet").innerText(), "4000");
+    const alertsPanel = second.page.locator('[data-block="alerts"]');
+    const alertIds = () => alertsPanel.locator("li[data-alert]").evaluateAll(items => items.map(el => el.dataset.alert));
+    const firstBatch = await alertIds();
+    assert.equal(firstBatch.length, 5);
+    await alertsPanel.getByRole("button", { name: "Next", exact: true }).click();
+    const nextBatch = await alertIds();
+    assert.equal(nextBatch.length, 5);
+    assert.equal(new Set([...firstBatch, ...nextBatch]).size, 10);
+    await alertsPanel.getByRole("button", { name: "Previous", exact: true }).click();
+    assert.deepEqual(await alertIds(), firstBatch);
     // A missing severity breakdown is "no data", never zero.
     assert.match(await kpi(second.page, "severe"), /No data available/);
     assert.match(await kpi(second.page, "signals"), /No data available/);
@@ -288,6 +298,13 @@ test("S03 signal feed: important first, eight rows, no duplicates, closed alerts
     assert.deepEqual(important, ["siem:112", "siem:111", "siem:110", "siem:109", "siem:108", "siem:107", "siem:106", "siem:105"]);
     assert.match(await page.locator('[data-testid="mon-feed-scope"]').innerText(), /Showing 8 of 10/);
     assert.match(await page.locator('[data-testid="mon-feed-scope"]').innerText(), /not a confirmed intrusion/);
+    const pager = page.locator('[data-block="signals"] nav');
+    await pager.getByRole("button", { name: "Next", exact: true }).click();
+    const rest = await keys(page);
+    assert.equal(rest.length, 2);
+    assert.equal(new Set([...important, ...rest]).size, 10);
+    await pager.getByRole("button", { name: "Previous", exact: true }).click();
+    assert.deepEqual(await keys(page), important);
     await page.locator('[data-tab="latest"]').click();
     const latest = await keys(page);
     assert.equal(latest.length, 15);

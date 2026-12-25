@@ -15,9 +15,10 @@ import { Submit } from "../submit";
 import { HourlyChart, type Series } from "../viz/Timeline";
 import { Overview } from "./Overview";
 import { SignalDetails } from "./SignalDetails";
+import { Pager } from "./Pager";
 import { SignalBadge, SignalFeed, type FeedTab, type SeverityLabels } from "./SignalFeed";
 import {
-  SOURCE_KEYS, LATEST_PAGE, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, toUtcMs, blankCenter, bodyScope, buildSignals,
+  SOURCE_KEYS, firstFreshPage, pageWindow, alertStatus, auditedAlert, alertOrigin, alertOrigins, assetState, reconcileAudit, collectorEditable, collectorVersion, scheduleVersion, activityBuckets, advanceCenter, affectedDevice, alertMark, auditStateOf, toUtcMs, blankCenter, bodyScope, buildSignals,
   failureGroups, fill, formatUtc, formatUtcText, importantSignals, isDenied, latestSignals, markSeen, offlineSnapshot,
   parseAuditBody, readSnapshot, signalKey, startCenter,
   type AuditState, type DeviceState, type Signal, type Snapshot, type Source, type SourceKey,
@@ -25,7 +26,7 @@ import {
 import styles from "./monitoring.module.css";
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const ALERT_PAGE = 20;
+const ALERT_PAGE = 5;
 const ATTENTION_ROWS = 8;
 const DEVICE_SIGN: Record<DeviceState, string> = { up: "✓", down: "▲", stale: "!", unknown: "○" };
 const ATTENTION_ORDER: Record<DeviceState, number> = { down: 0, stale: 1, unknown: 2, up: 3 };
@@ -108,8 +109,8 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   const [audit, setAudit] = useState<AuditState | null>(initialAudit);
   const auditRequest = useRef<{ token: number; controller: AbortController | null }>({ token: 0, controller: null });
   const [tab, setTab] = useState<FeedTab | null>(null);
-  const [reveal, setReveal] = useState({ sequence: 0, pages: 1, fresh: [] as string[], at: 0, scope: initial.scope });
-  const [alertRows, setAlertRows] = useState(ALERT_PAGE);
+  const [reveal, setReveal] = useState({ sequence: 0, page: 1, fresh: [] as string[], at: 0, scope: initial.scope });
+  const [alertPage, setAlertPage] = useState(1);
   // Suspend settings until the shell and the feed agree on the role and session.
   const initialRole = initial.overview.data?.role ?? null;
   const confirmedRole = useRef(initialRole);
@@ -195,7 +196,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
     dropSelection();
     shownScope.current = scope;
     setTab(null);
-    setAlertRows(ALERT_PAGE);
+    setAlertPage(1);
     setCenter(blankCenter(scope, Date.now()));
     switchingRef.current = true;
     setSwitching(true);
@@ -257,7 +258,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
     if (foreign) {
       shownScope.current = arrived.scope;
       setTab(null);
-      setAlertRows(ALERT_PAGE);
+      setAlertPage(1);
     }
     setCenter((state) => advanceCenter(state, arrived));
 
@@ -355,6 +356,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
   const overview = snapshot.overview.data;
   const system = snapshot.system.data;
   const alerts = snapshot.alerts.data;
+  const alertRange = pageWindow(alerts?.length ?? 0, alertPage, ALERT_PAGE);
   // The bell consumes the same reconciled list as the KPI, including audit-only updates.
   useEffect(() => {
     if (ready && snapshot.scope && snapshot.scope === initial.scope && !isDenied(snapshot.alerts.state) && alerts) {
@@ -449,9 +451,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
           {seen.fresh.length > 0 && (
             <button type="button" className="btn small" data-testid="mon-new" title={c.newSignalsHint}
               onClick={() => {
-                const fresh = new Set(seen.fresh);
-                const lastIndex = latest.reduce((last, row, i) => fresh.has(row.key) ? i : last, 0);
-                setReveal(({ sequence }) => ({ sequence: sequence + 1, pages: 1 + Math.floor(lastIndex / LATEST_PAGE), fresh: seen.fresh, at: snapshot.at, scope: snapshot.scope }));
+                setReveal(({ sequence }) => ({ sequence: sequence + 1, page: firstFreshPage(latest, seen.fresh), fresh: seen.fresh, at: snapshot.at, scope: snapshot.scope }));
                 setCenter((state) => ({ ...state, seen: markSeen(state.seen) }));
                 setTab("latest");
               }}>
@@ -482,7 +482,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
       <Overview t={t} mode={mode} snapshot={snapshot} />
 
       {/* The key is the session: filter, search text and paging of one session never reach the next one. */}
-      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} initialPages={reveal.scope === snapshot.scope ? reveal.pages : 1}
+      <SignalFeed key={`${snapshot.scope}:${reveal.sequence}`} initialPage={reveal.scope === snapshot.scope ? reveal.page : 1}
         fresh={reveal.at === snapshot.at && reveal.scope === snapshot.scope ? reveal.fresh : seen.fresh} t={t} locale={locale} mode={mode} snapshot={snapshot} important={important} latest={latest}
         tab={activeTab} onTab={setTab} onSelect={select} severityLabels={severityLabels} />
 
@@ -559,7 +559,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
         <SourceNote t={t} item={snapshot.alerts} name={c.sources.alerts} />
         {alerts && (!alerts.length ? <p>{t.emptyAlerts}</p> : (
           <ul className="device-list" role="list">
-            {alerts.slice(0, alertRows).map((alert) => {
+            {alerts.slice(alertRange.start, alertRange.end).map((alert) => {
               const signal = byKey.get(signalKey("alert", alert.id));
               return (
                 <li key={alert.id} className={styles.deviceRow} data-alert={alert.id}>
@@ -581,9 +581,7 @@ export function MonitoringCenter({ t, locale, mode, initial, initialAlert, initi
             })}
           </ul>
         ))}
-        {alerts && alerts.length > alertRows && (
-          <p><button type="button" className="btn small" onClick={() => setAlertRows(alertRows + ALERT_PAGE)}>{c.more}</button></p>
-        )}
+        <Pager label={t.alerts} t={t} range={alertRange} onPage={setAlertPage} />
       </section>
 
       <section className="panel inventory-panel" data-block="schedule">

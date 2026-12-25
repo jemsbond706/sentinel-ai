@@ -191,8 +191,9 @@ taqiqlangan.
 | SIEM signallari | 50 (`EVENT_LIMIT`), `next` bo‘lsa davomi bor | «tizimga eng oxirgi yozilgan N ta signal (yozuv raqami bo‘yicha…)» |
 | Qurilmalar ro‘yxati | 120 (`DEVICE_LIST_LIMIT`) | `truncated` bo‘lsa «ro‘yxat qisman: jami M tadan N tasi» |
 | Qurilmalar hisobi | 5000 (`DEVICE_COUNT_LIMIT`) | professional/expert rejimida izoh |
-| «Muhim» yorlig‘i | 8 qator (`IMPORTANT_ROWS`) | «M tadan 8 tasi ko‘rsatilmoqda» |
-| «So‘nggi» yorlig‘i | 20 tadan (`LATEST_PAGE`), «Yana ko‘rsatish» | |
+| «Muhim» yorlig‘i | Har sahifada 8 qator (`IMPORTANT_ROWS`) | «M tadan 8 tasi ko‘rsatilmoqda» |
+| «So‘nggi» yorlig‘i | Har sahifada 20 qator (`LATEST_PAGE`) | Oldingi va keyingi sahifa |
+| Alertlar ro‘yxati | Har sahifada 5 qator | Faqat yuklangan yozuvlar doirasida |
 | Grafik | 25 ustun (`CHART_COLUMNS`) | birinchi va oxirgi ustun — to‘liq bo‘lmagan soat; har ustunda sana va soat |
 
 API yozuvlarni qanday tanlashi (sahifa matni aynan shuni aytadi, «eng yangi» deb va’da bermaydi):
@@ -277,7 +278,7 @@ holat xavf haqida ogohlantiradi.
   Soat almashganda eski oynaning birinchi ustuni bor va yangi soat bo‘sh bo‘lsa eski oyna saqlanadi.
   `hours=24` qiymati tasdiqlanmagan xulosa ishlatilmaydi. Ochiq alert uchun noto‘g‘ri vaqt belgisi
   kelganda butun ro‘yxat xato hisoblanadi. Yangi signallar tugmasi qidiruv va filtrlarni tozalaydi,
-  barcha yangi yozuvlar ko‘rinadigan sahifagacha ro‘yxatni kengaytiradi.
+  birinchi yangi yozuv joylashgan sahifani ochadi. Qolgan yozuvlarni sahifalab ko‘rish mumkin.
   Fokus birinchi yangi yozuvga o‘tadi. Shu yozuvlarda keyingi yangilanishgacha «Yangi» belgisi turadi.
 - Uch xil xabar bir-biridan ajratilgan (`failureGroups`): «oxirgi muvaffaqiyatli ma’lumot ko‘rsatilmoqda»
   faqat haqiqatan saqlangan eski ma’lumot bo‘lganda (`stale`); birinchi yuklanishdayoq javob bermagan manba
@@ -388,6 +389,10 @@ Barchasi `apps/web` ichida, faqat sintetik ma’lumot bilan.
 | `npm run test:browser` | `browser.mjs`, `experience.mjs` (kengaytirilgan) va `monitoring-center.mjs` | lokal brauzer (`BROWSER_BIN`) |
 | `node --test scripts/monitoring-smoke.mjs` | haqiqiy API: jadval, alert, tashkilot izolyatsiyasi | lokal test xizmatlari |
 | `node --test scripts/security-smoke.mjs` | haqiqiy API: 401/403, izolyatsiya | lokal test xizmatlari |
+
+CI runs the monitoring browser suite in the web job after the local Next build. The separate
+Compose job builds the app inside Docker, so its general browser command can report these
+mock-based cases as skipped on the host. Check the dedicated web step for their results.
 
 `scripts/monitoring-center.mjs` (S01, S02, S03–S10 UI qismi) `scripts/monitoring-mock-api.mjs` dagi sintetik
 API bilan ishlaydi (A, B va bo‘sh E tashkilotlari, o‘ylab topilgan tokenlar). Ikki usul:

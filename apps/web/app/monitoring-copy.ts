@@ -11,6 +11,7 @@ export const monitoringCopy = {
     events: "Audit hodisalari", stale: "Jadval faolligini va API holatini tekshiring.",
     event: { opened: "Ochildi", acknowledged: "Tasdiqlandi", recovered: "Tiklandi", retired: "Qurilma kuzatuvdan chiqarildi" },
     center: {
+      pager: { previous: "Oldingi", next: "Keyingi", page: "Sahifa" },
       updated: "Oxirgi yangilanish", never: "hali yo‘q", auto: "Avtomatik", off: "O‘chiq",
       everySeconds: "har {n} soniyada", everyMinutes: "har {n} daqiqada",
       staleNote: "Yangilab bo‘lmadi: {sources}. Oxirgi muvaffaqiyatli ma’lumot ko‘rsatilmoqda.",
@@ -99,6 +100,7 @@ export const monitoringCopy = {
     resolved: "Закрыто", ack: "Подтвердить", incident: "Открыть инцидент", events: "События аудита", stale: "Проверьте расписание и состояние API.",
     event: { opened: "Открыто", acknowledged: "Подтверждено", recovered: "Восстановлено", retired: "Устройство выведено из мониторинга" },
     center: {
+      pager: { previous: "Назад", next: "Далее", page: "Страница" },
       updated: "Последнее обновление", never: "ещё нет", auto: "Автоматически", off: "Выключено",
       everySeconds: "каждые {n} с", everyMinutes: "каждые {n} мин",
       staleNote: "Не удалось обновить: {sources}. Показаны последние успешно полученные данные.",
@@ -187,6 +189,7 @@ export const monitoringCopy = {
     resolved: "Closed", ack: "Acknowledge", incident: "Open incident", events: "Audit events", stale: "Check the schedule and API status.",
     event: { opened: "Opened", acknowledged: "Acknowledged", recovered: "Recovered", retired: "Device retired from monitoring" },
     center: {
+      pager: { previous: "Previous", next: "Next", page: "Page" },
       updated: "Last updated", never: "not yet", auto: "Automatic", off: "Off",
       everySeconds: "every {n} s", everyMinutes: "every {n} min",
       staleNote: "Could not update: {sources}. The last good data is shown.",
