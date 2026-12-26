@@ -267,22 +267,19 @@ class DataCenter(unittest.TestCase):
             self.assertEqual(d["kpi"]["battery"]["value"], 95)
             self.assertIsNotNone(d["alarms"][0]["cleared_at"])
         with connect_postgres() as c:
-            self.assertEqual(
-                c.execute(
-                    "SELECT count(*) FROM dc_readings WHERE equipment_id = %s",
-                    (ups,),
-                ).fetchone()[0],
-                3,
-            )
+            row = c.execute(
+                "SELECT count(*) FROM dc_readings WHERE equipment_id = %s",
+                (ups,),
+            ).fetchone()
+            self.assertEqual(row[0], 3)
 
     def test_newer_but_stale_other_origin_is_not_recovery(self):
         ups = self.metered()
         at = datetime.now(UTC)
         with mock.patch.object(datacenter, "now", return_value=at):
             self.assertEqual(self.reading(ups, "battery_charge", 5, 60, "synthetic"), "stored")  # fmt: skip
-        with mock.patch.object(
-            datacenter, "now", return_value=at + timedelta(hours=2)
-        ):
+        later = at + timedelta(hours=2)
+        with mock.patch.object(datacenter, "now", return_value=later):
             # An hour later than the previous reading, but still an hour out of date.
             self.assertEqual(self.reading(ups, "battery_charge", 95, 3600), "old")
             d = self.see()
