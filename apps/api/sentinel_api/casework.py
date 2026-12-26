@@ -187,24 +187,29 @@ def shift_facts(c, org_id, start: datetime, end: datetime) -> dict:
 
 @router.get("/handovers")
 def handovers(member: Member) -> dict:
+    can_view_monitoring = member.can("monitoring", "view")
+
     def work(c):
         rows = c.execute(
             """SELECT h.id, h.seq, h.starts_at, h.ends_at, h.facts, h.note, h.created_at, h.accepted_at, f.username AS giver, t.username AS taker, h.from_id = %s AS mine
                FROM shift_handovers h LEFT JOIN local_accounts f ON f.id = h.from_id LEFT JOIN local_accounts t ON t.id = h.to_id WHERE h.org_id = %s ORDER BY h.seq DESC LIMIT 60""",
             (member.actor_id, member.org_id),
         ).fetchall()
-        # The new shift starts where the last report ended.
-        start = rows[0]["ends_at"] if rows else now() - timedelta(hours=8)
-        start = max(start, now() - timedelta(days=2))
-        current = shift_facts(c, member.org_id, start, now())
-        if not member.can(
-            "monitoring", "view"
-        ):  # the number of outages stays, the devices belong to monitoring
+        # One snapshot end for both the figures and the period shown to the operator.
+        end = now()
+        start = rows[0]["ends_at"] if rows else end - timedelta(hours=8)
+        start = max(start, end - timedelta(days=2))
+        current = shift_facts(c, member.org_id, start, end)
+        if not can_view_monitoring:  # the number of outages stays, the devices belong to monitoring
             for facts in (current, *(r["facts"] for r in rows)):
                 facts["alerts"] = []
-        return {"handovers": rows, "current": {"starts_at": start, "ends_at": now(), "facts": current}}  # fmt: skip
+        return {"handovers": rows, "current": {"starts_at": start, "ends_at": end, "facts": current}}  # fmt: skip
 
-    return {**database(work), "can_edit": member.can("incidents", "edit")}
+    return {
+        **database(work),
+        "can_edit": member.can("incidents", "edit"),
+        "can_view_monitoring": can_view_monitoring,
+    }
 
 
 class Handover(Strict):

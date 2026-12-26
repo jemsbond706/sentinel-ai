@@ -23,6 +23,7 @@ import { zonesCopy } from "../app/zones-copy.ts";
 import { topologyCopy } from "../app/topology-copy.ts";
 import { pentestCopy } from "../app/pentest-copy.ts";
 import { aiCopy } from "../app/ai-defense-copy.ts";
+import { utcStamp } from "../app/boards/format.ts";
 
 function flatten(value, prefix = "") {
   if (Array.isArray(value)) return [[prefix + "[]" + value.length, value.every((item) => typeof item === "string" && item.trim())]];
@@ -51,4 +52,11 @@ test("template placeholders are preserved across locales", () => {
   walk(copy.en, copy.ru, "ui.ru");
   walk(aiCopy.en, aiCopy.uz, "aiDefense");
   walk(aiCopy.en, aiCopy.ru, "aiDefense.ru");
+});
+
+test("handover timestamps show absolute UTC across offsets and year boundaries", () => {
+  assert.equal(utcStamp("2026-12-26T01:02:03+05:00"), "2026-12-25 20:02:03 UTC");
+  assert.equal(utcStamp("2026-12-31T23:59:59-05:00"), "2027-01-01 04:59:59 UTC");
+  assert.equal(utcStamp("2026-12-25T20:02:03Z"), "2026-12-25 20:02:03 UTC");
+  for (const value of [null, undefined, "", "invalid", "2026-12-25T20:02:03"]) assert.equal(utcStamp(value), "—");
 });

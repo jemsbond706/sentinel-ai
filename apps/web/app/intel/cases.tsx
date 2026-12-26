@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { nz } from "../nz";
+import { utcStamp } from "../boards/format";
 import { AutoCaseView, scoreTone, type AutoCase } from "./alerts";
 import { Act, At, Box, Dialog, Figures, Form, Go, Mark, Page, Pairs, percent, Table, Tabs, useLoad, useWords } from "./kit";
 
@@ -91,18 +92,53 @@ export function Lessons() {
     {open && <Dialog title={`#${open.seq} ${open.title}`} onClose={() => setOpen(null)}>{load.data?.can_edit ? <Form submit={t("save")} onCancel={() => setOpen(null)} fields={(["cause", "worked", "improve"] as const).map((k) => ({ name: k, label: t(k), type: "area" as const, value: open[k] ?? "", required: k === "cause", most: 2000 }))} onSubmit={async (v) => { await nz(`/lessons/${open.id}`, { method: "PUT", body: v }); setOpen(null); load.reload(); }} /> : <Pairs items={[[t("cause"), open.cause], [t("worked"), open.worked], [t("improve"), open.improve]]} />}</Dialog>}</Page>;
 }
 
-type Facts = { counts: Record<string, number>; incidents: { id: string; seq: number; title: string; severity: string; status: string; assignee: string | null }[]; alerts: { id: string; device_name: string; opened_at: string }[] };
+type Facts = { counts: Record<string, number>; incidents: { id: string; seq: number; title: string; severity: string; status: string; assignee: string | null }[]; alerts: { id: string; device_name: string; opened_at: string; acknowledged?: boolean }[] };
 type Shift = { id: string; seq: number; starts_at: string; ends_at: string; facts: Facts; note: string; accepted_at: string | null; giver: string | null; taker: string | null; mine: boolean };
+
+function ShiftAt({ value }: { value: string | null }) {
+  const stamp = utcStamp(value);
+  return stamp === "—" ? <span className="muted">—</span> : <time dateTime={value ?? undefined}>{stamp}</time>;
+}
+const ShiftPeriod = ({ shift }: { shift: { starts_at: string; ends_at: string } }) =>
+  <><ShiftAt value={shift.starts_at} /> – <ShiftAt value={shift.ends_at} /></>;
+
+function ShiftFacts({ facts: f, canViewMonitoring }: { facts: Facts; canViewMonitoring: boolean }) {
+  const { t } = useWords();
+  return <>
+    <Figures items={[{ label: t("attacks"), value: f.counts.events }, { label: t("alerts"), value: f.counts.alerts }, { label: t("incidents_opened"), value: f.counts.incidents_opened }, { label: t("incidents_resolved"), value: f.counts.incidents_resolved }]} />
+    <h3>{t("open_incidents")}</h3>
+    <Table size={8} rows={f.incidents} id={(i) => i.id} columns={[
+      { key: "n", label: t("name"), cell: (i) => <Go to={`/incidents/${i.id}`}>{`#${i.seq} ${i.title}`}</Go> },
+      { key: "s", label: t("severity"), cell: (i) => <Mark value={i.severity} /> },
+      { key: "st", label: t("state"), cell: (i) => <Mark value={i.status} label={t(["open", "investigating", "contained"].includes(i.status) ? `is_${i.status}` : i.status === "false_positive" ? "false_positive" : "unknown")} /> },
+      { key: "o", label: t("owner"), cell: (i) => i.assignee ?? "—" },
+    ]} />
+    {f.incidents.length >= 50 && <p className="muted">{t("handover_limit")}</p>}
+    <h3>{t("handover_open_outages")}</h3>
+    {canViewMonitoring ? <>
+      <Table size={8} rows={f.alerts ?? []} id={(i) => i.id} columns={[
+        { key: "n", label: t("device"), cell: (i) => i.device_name },
+        { key: "a", label: t("since"), cell: (i) => <ShiftAt value={i.opened_at} /> },
+        { key: "s", label: t("state"), cell: (i) => i.acknowledged === true ? <Mark value="acknowledged" /> : i.acknowledged === false ? <Mark value="handover_unacknowledged" tone="warn" /> : <Mark value="unknown" /> },
+      ]} />
+      {(f.alerts?.length ?? 0) >= 50 && <p className="muted">{t("handover_limit")}</p>}
+    </> : <p className="muted">{t("handover_monitoring_hidden")}</p>}
+  </>;
+}
+
 export function Handover() {
   const { t } = useWords();
-  const load = useLoad<{ handovers: Shift[]; current: { starts_at: string; ends_at: string; facts: Facts }; can_edit: boolean }>("/handovers");
-  const [open, setOpen] = useState<Shift | null>(null);
-  const d = load.data;
-  const facts = (f: Facts) => <><Figures items={[{ label: t("attacks"), value: f.counts.events }, { label: t("alerts"), value: f.counts.alerts }, { label: t("incidents_opened"), value: f.counts.incidents_opened }, { label: t("incidents_resolved"), value: f.counts.incidents_resolved }]} /><h3>{t("open_incidents")}</h3><Table size={8} rows={f.incidents} id={(i) => i.id} columns={[{ key: "n", label: t("name"), cell: (i) => <Go to={`/incidents/${i.id}`}>{`#${i.seq} ${i.title}`}</Go> }, { key: "s", label: t("severity"), cell: (i) => <Mark value={i.severity} /> }, { key: "o", label: t("owner"), cell: (i) => i.assignee ?? "—" }]} /></>;
+  const load = useLoad<{ handovers: Shift[]; current: { starts_at: string; ends_at: string; facts: Facts }; can_edit: boolean; can_view_monitoring: boolean }>("/handovers");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const d = load.data, open = d?.handovers.find((h) => h.id === openId);
   return <Page title={t("handover")} load={load}>{d && <div className="in-grid">
-    <Box title={<>{t("current_shift")}: <At value={d.current.starts_at} /></>}>{facts(d.current.facts)}{d.can_edit && <Form key={d.handovers.length} submit={t("hand_over")} fields={[{ name: "note", label: t("handover_note"), type: "area", most: 4000 }]} onSubmit={async (v) => { await nz("/handovers", { body: { starts_at: d.current.starts_at, note: v.note } }); load.reload(); }} />}</Box>
-    <Box title={t("history")}><Table rows={d.handovers} id={(h) => h.id} onRow={setOpen} columns={[{ key: "p", label: t("period"), cell: (h) => <><At value={h.starts_at} /> – <At value={h.ends_at} /></> }, { key: "g", label: t("given_by"), cell: (h) => h.giver ?? "—" }, { key: "t", label: t("accepted_by"), cell: (h) => h.accepted_at ? h.taker : d.can_edit && !h.mine ? <Act kind="primary" path={`/handovers/${h.id}/accept`} done={load.reload}>{t("accept")}</Act> : t("not_accepted") }]} /></Box>
-    {open && <Dialog title={`${t("handover")} #${open.seq}`} onClose={() => setOpen(null)}>{open.note && <p>{open.note}</p>}{facts(open.facts)}</Dialog>}</div>}</Page>;
+    <Box title={t("current_shift")}><Pairs items={[[t("period"), <ShiftPeriod shift={d.current} />]]} /><ShiftFacts facts={d.current.facts} canViewMonitoring={d.can_view_monitoring === true} />{d.can_edit && <Form key={d.handovers[0]?.id ?? "new"} submit={t("hand_over")} fields={[{ name: "note", label: t("handover_note"), type: "area", most: 4000 }]} onSubmit={async (v) => { await nz("/handovers", { body: { starts_at: d.current.starts_at, note: v.note } }); load.reload(); }} />}</Box>
+    <Box title={t("history")}><Table rows={d.handovers} id={(h) => h.id} onRow={(h) => setOpenId(h.id)} columns={[{ key: "p", label: t("period"), cell: (h) => <ShiftPeriod shift={h} /> }, { key: "g", label: t("given_by"), cell: (h) => h.giver ?? "—" }, { key: "t", label: t("accepted_by"), cell: (h) => h.accepted_at ? h.taker ?? "—" : d.can_edit && !h.mine ? <Act kind="primary" path={`/handovers/${h.id}/accept`} done={load.reload}>{t("accept")}</Act> : t("not_accepted") }]} /></Box>
+    {open && <Dialog title={`${t("handover")} #${open.seq}`} onClose={() => setOpenId(null)} wide>
+      <Pairs items={[[t("period"), <ShiftPeriod shift={open} />], [t("given_by"), open.giver], [t("accepted_by"), open.accepted_at ? <>{open.taker ?? "—"} · <ShiftAt value={open.accepted_at} /></> : t("not_accepted")]]} />
+      {open.note && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{open.note}</p>}
+      <ShiftFacts facts={open.facts} canViewMonitoring={d.can_view_monitoring === true} />
+    </Dialog>}</div>}</Page>;
 }
 
 type Due = { id: string; kind: string; title: string; due_on: string; done_at: string | null; asset: string | null; owner: string | null; origin: string };
