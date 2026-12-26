@@ -244,7 +244,9 @@ jobs:
           $C exec -T backup sh /usr/local/bin/nazar-backup now
           bash scripts/restore.sh --check | tee /tmp/restore.txt
           grep -q 'can be restored' /tmp/restore.txt
-          printf 'RESTORE\n' | bash scripts/restore.sh --replace "$($C exec -T backup sh /usr/local/bin/nazar-backup list | tail -n 1)"
+          newest="$($C exec -T backup sh /usr/local/bin/nazar-backup list | tail -n 1)"
+          printf 'RESTORE\n' | bash scripts/restore.sh --replace "$newest" | tee /tmp/replaced.txt
+          grep -q '^Restored: ' /tmp/replaced.txt
           curl -fsS http://127.0.0.1:8000/health/ready
           # No service but the owner's is a superuser, and Redis refuses a stranger.
           test "$($C exec -T postgres sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM pg_roles WHERE rolcanlogin AND rolsuper"')" = 1

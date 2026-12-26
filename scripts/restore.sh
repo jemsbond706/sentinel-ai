@@ -28,15 +28,17 @@ if [[ $mode == --check ]]; then
 fi
 
 echo "This replaces the whole database with $file."
-read -r -p 'Type RESTORE to go on: ' answer
+read -r -p 'Type RESTORE to go on: ' answer || true
 [[ $answer == RESTORE ]] || { echo 'Nothing was changed.'; exit 1; }
-"${compose[@]}" exec -T backup sh /usr/local/bin/nazar-backup now
-services=$("${compose[@]}" ps --services --status running | grep -vxE 'postgres|redis|backup|web|https' || true)
-# shellcheck disable=SC2086
-"${compose[@]}" stop $services
+# Everything that can go wrong with the file goes wrong here, while Nazar is still running on the present database.
 owner 'dropdb --if-exists -U "$POSTGRES_USER" nazar_restoring && createdb -U "$POSTGRES_USER" nazar_restoring'
 fill nazar_restoring
-# The present database is replaced only now, when the copy is completely in.
+services=$("${compose[@]}" ps --services --status running | grep -vxE 'postgres|redis|backup|web|https' || true)
+# shellcheck disable=SC2086
+trap '"${compose[@]}" up -d --no-build $services' ERR
+# shellcheck disable=SC2086
+"${compose[@]}" stop $services
+"${compose[@]}" exec -T backup sh /usr/local/bin/nazar-backup now < /dev/null
 owner 'dropdb --force -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -q -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE nazar_restoring RENAME TO \"$POSTGRES_DB\""'
 # shellcheck disable=SC2086
 "${compose[@]}" up -d --no-build --wait --wait-timeout 300 $services
