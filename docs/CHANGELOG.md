@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Lab](LAB.md) now replays four synthetic scenarios in the Red Team workspace. Users can pause, step through events and download the visible test logs without writing to monitoring or SIEM.
+
 - Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,
   the launcher reports an error instead of offering every workspace. The legacy map requires all four.
   The web CI job runs the synthetic workspace and monitoring checks immediately after building Next.

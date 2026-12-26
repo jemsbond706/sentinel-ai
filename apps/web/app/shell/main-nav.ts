@@ -21,7 +21,7 @@ export const navModule: Partial<Record<NavId, string>> = {
   status: "monitoring", alerts: "monitoring", monitoring: "monitoring", topology: "topology", assets: "assets", systems: "assets", collectors: "collectors",
   configs: "logs", syslog: "logs", logs: "logs", blue: "siem", socConsole: "siem", defense: "siem", siem: "siem", threatMap: "siem", malware: "siem", hunting: "logs", integrations: "siem",
   soar: "automation", agents: "automation", incidents: "incidents", playbooks: "incidents", mitre: "incidents", kb: "knowledge", knowledge: "knowledge",
-  red: "redteam", scope: "redteam", assessment: "redteam", controlAudit: "redteam", redteamAi: "redteam", webscan: "redteam", pentest: "redteam", vulns: "vulnerabilities",
+  red: "redteam", lab: "redteam", scope: "redteam", assessment: "redteam", controlAudit: "redteam", redteamAi: "redteam", webscan: "redteam", pentest: "redteam", vulns: "vulnerabilities",
   ai: "ai", aiModels: "ai", aiShield: "ai_defense", aiDefense: "ai_defense", aiEvents: "ai_defense", aiAssets: "ai_defense",
   dashboards: "dashboards", discover: "discover", connections: "datasources", access: "iam", features: "settings",
 };
