@@ -11,7 +11,12 @@ class ScheduleWatchdog(unittest.TestCase):
     setting = {"enabled": True, "timeout_seconds": 120, "retries": 2}
 
     def check(self, row, expected, *, setting=None, current=True):
-        result = assess(row, setting or self.setting, self.at, self.at if current else None)
+        result = assess(
+            row,
+            setting or self.setting,
+            self.at,
+            self.at if current else None,
+        )
         self.assertEqual(result["status"], expected)
         self.assertEqual(result["observed_at"], self.at)
         return result
@@ -19,8 +24,14 @@ class ScheduleWatchdog(unittest.TestCase):
     def test_no_history_and_unknown(self):
         self.check(None, "no_history")
         self.check({"state": "running"}, "unknown")
-        self.check({"state": "running", "started_at": self.at + timedelta(seconds=1)}, "unknown")
-        self.check({"state": "running", "started_at": self.at.replace(tzinfo=None)}, "unknown")
+        self.check(
+            {"state": "running", "started_at": self.at + timedelta(seconds=1)},
+            "unknown",
+        )
+        self.check(
+            {"state": "running", "started_at": self.at.replace(tzinfo=None)},
+            "unknown",
+        )
 
     def test_claim_boundary_is_strict(self):
         start = self.at - timedelta(seconds=300)
@@ -31,7 +42,11 @@ class ScheduleWatchdog(unittest.TestCase):
 
     def test_disabled_schedule_does_not_hide_claimed_or_old_run(self):
         disabled = {**self.setting, "enabled": False}
-        self.check({"state": "running", "started_at": self.at}, "claimed", setting=disabled)
+        self.check(
+            {"state": "running", "started_at": self.at},
+            "claimed",
+            setting=disabled,
+        )
         self.check(
             {"state": "running", "started_at": self.at - timedelta(hours=1)},
             "review_needed",
@@ -50,7 +65,12 @@ class ScheduleWatchdog(unittest.TestCase):
         self.check(row, "retry_due")
 
     def test_old_slot_paused_and_exhausted_retries(self):
-        row = {"state": "retry", "finished_at": self.at - timedelta(hours=1), "attempts": 1, "slot": self.at}
+        row = {
+            "state": "retry",
+            "finished_at": self.at - timedelta(hours=1),
+            "attempts": 1,
+            "slot": self.at,
+        }
         self.check(row, "retry_not_current", current=False)
         self.check(row, "retry_not_current", setting={**self.setting, "enabled": False})
         self.check({**row, "slot": self.at - timedelta(minutes=5)}, "retry_not_current")
