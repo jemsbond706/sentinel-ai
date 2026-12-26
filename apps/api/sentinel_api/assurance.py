@@ -17,11 +17,12 @@ from statistics import median
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from . import detections, documents, scope, scope_policy
+from .assurance_queue import queue_page
 from .auth import BoundedBodyRoute, no_cache
 from .common import Strict, Text, database, fail, log, now, one, person
 from .inventory import Member
@@ -147,6 +148,24 @@ def overview(member: Member) -> dict:
         }  # fmt: skip
 
     return database(work)
+
+
+@router.get("/queue")
+def assessment_queue(
+    member: Member,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    size: Annotated[int, Query(ge=1, le=50)] = 12,
+    risk: Literal["all", "critical", "high", "medium", "low"] = "all",
+    state: Literal[
+        "all", "not_met", "outdated", "retest_due", "partly", "waiting_approval"
+    ] = "all",
+    q: Annotated[str, Query(max_length=150)] = "",
+) -> dict:
+    return database(
+        lambda c: queue_page(
+            records(c, member.org_id), now().date(), page, size, risk, state, q
+        )
+    )
 
 
 def standard_of(key: str) -> dict:

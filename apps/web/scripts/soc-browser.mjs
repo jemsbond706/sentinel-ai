@@ -128,6 +128,28 @@ test("a rule is written, replayed on samples and counted; without a sample a rat
   await context.close();
 });
 
+test("assessment priority queue pages, filters and opens a control", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/assurance?ws=red");
+  await page.route("**/api/nz/assurance/queue?*", async (route) => {
+    const p = new URL(route.request().url()).searchParams, n = Number(p.get("page"));
+    const empty = p.get("risk") === "low";
+    const row = { id: String(n), standard: "owasp-top10", control_id: "A01", subject: `Queue fixture ${n}`, asset: null, owner: null, standing: "not_met", risk: "critical", deadline: null, overdue: false };
+    await route.fulfill({ json: { items: empty ? [] : [row], total: empty ? 0 : 7, page: empty ? 1 : n, pages: empty ? 1 : 2 } });
+  });
+  await page.getByRole("tab", { name: "Ustuvor ishlar" }).click();
+  await page.getByText("Queue fixture 1").waitFor();
+  await page.getByLabel("Risk", { exact: true }).selectOption("low");
+  await page.getByText("1/1 · Jami 0").waitFor();
+  await page.getByLabel("Risk", { exact: true }).selectOption("all");
+  await page.getByText("Queue fixture 1").waitFor();
+  await page.getByRole("button", { name: "Keyingi sahifa" }).click();
+  await page.getByText("Queue fixture 2").waitFor();
+  await page.getByRole("button", { name: "owasp-top10 · A01" }).click();
+  await page.getByRole("dialog").getByText("Broken Access Control").first().waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
 test("one screen at 100%: nothing scrolls outside, nothing is asked twice", { skip }, async () => {
   for (const [width, height] of [[1366, 768], [1920, 1080]]) for (const path of ["/uz/status", "/uz/blue", "/uz/red", "/uz/ai", "/uz/datacenter?ws=system", "/uz/twin", "/uz/exercises", "/uz/schedule", "/uz/alert-groups?ws=blue"]) {
     const { page, context, asked, problems } = await open(path, { width, height });
