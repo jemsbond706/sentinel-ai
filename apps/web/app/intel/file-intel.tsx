@@ -1,6 +1,7 @@
 import type { Locale } from "../messages";
 import { reviewAnalysis } from "../malware-actions";
 import { sayPurple } from "./words-purple";
+import { conclusiveModelReview } from "./review-presentation";
 
 /** The File Intelligence part of a malware report. Rendered on the server; every value is shown as text. */
 export type Intel = {
@@ -93,25 +94,27 @@ function DeepView({ deep, p }: { deep: Deep; p: (k: string) => string }) {
 
 function ReviewView({ review, p, action }: { review?: AiReview; p: (k: string) => string; action: () => Promise<void> }) {
   const r = review;
+  const conclusive = conclusiveModelReview(r);
+  const legacyInsufficient = r?.engine === "model" && !conclusive;
   return <div id="fi-review">
     <h3>{p("ai_review")}</h3>
     <p className="muted small">{p("ai_review_note")}</p>
     <form action={action}><button className="btn small" type="submit">{r ? p("ai_review_again") : p("ai_review_run")}</button></form>
     {r && <>
-      <p><span className={`chip ${r.engine === "model" ? "is-info" : ""}`}>{r.engine === "model" ? `${p("by_model")}: ${r.model ?? "—"}` : p("by_rules_only")}</span>
-        {r.fallback_reason && <span className="muted small"> · {p("fallback")}: {p(`why_${r.fallback_reason}`)}</span>}
+      <p><span className={`chip ${conclusive ? "is-info" : ""}`}>{conclusive ? `${p("by_model")}: ${r.model ?? "—"}` : p("by_rules_only")}</span>
+        {(r.fallback_reason || legacyInsufficient) && <span className="muted small"> · {p("fallback")}: {p(legacyInsufficient ? "why_insufficient_evidence" : `why_${r.fallback_reason}`)}</span>}
         <span className="muted small"> · {p("evidence_sent")}: {r.evidence_sent}</span></p>
-      {r.engine === "model" && r.enough === false && <p className="muted">{p("model_not_enough")}</p>}
-      {r.engine === "model" && <dl className="mw-iocs">
+      {(legacyInsufficient || r.fallback_reason === "insufficient_evidence") && <p className="muted">{p("model_not_enough")}</p>}
+      {conclusive && <dl className="mw-iocs">
         <div><dt>{p("risk")}</dt><dd>{p(`risk_${r.risk}`)} <span className="muted small">({p("model_opinion")}; {p("rules_verdict")}: {r.rules_verdict ?? "—"})</span> · {p("priority")}: {r.priority?.toUpperCase()} · {p("confidence")}: {p(`conf_${r.confidence}`)}</dd></div>
         <div><dt>{p("purpose")}</dt><dd>{(r.purposes ?? []).map((x) => p(`purpose_${x}`)).join(", ") || "—"}</dd></div>
         <div><dt>{p("risky_indicators")}</dt><dd><code>{(r.risky ?? []).join(", ") || "—"}</code></dd></div>
         <div><dt>{p("data_kinds")}</dt><dd>{(r.data_kinds ?? []).map((x) => p(`data_${x}`)).join(", ") || "—"}</dd></div>
-        <div><dt>{p("external_comm")}</dt><dd>{r.external_communication ? `${p("ok")} — ${(r.network_evidence ?? []).map((e) => e.id).join(", ")}` : p("no")}</dd></div>
+        <div><dt>{p("external_comm")}</dt><dd>{r.external_communication ? `${p("ok")} — ${(r.network_evidence ?? []).map((e) => e.id).join(", ")}` : p("comm_not_established")}</dd></div>
         <div><dt>{p("unknowns")}</dt><dd>{(r.unknowns ?? []).map((x) => p(`unknown_${x}`)).join(", ") || "—"}</dd></div>
       </dl>}
-      {r.evidence.length > 0 && <ul className="small">{r.evidence.map((e) => <li key={e.id}><code>{e.id}</code> · {e.code}: <code>{e.item}</code></li>)}</ul>}
-      {r.advice && r.advice.length > 0 && <ul>{r.advice.map((a) => <li key={a.code}>{a.text ?? p(`advice_${a.code}`)}</li>)}</ul>}
+      {conclusive && r.evidence.length > 0 && <ul className="small">{r.evidence.map((e) => <li key={e.id}><code>{e.id}</code> · {e.code}: <code>{e.item}</code></li>)}</ul>}
+      {conclusive && r.advice && r.advice.length > 0 && <ul>{r.advice.map((a) => <li key={a.code}>{a.text ?? p(`advice_${a.code}`)}</li>)}</ul>}
       <p className="muted small"><b>{p(`transfer_${r.transfer.status}`)}</b> — {p("transfer_note")}</p>
     </>}
   </div>;
