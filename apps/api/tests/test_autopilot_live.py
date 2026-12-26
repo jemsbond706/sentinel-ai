@@ -610,7 +610,10 @@ class Autopilot(unittest.TestCase):
             c.execute("INSERT INTO job_runs (org_id, key, slot, state, started_at) VALUES (%s, 'correlate', now(), 'running', now() - interval '1 hour')", (self.org,))  # fmt: skip
             other_slot = c.execute("INSERT INTO job_runs (org_id, key, slot, state, started_at) VALUES (%s, 'forecast', now(), 'running', now() - interval '1 hour') RETURNING slot", (self.other,)).fetchone()["slot"]  # fmt: skip
         try:
-            jobs = {j["key"]: j for j in self.call(self.admin, "GET", "/schedule").json()["jobs"]}
+            jobs = {
+                j["key"]: j
+                for j in self.call(self.admin, "GET", "/schedule").json()["jobs"]
+            }
             self.assertEqual(jobs["correlate"]["watchdog"]["status"], "review_needed")
             self.assertEqual(jobs["forecast"]["watchdog"]["status"], "no_history")
             self.assertEqual(jobs["correlate"]["last"]["state"], "running")
