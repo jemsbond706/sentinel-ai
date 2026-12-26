@@ -61,3 +61,18 @@ SNMPv3, Modbus TCP, Redfish, NUT (GPL-2.0+, faqat protokoli o‘qiladi), Prometh
 ## Interfeys kutubxonasi
 
 `three` 0.188.0 (MIT) — 3D ko‘rinish. 3D ochilgandagina yuklanadi.
+
+## Purple Team Labs (oflayn, sintetik)
+
+Batafsil: [PURPLE_TEAM_LABS.md](PURPLE_TEAM_LABS.md).
+
+| Manba yoki vosita | Modul | Holat |
+| --- | --- | --- |
+| Suricata EVE (alert, flow, dns, http, tls) | `telemetry.py` | Sintetik sinovdan o'tgan |
+| Wazuh alerts.json | `telemetry.py` | Sintetik sinovdan o'tgan |
+| auditd (SYSCALL, EXECVE, PATH, CWD, PROCTITLE) | `telemetry.py` | Sintetik sinovdan o'tgan |
+| Sysmon (1, 3, 11, 13) | `telemetry.py` | Sintetik sinovdan o'tgan |
+| Wazuh XML va Suricata qoidalari | `rule_formats.py` | Haqiqiy tekshiruv kerak (oflayn qism-to'plam) |
+| Sigma → Splunk/Elastic/OpenSearch | sigma-cli | Kutilmoqda (aylantirilmagan deb ko'rsatiladi) |
+| Nmap XML, Caldera, Metasploit hisobotlari | `lab_imports.py` | Sintetik sinovdan o'tgan, faqat import |
+| Jonli Wazuh API, jonli Suricata boshqaruvi | — | Mavjud emas (ataylab) |

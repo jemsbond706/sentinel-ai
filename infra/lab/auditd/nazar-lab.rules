@@ -1,0 +1,12 @@
+## Nazar Purple Team lab: audit rules for the isolated Ubuntu web server (lab-web-01).
+## Install by hand on the lab host only:  sudo cp nazar-lab.rules /etc/audit/rules.d/ && sudo augenrules --load
+## They only record; they block nothing. The keys match the Wazuh and Sigma lab rules.
+
+# A program started by the web server account (www-data, uid 33).
+-a always,exit -F arch=b64 -S execve -F euid=33 -k nazar_web_exec
+-a always,exit -F arch=b32 -S execve -F euid=33 -k nazar_web_exec
+
+# Scheduled tasks written or changed.
+-w /etc/cron.d/ -p wa -k nazar_cron
+-w /etc/crontab -p wa -k nazar_cron
+-w /var/spool/cron/crontabs/ -p wa -k nazar_cron

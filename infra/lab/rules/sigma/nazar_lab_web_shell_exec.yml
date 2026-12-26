@@ -1,0 +1,23 @@
+title: Shell started by the web server account
+id: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0102
+status: test
+description: A shell process whose effective user is www-data (uid 33) on the lab web server.
+author: NAZAR
+date: 2026-12-26
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+      - /sh
+      - /dash
+      - /bash
+    audit.euid: '33'
+  condition: selection
+falsepositives:
+  - Web applications that legitimately call a shell
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.004

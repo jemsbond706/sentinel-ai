@@ -258,3 +258,6 @@ next-env.d.ts
 # Offline GeoIP database for the attack map (scripts/download-geoip.sh); licensed data, not committed.
 data/geoip/*.mmdb
 data/geoip/*.mmdb.gz
+
+# Synthetic lab fixtures are test data, not private logs
+!infra/lab/fixtures/**/*.log

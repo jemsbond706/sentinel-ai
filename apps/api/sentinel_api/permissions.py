@@ -194,6 +194,29 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/detections.*", "siem", "view"),
     ("POST", r"/detections/(validate|\{[^/]*\}/test)", "siem", "execute"),
     (".*", r"/detections.*", "automation", "configure"),
+    # Detection Engineering Center: reading is SIEM work, writing rules is automation configuration, and
+    # publishing needs the approval right (and, in the code, a different person and a passed regression).
+    ("GET", r"/rule-center/(export|rules/\{[^/]*\}/download)", "siem", "export"),
+    ("GET", r"/rule-center.*", "siem", "view"),
+    ("POST", r"/rule-center/(validate|rules/\{[^/]*\}/test)", "siem", "execute"),
+    ("POST", r"/rule-center/rules/\{[^/]*\}/approve", "automation", "approve"),
+    (".*", r"/rule-center.*", "automation", "configure"),
+    # Purple Team Labs: offline replays of synthetic scenarios; Red Team reports come in as imports only.
+    (
+        "GET",
+        r"/purple-lab/(runs/\{[^/]*\}/report|imports/\{[^/]*\}/events\.csv)",
+        "siem",
+        "export",
+    ),
+    ("GET", r"/purple-lab.*", "siem", "view"),
+    ("POST", r"/purple-lab/scenarios/\{[^/]*\}/runs", "siem", "execute"),
+    ("POST", r"/purple-lab/runs/\{[^/]*\}/drafts", "automation", "configure"),
+    ("POST", r"/purple-lab/imports", "redteam", "import"),
+    # IOC catalogue
+    ("GET", r"/ioc-catalog/export\.stix\.json", "siem", "export"),
+    ("GET", r"/ioc-catalog.*", "siem", "view"),
+    ("DELETE", r"/ioc-catalog/.*", "incidents", "delete"),
+    (".*", r"/ioc-catalog.*", "incidents", "edit"),
     ("GET", r"/purple/red", "vulnerabilities", "view"),
     ("GET", r"/purple/blue", "siem", "view"),
     ("GET", r"/replay", "siem", "view"),
