@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { allWords } from "../app/intel/words.ts";
+import { hall, rackDeviceState, rackCounts } from "../app/viz/scenes.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const views = readdirSync(new URL("../app/intel", import.meta.url)).filter((f) => f.endsWith(".tsx")).map((f) => read(`../app/intel/${f}`)).join("\n");
@@ -59,4 +60,40 @@ test("score inputs, scenarios and device kinds have their own words", () => {
   for (const [, key] of inputs.matchAll(/"(\w+)": (?:up|len|n\b|logs|protected|good|timely|points|\[)/g)) known(`i_${key}`);
   for (const [, key] of read("../app/intel/twin.tsx").match(/const SCENARIOS = \[(.*)\]/)[1].matchAll(/"(\w+)"/g)) known(`sc_${key === "maintenance" ? "planned" : key}`);
   for (const key of ["server", "vm", "switch", "router", "firewall", "other"]) assert.ok(!/nosozlig|o‘chish|uzilish/.test(allWords[key]), key);
+});
+
+const snapshot = "2026-12-26T06:00:00Z";
+const sample = (reachable, hoursAgo) => ({ reachable, observed_at: new Date(Date.parse(snapshot) - hoursAgo * 3600000).toISOString() });
+test("rack display uses the server snapshot and passport 24-hour boundary", () => {
+  assert.equal(rackDeviceState(sample(true, 0), snapshot), "up");
+  assert.equal(rackDeviceState({ reachable: true, observed_at: "2026-12-25T11:00:00+05:00" }, snapshot), "up");
+  assert.equal(rackDeviceState(sample(false, 24), snapshot), "down");
+  for (const reachable of [true, false]) assert.equal(rackDeviceState(sample(reachable, 24.00001), snapshot), "stale");
+  for (const item of [{ reachable: true, observed_at: null }, { reachable: false, observed_at: "invalid" }, sample(null, 1), sample(true, -1)]) assert.equal(rackDeviceState(item, snapshot), "unknown");
+  assert.equal(rackDeviceState(sample(true, 1), null), "unknown");
+  assert.equal(rackDeviceState(sample(false, 1), "invalid"), "unknown");
+});
+test("rack counts distinguish no current evidence from a measured zero", () => {
+  assert.deepEqual(rackCounts([], snapshot), { up: null, down: null, stale: 0, unknown: 0 });
+  assert.deepEqual(rackCounts([sample(true, 30), sample(false, 30), sample(null, 0)], snapshot), { up: null, down: null, stale: 2, unknown: 1 });
+  assert.deepEqual(rackCounts([sample(true, 1), sample(false, 30)], snapshot), { up: 1, down: 0, stale: 1, unknown: 0 });
+  assert.deepEqual(rackCounts([sample(false, 1), sample(false, 30)], snapshot), { up: 0, down: 1, stale: 1, unknown: 0 });
+});
+test("rack 3D tones show stale and unknown distinctly and do not conceal stale devices", () => {
+  const cases = [[sample(true, 1), "good", "up", undefined], [sample(false, 1), "bad", "down", "bad"], [sample(true, 30), "warn", "stale", "warn"], [sample(false, 30), "warn", "stale", "warn"], [sample(null, 1), "mute", "unknown", "mute"]];
+  for (const [q, tone, state, rackTone] of cases) {
+    const d = { at: snapshot, rooms: [{ id: "room", name: "Synthetic room" }], racks: [{ id: "rack", room_id: "room", name: "Synthetic rack", units: 42, items: [{ ...q, asset_id: "asset", name: "Fixture", position: 1, height: 1 }] }], equipment: [] };
+    const scene = hall(d, null, { device: (s) => s, kind: (k, s) => `${k}: ${s}` });
+    assert.equal(scene.bodies.find((b) => b.id === "rack:rack").tone, rackTone);
+    const device = scene.bodies.find((b) => b.id === "asset");
+    assert.equal(device.tone, tone);
+    assert.equal(device.note, `U1. ${state}`);
+    assert.equal(device.quiet, state === "up");
+  }
+});
+test("rack four status labels are available in all supported languages", () => {
+  for (const key of ["up", "down", "stale", "unknown", "as_of"]) {
+    known(key);
+    assert.equal(allWords[key].split("|").filter((s) => s.trim()).length, 3);
+  }
 });

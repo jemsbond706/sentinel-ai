@@ -29,14 +29,34 @@ export function bars(rows: { a: string; b: string; v: number }[], color: (b: str
   };
 }
 
+type RackSample = { reachable: boolean | null; observed_at: string | null };
+export type RackDeviceState = "up" | "down" | "stale" | "unknown";
+// Same 24-hour snapshot policy as passport.FRESH_HOURS; do not infer status from old or missing data.
+const RACK_FRESH_MS = 24 * 60 * 60 * 1000;
+const sampleTime = (value: string | null) => typeof value === "string" ? Date.parse(value) : NaN;
+export function rackDeviceState(sample: RackSample, snapshot: string | null): RackDeviceState {
+  const age = sampleTime(snapshot) - sampleTime(sample.observed_at);
+  if (!Number.isFinite(age) || age < 0 || typeof sample.reachable !== "boolean") return "unknown";
+  return age > RACK_FRESH_MS ? "stale" : sample.reachable ? "up" : "down";
+}
+
+export function rackCounts(items: RackSample[], snapshot: string | null) {
+  const counts = { up: 0, down: 0, stale: 0, unknown: 0 };
+  for (const item of items) counts[rackDeviceState(item, snapshot)]++;
+  const known = counts.up + counts.down > 0;
+  // Zero offline is evidence only when at least one current device status is known.
+  return { ...counts, up: known ? counts.up : null, down: known ? counts.down : null };
+}
+
 export type HallData = {
-  rooms: { id: string; name: string }[]; racks: { id: string; room_id: string; name: string; units: number; items: { asset_id: string; name: string; position: number; height: number; reachable: boolean | null }[] }[];
+  at: string | null;
+  rooms: { id: string; name: string }[]; racks: { id: string; room_id: string; name: string; units: number; items: ({ asset_id: string; name: string; position: number; height: number } & RackSample)[] }[];
   equipment: { id: string; room_id: string; rack_id: string | null; name: string; kind: string; state: string; section: string }[];
 };
 export const toneOf = (state: string): Tone3 => state === "critical" ? "bad" : state === "high" ? "warn" : state === "good" ? "good" : "mute";
 const PLACE = ["utility", "ats", "generator", "ups", "pdu", "chiller", "crac"];
 /** A room with its racks in rows and every device at its real unit; power stands on the left, cooling on the right. */
-export function hall(d: HallData, room: string | null, note: { device: (up: boolean | null) => string; kind: (kind: string, state: string) => string }): { bodies: Body[]; wires: Wire[]; floors: Floor[] } {
+export function hall(d: HallData, room: string | null, note: { device: (state: RackDeviceState) => string; kind: (kind: string, state: string) => string }): { bodies: Body[]; wires: Wire[]; floors: Floor[] } {
   const bodies: Body[] = [], floors: Floor[] = [], U = 0.0445, PER = 8;
   let shift = 0;
   for (const r of d.rooms.filter((x) => !room || x.id === room)) {
@@ -46,9 +66,13 @@ export function hall(d: HallData, room: string | null, note: { device: (up: bool
     floors.push({ x: shift + wide / 2, z: 0, w: wide, d: deep, label: r.name });
     racks.forEach((rack, i) => {
       const x = shift + 2.9 + (i % PER) * 0.8, z = (Math.floor(i / PER) - (rows - 1) / 2) * 2.4, inside = d.equipment.filter((e) => e.rack_id === rack.id), worst = inside.map((e) => toneOf(e.state));
-      const down = rack.items.some((q) => q.reachable === false);
-      bodies.push({ id: `rack:${rack.id}`, label: rack.name, x, z, y: 0, w: 0.62, d: 1.05, h: rack.units * U + 0.1, shell: true, tone: worst.includes("bad") || down ? "bad" : worst.includes("warn") ? "warn" : undefined, loud: true });
-      for (const q of rack.items) bodies.push({ id: q.asset_id, label: q.name, x, z, y: 0.05 + (q.position - 1) * U, w: 0.52, d: 0.9, h: q.height * U * 0.88, tone: q.reachable === null ? "mute" : q.reachable ? "good" : "bad", note: `U${q.position}. ${note.device(q.reachable)}`, quiet: q.reachable !== false });
+      const counts = rackCounts(rack.items, d.at);
+      bodies.push({ id: `rack:${rack.id}`, label: rack.name, x, z, y: 0, w: 0.62, d: 1.05, h: rack.units * U + 0.1, shell: true, tone: worst.includes("bad") || (counts.down ?? 0) > 0 ? "bad" : worst.includes("warn") || counts.stale > 0 ? "warn" : counts.unknown > 0 ? "mute" : undefined, loud: true });
+      for (const q of rack.items) {
+        const state = rackDeviceState(q, d.at);
+        const tone = state === "up" ? "good" : state === "down" ? "bad" : state === "stale" ? "warn" : "mute";
+        bodies.push({ id: q.asset_id, label: q.name, x, z, y: 0.05 + (q.position - 1) * U, w: 0.52, d: 0.9, h: q.height * U * 0.88, tone, note: `U${q.position}. ${note.device(state)}`, quiet: state === "up" });
+      }
       inside.forEach((e, n) => bodies.push({ id: e.id, label: e.name, x: x + (n % 2 ? 0.27 : -0.27), z: z + 0.42, y: 0.1, w: 0.05, d: 0.05, h: rack.units * U * 0.9, tone: toneOf(e.state), note: note.kind(e.kind, e.state), quiet: toneOf(e.state) === "good" }));
     });
     const side = (list: typeof free, x: number) => list.forEach((e, i) => bodies.push({ id: e.id, label: e.name, x, z: (i - (list.length - 1) / 2) * 1.1, y: 0, w: 0.9, d: 0.8, h: e.kind.endsWith("sensor") ? 0.25 : 1.3, tone: toneOf(e.state), note: note.kind(e.kind, e.state) }));
