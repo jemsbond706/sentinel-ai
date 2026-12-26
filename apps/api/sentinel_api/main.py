@@ -73,6 +73,7 @@ from . import (
     healing,
     insight,
     ioc_catalog,
+    file_ai,
     investigate,
     mfa,
     passport,
@@ -165,7 +166,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa, rule_center, purple_lab, ioc_catalog):  # fmt: skip
+for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa, rule_center, purple_lab, ioc_catalog, file_ai):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 app.include_router(assurance.exercises)

@@ -1,0 +1,5 @@
+<?php
+// NAZAR synthetic sample: inert text for rule regression. It is never executed and does nothing.
+// Looks like a web shell to a detection rule, but the command below is only an echo of a marker.
+$cmd = "id; echo NAZAR-LAB-MARKER";
+// system($cmd);   <- deliberately commented out: the sample has no working code path

@@ -21,6 +21,8 @@ import hashlib
 import re
 import struct
 
+from . import file_deep
+
 MIME = {
     "pe": "application/vnd.microsoft.portable-executable", "elf": "application/x-elf", "macho": "application/x-mach-binary",
     "pdf": "application/pdf", "zip": "application/zip", "rar": "application/vnd.rar", "7z": "application/x-7z-compressed",
@@ -41,6 +43,7 @@ INDICATORS = {
     "elf_suspicious": (20, "T1027.002"),
     "config_change": (15, "T1543.002"),
     "yara_match": (40, ""),
+    **file_deep.INDICATORS,
 }
 
 EXFIL = [
@@ -108,6 +111,7 @@ CONFIG = [
     ("ssh_keys", re.compile(r"authorized_keys", re.I)),
 ]
 ADVICE = {
+    **file_deep.ADVICE,
     "exfil_capability": "Look in proxy, firewall and DNS logs for connections from the host to the destinations listed; block them if not expected.",
     "collection_capability": "Check whether the files the sample reads exist on the host and rotate any credentials found there.",
     "email_auth_failed": "Treat the message as spoofed until the sender's domain is confirmed; report it to the mail administrators.",
@@ -330,6 +334,10 @@ def enrich(result: dict, data: bytes, name: str, detect) -> None:
     intel["system_impact"] = config
     intel["embedded"] = {"macros": len(result.get("macros") or []), "decoded_scripts": len(result.get("decoded") or []),
                          "archive_entries": len((result.get("archive") or {}).get("names") or [])}  # fmt: skip
+    try:
+        intel["deep"] = file_deep.deepen(result, data, real, indicators)
+    except Exception:  # noqa: BLE001 - the deeper reading is extra; the base report must still be returned
+        intel["deep"] = {"status": "error"}
     result["intel"] = intel
 
 

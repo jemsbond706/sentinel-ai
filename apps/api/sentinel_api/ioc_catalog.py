@@ -93,7 +93,32 @@ class Bundle(Strict):
     synthetic: bool = False
 
 
+def own_incident(c, org_id, incident_id) -> None:
+    """An IOC may point only at an incident of the same organization."""
+    if incident_id is not None and not c.execute("SELECT 1 FROM incidents WHERE org_id = %s AND id = %s", (org_id, incident_id)).fetchone():  # fmt: skip
+        raise fail(422, "incident_not_found")
+
+
+def local_matches(connection, org_id, result: dict) -> list[dict]:
+    """Catalogue entries the analysed file names or is. `connection` gives tuple rows (malware.analyze)."""
+    f, iocs = result["file"], result.get("iocs") or {}
+    wanted = [("sha256", f["sha256"]), ("sha1", f["sha1"]), ("md5", f["md5"])]
+    for kind, key in (("ip", "ips"), ("domain", "domains"), ("url", "urls")):
+        wanted += [(kind, str(v).lower()) for v in (iocs.get(key) or [])[:50]]
+    if not wanted:
+        return []
+    rows = connection.execute(
+        """SELECT id, type, value, confidence, incident_id, synthetic FROM ioc_catalog
+           WHERE org_id = %s AND (expires_at IS NULL OR expires_at > now())
+             AND (type, lower(value)) IN (SELECT * FROM unnest(%s::text[], %s::text[]))
+           ORDER BY type, value LIMIT 50""",
+        (org_id, [k for k, _ in wanted], [v for _, v in wanted]),
+    ).fetchall()
+    return [{"id": str(r[0]), "type": r[1], "value": r[2], "confidence": r[3], "incident_id": str(r[4]) if r[4] else None, "synthetic": r[5]} for r in rows]  # fmt: skip
+
+
 def upsert(c, member, ioc: Ioc) -> tuple[str, bool]:
+    own_incident(c, member.org_id, ioc.incident_id)
     try:
         value = normalized(ioc.type, ioc.value)
     except ValueError as error:
@@ -151,6 +176,8 @@ def edit(ioc_id: UUID, payload: Edit, member: Member) -> dict:
         raise fail(422, "nothing_to_change")
 
     def work(c):
+        if "incident_id" in fields:
+            own_incident(c, member.org_id, fields["incident_id"])
         sets = ", ".join(f"{k} = %s" for k in fields)
         row = c.execute(f"UPDATE ioc_catalog SET {sets}, updated_at = now() WHERE org_id = %s AND id = %s RETURNING id", (*fields.values(), member.org_id, ioc_id)).fetchone()  # fmt: skip
         if not row:

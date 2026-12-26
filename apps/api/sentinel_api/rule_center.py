@@ -309,32 +309,14 @@ def diff(
 
 def regression(rule: dict, body: str) -> dict:
     """The rule added to every lab scenario's pack, compared with the pack without it. Passed: it matched at least one
-    attacker record and no benign one. For YARA the scenario records are scanned as text."""
+    attacker record and no benign one. YARA goes over the inert sample corpus instead (`yara_regression`)."""
     got = rule_formats.check(rule["format"], body)
     if not got.ok:
-        return {"passed": False, "reason": "invalid", "scenarios": []}
+        return {"passed": False, "reason": "invalid", "tp": 0, "fp": 0, "scenarios": []}
+    if rule["format"] == "yara":
+        return yara_regression(got)
     out = []
     for key, s in purple_engine.scenarios().items():
-        if rule["format"] == "yara":
-            if got.unsupported:
-                out.append(
-                    {
-                        "scenario": key,
-                        "tp": 0,
-                        "fp": 0,
-                        "note": "unsupported YARA features",
-                    }
-                )
-                continue
-            tp = fp = 0
-            for item in s["telemetry"]:
-                hit = rule_formats.yara_scan(
-                    got.parsed, purple_engine.record_text(item).encode()
-                )["matched"]
-                tp += hit and item["bad"]
-                fp += hit and not item["bad"]
-            out.append({"scenario": key, "tp": int(tp), "fp": int(fp)})
-            continue
         res = purple_engine.run(
             s,
             [
@@ -351,6 +333,23 @@ def regression(rule: dict, body: str) -> dict:
                     "stages": sorted({r["stage"] for r in mine if r["stage"]})})  # fmt: skip
     tp, fp = sum(x["tp"] for x in out), sum(x["fp"] for x in out)
     return {"passed": tp > 0 and fp == 0, "tp": tp, "fp": fp, "scenarios": out, "reason": None if tp > 0 and fp == 0 else "false_positive" if fp else "no_match"}  # fmt: skip
+
+
+def yara_regression(got) -> dict:
+    """YARA runs over the inert sample corpus: passed when it matches an attack-labelled sample and no benign one."""
+    if got.unsupported:
+        return {"passed": False, "reason": "unsupported", "tp": 0, "fp": 0, "scenarios": [], "unsupported": got.unsupported}  # fmt: skip
+    corpus = purple_engine.yara_corpus()
+    samples = []
+    for sample in corpus["samples"]:
+        hit = rule_formats.yara_scan(got.parsed, sample["data"])["matched"]
+        samples.append(
+            {"file": sample["file"], "label": sample["label"], "matched": hit}
+        )
+    tp = sum(1 for x in samples if x["matched"] and x["label"] == "attack")
+    fp = sum(1 for x in samples if x["matched"] and x["label"] != "attack")
+    return {"passed": tp > 0 and fp == 0, "tp": tp, "fp": fp, "reason": None if tp > 0 and fp == 0 else "false_positive" if fp else "no_match",
+            "scenarios": [{"scenario": corpus["id"], "tp": tp, "fp": fp, "samples": samples}], "corpus_version": corpus["version"]}  # fmt: skip
 
 
 @router.post("/rules/{rule_id}/test")
