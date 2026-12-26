@@ -24,7 +24,7 @@ from .cache import cached
 from .board_templates import TEMPLATES, WORKSPACES, template
 from .datasets import Aggregate, Filter, Metric, TimeRange
 from .inventory import Member, Membership
-from .storage import connect_postgres
+from .storage import carried, connect_postgres
 
 
 class BoardRoute(BoundedBodyRoute):
@@ -468,14 +468,14 @@ def fresh_panel(member: Membership, panel: Panel, view: View) -> dict:
         time = TimeRange(start=now - timedelta(days=399), end=now)
     if panel.viz == "table":
         got = datasets.search(
-            member, datasets.Query(dataset=panel.dataset, query=panel.query, filters=view.filters, time=time),
+            member, datasets.Query(dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, real=True),
             panel.columns, panel.sort, not panel.ascending, view.size or panel.limit, view.page * (view.size or panel.limit), lenient=True,
         )  # fmt: skip
         return {"kind": "table", **got}
     got = datasets.aggregate(
         member,
         Aggregate(
-            dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, metric=panel.metric,
+            dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, real=True, metric=panel.metric,
             by=panel.by, over_time=panel.viz in OVER_TIME, limit=panel.limit, ascending=panel.ascending,
             compare=panel.viz == "stat" and not panel.all_time,
         ),
@@ -502,7 +502,9 @@ def draw(member: Membership, layout: list[dict], view: View) -> dict[str, dict]:
             return problem(error)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        return dict(zip([p["id"] for p in wanted], pool.map(one, wanted), strict=True))
+        return dict(
+            zip([p["id"] for p in wanted], pool.map(carried(one), wanted), strict=True)
+        )
 
 
 @router.post("/panels/query")

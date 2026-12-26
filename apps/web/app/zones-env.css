@@ -279,7 +279,7 @@ details.panel > summary h2 { display: inline; }
 .dot.tone-ok { background: var(--c-ok, #34d399); } .dot.tone-high { background: var(--c-high, #f59e0b); }
 .dot.tone-critical { background: var(--c-critical, #ef4444); } .dot.tone-muted { background: var(--c-muted, #8b8b95); }
 .df-grid { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .7rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
 .df-card { border: 1px solid var(--border); border-left: 3px solid var(--c-muted); border-radius: 8px; padding: .7rem .8rem; background: var(--bg-1); display: grid; gap: .3rem; align-content: start; }
 .df-card.status-healthy { border-left-color: var(--c-ok, #34d399); }
 .df-card.status-partial { border-left-color: var(--c-high, #f59e0b); }

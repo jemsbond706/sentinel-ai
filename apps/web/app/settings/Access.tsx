@@ -15,7 +15,7 @@ import { settingsCopy } from "./copy";
 
 type Matrix = Record<string, string[]>;
 type User = {
-  id: string; username: string; first_name: string; last_name: string; middle_name: string; email: string; phone: string; employee_id: string; position: string; mode: Mode; disabled: boolean; must_change_password: boolean;
+  id: string; username: string; first_name: string; last_name: string; middle_name: string; email: string; phone: string; employee_id: string; position: string; mode: Mode; auth_source: "local" | "ldap"; disabled: boolean; must_change_password: boolean;
   expires_at: string | null; session_minutes: number | null; platform_operator: boolean; role_key: string; custom_role_id: string | null; custom_role: string | null; scope: "organization" | "units"; units: string[]; modules: string[] | null; workspaces: string[] | null;
   allow_export: boolean; allow_ai: boolean; home_dashboard: string | null; sessions: number | null;
 };
@@ -86,7 +86,7 @@ function People({ locale, users, roles, units, act, onSecret }: { locale: Locale
     {open && <PersonForm key={open === "new" ? "new" : open.id} locale={locale} user={open === "new" ? null : open} self={open !== "new" && open.id === users.me} roles={roles} units={units} onClose={() => setOpen(null)} onSave={(body) => act(async () => {
       if (open === "new") {
         const made = await nz<{ username: string; one_time_password: string; approval: string | null }>("/iam/users", { body });
-        onSecret({ name: made.username, password: made.one_time_password }); setOpen(null);
+        if (made.one_time_password) onSecret({ name: made.username, password: made.one_time_password }); setOpen(null);
         return made.approval ? t.asked : undefined;
       }
       const got = await nz<{ approval: string | null }>(`/iam/users/${open.id}`, { method: "PUT", body }); setOpen(null);
@@ -97,7 +97,7 @@ function People({ locale, users, roles, units, act, onSecret }: { locale: Locale
       return <tr key={u.id}><td><b>{u.username}</b>{u.id === users.me && <small className="muted"> ({t.me})</small>}</td><td>{[u.last_name, u.first_name, u.middle_name].filter(Boolean).join(" ") || "—"}</td><td>{u.position || "—"}</td><td>{role(u)}</td><td>{m[u.mode].name}</td>
         <td>{u.scope === "organization" ? t.scopeAll : u.units.map((id) => units.find((x) => x.id === id)?.name).filter(Boolean).join(", ") || "—"}</td><td>{u.sessions ?? t.unknown}</td>
         <td><span className={`nz-status v-${u.disabled || expired ? "offline" : u.must_change_password ? "medium" : "online"}`}><i aria-hidden="true" />{u.disabled ? t.off : expired ? t.expired : u.must_change_password ? t.mustChange : t.active}</span></td>
-        <td>{users.can_manage && (!u.platform_operator || u.id === users.me) && <span className="nz-bar" style={{ margin: 0, flexWrap: "nowrap" }}><button type="button" className="btn small" onClick={() => setOpen(u)}>{t.edit}</button>{u.id !== users.me && <><button type="button" className="btn small" onClick={() => void act(async () => { const got = await nz<{ username: string; one_time_password: string }>(`/iam/users/${u.id}/reset-password`, { method: "POST" }); onSecret({ name: got.username, password: got.one_time_password }); })}>{t.reset}</button>
+        <td>{users.can_manage && (!u.platform_operator || u.id === users.me) && <span className="nz-bar" style={{ margin: 0, flexWrap: "nowrap" }}><button type="button" className="btn small" onClick={() => setOpen(u)}>{t.edit}</button>{u.id !== users.me && <><button type="button" className="btn small" disabled={u.auth_source === "ldap"} onClick={() => void act(async () => { const got = await nz<{ username: string; one_time_password: string }>(`/iam/users/${u.id}/reset-password`, { method: "POST" }); onSecret({ name: got.username, password: got.one_time_password }); })}>{t.reset}</button>
           <button type="button" className="btn small" disabled={u.sessions === 0} onClick={() => void act(async () => { await nz(`/iam/users/${u.id}/end-sessions`, { method: "POST" }); })}>{t.end}</button></>}</span>}</td></tr>;
     })}</tbody></table></div></>;
 }
@@ -120,7 +120,7 @@ function PersonForm({ locale, user, self, roles, units, onSave, onClose }: { loc
     const limited = f.getAll("modules").map(String), spaces = f.getAll("workspaces").map(String);
     setBusy(true);
     await onSave({
-      ...(user ? {} : { username: s("username") }), first_name: s("first"), last_name: s("last"), middle_name: s("middle"), email: s("email"), phone: s("phone"), employee_id: s("employee"), position: s("position"),
+      ...(user ? {} : { username: s("username") }), first_name: s("first"), last_name: s("last"), middle_name: s("middle"), email: s("email"), phone: s("phone"), employee_id: s("employee"), position: s("position"), auth_source: same ? user.auth_source : s("source") || "local",
       ...(role.startsWith("custom:") ? { role_key: null, custom_role_id: role.slice(7) } : { role_key: role }), mode: s("mode") || null, home_dashboard: s("home") || null,
       scope, units: scope === "units" ? f.getAll("units") : [], modules: same ? user.modules : limited.length ? limited : null, workspaces: same ? user.workspaces : spaces.length === workspaceIds.length ? null : spaces, allow_export: same ? user.allow_export : f.get("export") === "on", allow_ai: same ? user.allow_ai : f.get("ai") === "on",
       expires_at: same ? user.expires_at : s("expires") ? new Date(s("expires")).toISOString() : null, session_minutes: s("minutes") ? Number(s("minutes")) : null, disabled: same ? user.disabled : f.get("disabled") === "on",
@@ -142,7 +142,7 @@ function PersonForm({ locale, user, self, roles, units, onSave, onClose }: { loc
       <label className="nz-check"><input type="checkbox" name="export" disabled={self} defaultChecked={user?.allow_export ?? true} />{t.exportOk}</label><label className="nz-check"><input type="checkbox" name="ai" disabled={self} defaultChecked={user?.allow_ai ?? true} />{t.aiOk}</label>
       <fieldset className="wide"><legend>{t.workspaces}</legend><div className="nz-bar">{workspaceIds.map((x) => <label key={x} className="nz-check"><input type="checkbox" name="workspaces" value={x} defaultChecked={!user?.workspaces || user.workspaces.includes(x)} />{say(workspaces[x].name, locale)}</label>)}</div></fieldset>
       <details className="wide"><summary>{t.modules}</summary><p className="muted">{t.modulesHint}</p><div className="nz-bar">{roles.modules.filter((x) => chosen?.permissions[x]).map((x) => <label key={x} className="nz-check"><input type="checkbox" name="modules" value={x} disabled={self} defaultChecked={user?.modules?.includes(x) ?? false} />{t.modulesMap[x]}</label>)}</div></details></fieldset>
-    <fieldset className="nz-fieldset"><legend>{t.session}</legend><label>{t.expires}<input type="datetime-local" name="expires" disabled={self} defaultValue={local} /></label><label>{t.minutes}<input type="number" name="minutes" min={5} max={1440} placeholder="480" defaultValue={user?.session_minutes ?? ""} /></label>
+    <fieldset className="nz-fieldset"><legend>{t.session}</legend><label>{t.source}<select name="source" disabled={self} defaultValue={user?.auth_source ?? "local"}><option value="local">{t.sources.local}</option><option value="ldap">{t.sources.ldap}</option></select></label><label>{t.expires}<input type="datetime-local" name="expires" disabled={self} defaultValue={local} /></label><label>{t.minutes}<input type="number" name="minutes" min={5} max={1440} placeholder="480" defaultValue={user?.session_minutes ?? ""} /></label>
       <label className="nz-check"><input type="checkbox" name="disabled" disabled={self} defaultChecked={user?.disabled} />{t.disabled}</label></fieldset>
     <div className="nz-bar"><button className="btn small primary" disabled={busy}>{t.save}</button><button type="button" className="btn small" onClick={onClose}>{t.cancel}</button></div>
   </form>;

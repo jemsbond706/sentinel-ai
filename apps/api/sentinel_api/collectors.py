@@ -30,7 +30,7 @@ from .inventory import Admin, Member
 from .monitoring_worker import observe
 from .scope import load as load_scope
 from .scope import policy_view
-from .storage import connect_postgres
+from .storage import connect_postgres, narrow
 
 ENROLLMENT_PREFIX = "nze_"
 SECRET_PREFIX = "nzc_"
@@ -470,6 +470,7 @@ def current_agent(
         raise unavailable(error) from error
     if not row:
         raise HTTPException(401, "Collector secret required")
+    narrow(row[0])
     return Agent(org_id=row[0], id=row[1], name=row[2], interval_seconds=row[3])
 
 

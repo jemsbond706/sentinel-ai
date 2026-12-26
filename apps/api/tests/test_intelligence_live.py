@@ -19,7 +19,7 @@ from tests.test_live import LIVE
 if LIVE:
     from sentinel_api import accounts, coverage, engine, healing, mfa
     from sentinel_api.common import database
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 TABLES = ("connector_log", "connectors", "org_plugins", "org_indicators", "recovery_runs", "recovery_policy", "advice_state", "shift_handovers", "lessons", "calendar_items",
     "briefings", "evidence_log", "evidence_items", "investigation_notes", "investigations", "detection_history", "detection_rules", "score_weights", "score_history",

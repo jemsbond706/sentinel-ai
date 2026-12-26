@@ -1,7 +1,8 @@
 """Per-organization activity log: one JSON object per line in ``<ACTIVITY_LOG_DIR>/<org_id>.jsonl``.
 
-The file is the single source of truth. Deleting it (from the UI or from disk) removes every entry,
-and the next event starts a new file. Writes reopen the file each time, so a deleted file is never
+Nobody can wipe the traces from the UI: "clear" and the size limit set the file aside as an archive
+(``<org_id>.<time>.archive.jsonl``) and the next event starts a new one. The oldest archives go only when there are
+more than ``ACTIVITY_LOG_ARCHIVES`` of them. Writes reopen the file each time, so a file that was set aside is never
 written through a stale handle.
 
 What is logged: who did what, to which object, and the outcome. What is never logged: passwords,
@@ -64,9 +65,31 @@ def max_bytes() -> int:
     return min(max(megabytes, 1), 500) * 1024 * 1024
 
 
+def archives_kept() -> int:
+    try:
+        return min(max(int(os.getenv("ACTIVITY_LOG_ARCHIVES", "50")), 2), 1000)
+    except ValueError:
+        return 50
+
+
 def log_path(org_id: UUID) -> Path:
     # UUID() rejects anything that is not a UUID, so the name can never contain a path separator.
     return log_dir() / f"{UUID(str(org_id))}.jsonl"
+
+
+def archives(org_id: UUID) -> list[Path]:
+    """Oldest first, with the single copy that older versions kept."""
+    path = log_path(org_id)
+    before = path.with_suffix(".jsonl.1")
+    return ([before] if before.exists() else []) + sorted(path.parent.glob(f"{path.stem}.*.archive.jsonl"))  # fmt: skip
+
+
+def set_aside(path: Path) -> None:
+    """The caller holds the lock of the file, so exactly one process does this."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+    os.replace(path, path.with_name(f"{path.stem}.{stamp}.archive.jsonl"))
+    for old in archives(UUID(path.stem))[: -archives_kept()]:
+        old.unlink(missing_ok=True)
 
 
 def clean_details(details: dict | None) -> dict:
@@ -115,8 +138,10 @@ def write_event(
         with os.fdopen(fd, "a", encoding="utf-8") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             try:
-                if handle.tell() > max_bytes():
-                    os.replace(path, path.with_suffix(".jsonl.1"))
+                # Another process may have set this very file aside while we waited: then it only takes one line more.
+                current = os.fstat(handle.fileno()).st_ino == os.stat(path).st_ino
+                if handle.tell() > max_bytes() and current:
+                    set_aside(path)
                     fresh = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
                     with os.fdopen(fresh, "a", encoding="utf-8") as rotated:
                         rotated.write(line + "\n")
@@ -179,12 +204,18 @@ def read_events(
     category: str | None = None,
     query: str = "",
     can=None,
+    archived: bool = False,
 ) -> list[dict]:
-    """Newest first. Filters are applied to a window of recent lines (up to 5,000)."""
+    """Newest first. `archived`: the entries set aside by a clear or by the size limit. Filters are applied to a window of recent lines (up to 5,000)."""
     window = 5000 if (levels or category or query or can) else limit
     needle = query.casefold()
     events: list[dict] = []
-    for raw in reversed(tail_lines(log_path(org_id), window)):
+    lines: list = []
+    for path in reversed(archives(org_id)) if archived else [log_path(org_id)]:
+        lines = [*tail_lines(path, window - len(lines)), *lines]
+        if len(lines) >= window:
+            break
+    for raw in reversed(lines):
         try:
             entry = json.loads(raw)
         except json.JSONDecodeError:
@@ -208,25 +239,26 @@ def read_events(
 
 def stats(org_id: UUID) -> dict:
     path = log_path(org_id)
-    files = [path, path.with_suffix(".jsonl.1")]
-    sizes = [p.stat().st_size for p in files if p.exists()]
+    older = archives(org_id)
+    sizes = [p.stat().st_size for p in [path, *older] if p.exists()]
     return {
         "exists": path.exists(),
         "file": path.name,
         "bytes": sum(sizes),
-        "rotated": len(sizes) > 1,
+        "rotated": bool(older),
+        "archives": len(older),
         "max_bytes": max_bytes(),
     }
 
 
 def clear(org_id: UUID) -> int:
-    """Delete the log and its rotated copy. Returns the number of bytes removed."""
-    removed = 0
+    """Start a new log. The entries are set aside, not deleted. Returns the number of bytes set aside."""
     path = log_path(org_id)
-    for target in (path, path.with_suffix(".jsonl.1")):
-        try:
-            removed += target.stat().st_size
-            target.unlink()
-        except FileNotFoundError:
-            continue
-    return removed
+    try:
+        with open(path, "rb") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            size = os.fstat(handle.fileno()).st_size
+            set_aside(path)
+            return size
+    except FileNotFoundError:
+        return 0

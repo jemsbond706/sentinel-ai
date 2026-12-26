@@ -511,7 +511,7 @@ html[data-theme="cyberpunk"] ::-webkit-scrollbar-track { background: var(--bg-2)
 
 /* Scope Manager ------------------------------------------------------------ */
 .scope-rules { margin-top: .75rem; }
-.scope-list { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); margin-top: .6rem; }
+.scope-list { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); margin-top: .6rem; }
 .scope-card { display: grid; gap: .6rem; padding: .8rem; border: 1px solid var(--border); border-left: 3px solid var(--c-muted); border-radius: var(--radius); background: var(--bg-2); transition: border-color .2s, box-shadow .2s, transform .2s; }
 .scope-card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .scope-card.status-active { border-left-color: var(--c-healthy); }
@@ -635,7 +635,7 @@ html[data-theme="cyberpunk"] .roadmap-card:hover { box-shadow: 0 0 .9rem color-m
 .vuln-title { flex: 1 1 12rem; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
 .cvss { font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 .35rem; border-radius: 3px; background: var(--surface-2); }
 .vuln-body { padding: 0 .7rem .7rem; display: grid; gap: .6rem; }
-.playbook-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+.playbook-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
 .playbook-card { padding: .75rem .85rem; border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); transition: transform .2s, box-shadow .2s; }
 .playbook-card:hover { transform: translateY(-2px); }
 .playbook-card summary { cursor: pointer; display: grid; gap: .3rem; }
@@ -875,7 +875,7 @@ html[data-theme="enterprise-light"] .zone-ai { --zone: #6d28d9; }
 .direction .eyebrow { color: var(--zone); }
 .zone-sections { display: grid; gap: 1.1rem; }
 .zone-group h3 { margin: 0 0 .5rem; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--zone); }
-.section-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
+.section-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
 .section-cards > li { display: flex; }
 .section-card { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: start; padding: .85rem .9rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; text-decoration: none;
@@ -892,7 +892,7 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 /* What to connect: real state of each data source. */
 .connect-meter { height: .4rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: .3rem 0 .8rem; }
 .connect-meter i { display: block; height: 100%; background: var(--c-healthy); }
-.connect-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .55rem; }
+.connect-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .55rem; }
 .connect-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; align-items: start; padding: .7rem .75rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .connect-mark { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-weight: 800; font-size: .85rem; }
@@ -1051,7 +1051,7 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 .hero-steps a:hover { color: var(--zone, var(--accent)); text-decoration: underline; }
 
 /* Expert: sections as a compact list of links, the sidebar already names them. */
-.section-cards.compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .4rem; }
+.section-cards.compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .4rem; }
 .section-cards.compact .section-card { padding: .45rem .6rem; align-items: center; gap: .5rem; }
 .section-cards.compact .section-card-icon { width: 1.6rem; height: 1.6rem; }
 .section-cards.compact .section-card-text { display: none; }
@@ -1215,9 +1215,9 @@ a.section-card:hover, a.section-card:focus-visible { border-color: var(--zone); 
 /* ---------- Pentest Center ---------- */
 .pentest { --zone: #e0707e; }
 .pt-empty { margin: 0; }
-.pt-assets { border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem .7rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .25rem .8rem; }
+.pt-assets { border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem .7rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .25rem .8rem; }
 .pt-assets legend { padding: 0 .3rem; font-size: .8rem; color: var(--text-2); }
-.pt-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+.pt-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
 .pt-list > li { display: flex; }
 .pt-card { flex: 1; display: grid; gap: .3rem; align-content: start; padding: .85rem .95rem; border: 1px solid var(--border); border-left: 4px solid var(--st, var(--c-muted));
   border-radius: calc(var(--radius) * 1.5); background: var(--surface); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
@@ -1449,7 +1449,7 @@ table.ai-assets td { vertical-align: top; }
 /* ---------- Dashboard studio (user-built dashboards) ---------- */
 .studio-create { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; }
 .studio-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .6rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .studio-list-card { display: grid; gap: .2rem; padding: .8rem .9rem; border: 1px solid var(--border);
   border-radius: 10px; background: var(--bg-1); text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
 .studio-list-card:hover { border-color: var(--accent); transform: translateY(-2px); }

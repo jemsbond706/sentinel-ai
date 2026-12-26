@@ -61,4 +61,4 @@ Ichki tekshiruv, faqat lokal izolyatsiyalangan nusxada. Mustaqil pentest o‘rni
 
 Skanerlar (2026-12-25): `npm audit` 0; `pip-audit` 1 (Pillow, yuqorida); Trivy (CI) toza; Bandit SQL ogohlantirishlari qo‘lda ko‘rildi: so‘rovga faqat koddagi ustun va jadval nomlari qo‘shiladi, qiymatlar parametr.
 
-Qoldiq xavf: uslublarda `'unsafe-inline'` bor; tashkilotlar ajratilishi ilova so‘rovlarida, PostgreSQL RLS yo‘q; TLS Compose’da sozlanmagan.
+Qoldiq xavf: uslublarda `'unsafe-inline'` bor; PostgreSQL RLS, alohida hisoblar va HTTPS qo‘shildi, qolgan chegaralar [HARDENING.md](HARDENING.md) da.

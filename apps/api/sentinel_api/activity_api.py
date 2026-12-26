@@ -27,6 +27,7 @@ def list_events(
     level: LevelFilter = None,
     category: Annotated[str | None, Query(pattern=r"^[a-z]{2,20}$")] = None,
     q: Annotated[str, Query(max_length=120)] = "",
+    archived: bool = False,
 ):
     events = activity.read_events(
         member.org_id,
@@ -35,6 +36,7 @@ def list_events(
         category=category,
         query=q.strip(),
         can=member.can,
+        archived=archived,
     )
     return {
         "events": events,
@@ -60,11 +62,20 @@ def resets(member: Admin):
 @router.delete("", status_code=204)
 def clear_log(member: Admin):
     removed = activity.clear(member.org_id)
-    # The deletion itself is recorded in PostgreSQL, not in the file that was just removed.
+    # Recorded in PostgreSQL (append-only for this service) and as the first entry of the new file.
     with connect_postgres() as connection:
         connection.execute(
             """INSERT INTO activity_log_resets (org_id, actor_id, bytes_removed)
                VALUES (%s, %s, %s)""",
             (member.org_id, member.actor_id, removed),
         )
+    activity.write_event(
+        member.org_id,
+        "auth",
+        "sign_in.log_cleared",
+        f"{member.username} cleared the activity log; the earlier entries were set aside",
+        level="security",
+        actor=member.username,
+        details={"bytes": removed},
+    )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

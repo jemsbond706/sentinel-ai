@@ -8,7 +8,7 @@ from tests import test_live
 from tests.test_live import LIVE
 
 if LIVE:
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 MINE = ("control_history", "control_records", "exercise_runs", "scope_events", "scope_targets", "scope_authorizations", "detection_rules", "evidence_log", "evidence_items")  # fmt: skip
 

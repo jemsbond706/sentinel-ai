@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 
 from .activity import write_event
-from .auth import Account, BoundedBodyRoute, account, no_cache, revoke_sessions
+from .auth import Account, BoundedBodyRoute, account, no_cache, open_to, revoke_sessions
 from .credentials import derive_password, normalize_username, valid_username
 from .inventory import Admin, Member
 from .storage import connect_postgres
@@ -54,8 +54,7 @@ def unavailable() -> HTTPException:
 
 
 def operator(user: Annotated[Account, Depends(account)]) -> Account:
-    if user.password_change_required:
-        raise fail(403, "password_change_required")
+    open_to(user)
     if not user.platform_operator:
         raise HTTPException(403, "Platform operator required")
     return user
@@ -401,7 +400,7 @@ def reset_password(account_id: UUID, user: Operator):
         with connect_postgres() as connection:
             row = connection.execute(
                 """UPDATE local_accounts SET password_salt = %s, password_hash = %s, must_change_password = true
-                   WHERE id = %s RETURNING username""",
+                   WHERE id = %s AND auth_source = 'local' RETURNING username""",
                 (salt, derive_password(password, salt), account_id),
             ).fetchone()
             if not row:

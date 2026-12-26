@@ -7,6 +7,16 @@ import { trustedAuthOrigin } from "./origin";
 import { isMode, isTheme, modeCookie, preferenceMaxAge, themeCookie, type Mode, type Theme } from "./preferences";
 
 const cookieName = "sentinel_session";
+// Tells the API that this browser signed in to this account before. It opens nothing: a password is still needed.
+const deviceCookie = "nazar_device";
+
+/** The visitor's address, only where a proxy that overwrites X-Forwarded-For stands in front (compose service `https`). */
+async function visitor(): Promise<Record<string, string>> {
+  const key = process.env.WEB_PROXY_KEY;
+  if (!key) return {};
+  const chain = process.env.TRUST_PROXY === "true" ? (await headers()).get("x-forwarded-for") ?? "" : "";
+  return { "X-Nazar-Proxy-Key": key, "X-Nazar-Client": (chain.split(",").pop() ?? "").trim().slice(0, 45) };
+}
 
 function request(path: string, options: RequestInit = {}) {
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
@@ -72,6 +82,7 @@ export async function sessionScope(): Promise<string | null> {
 
 export type SessionAccount = {
   username?: string; unavailable?: boolean; mode?: string; platform_operator?: boolean; password_change_required?: boolean;
+  mfa_setup_required?: boolean;
 };
 
 export const currentSession = cache(async (): Promise<SessionAccount | null> => {
@@ -115,10 +126,11 @@ export async function signIn(locale: Locale, form: FormData) {
       || !username.trim() || username.length > 64 || !password || password.length > 256) {
     redirect(`/${locale}/sign-in?error=invalid`);
   }
+  const known = (await cookies()).get(deviceCookie)?.value;
   const response = await request("login", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: username.trim(), password, ...(typeof code === "string" && code.trim() ? { code: code.trim().slice(0, 20) } : {}) }),
+    headers: { "Content-Type": "application/json", ...await visitor() },
+    body: JSON.stringify({ username: username.trim(), password, ...(known && /^[\w-]{43}$/.test(known) ? { device: known } : {}), ...(typeof code === "string" && code.trim() ? { code: code.trim().slice(0, 20) } : {}) }),
   });
   if (!response?.ok) {
     const status = response?.status;
@@ -128,7 +140,7 @@ export async function signIn(locale: Locale, form: FormData) {
     redirect(`/${locale}/sign-in?error=${error}`);
   }
 
-  const { access_token, expires_in, mode, mode_saved, theme, password_change_required } = await response.json();
+  const { access_token, expires_in, mode, mode_saved, theme, password_change_required, mfa_setup_required, device } = await response.json();
   const store = await cookies();
   // The account is the source of truth: what it has saved replaces whatever this browser cached. Where the
   // account has nothing saved yet but this browser does (a choice made before preferences moved to the
@@ -141,7 +153,7 @@ export async function signIn(locale: Locale, form: FormData) {
   else if (isMode(mode)) store.set(modeCookie, mode, preference);
   if (isTheme(theme)) store.set(themeCookie, theme, preference);
   else if (isTheme(cachedTheme)) upload.theme = cachedTheme;
-  if (!password_change_required && (upload.mode || upload.theme)) {
+  if (!password_change_required && !mfa_setup_required && (upload.mode || upload.theme)) {
     await savePreferencesWith(access_token, upload);
   }
   store.set(cookieName, access_token, {
@@ -151,8 +163,11 @@ export async function signIn(locale: Locale, form: FormData) {
     path: "/",
     maxAge: expires_in,
   });
-  // A one-time password issued by an operator opens only the password form.
-  redirect(password_change_required ? `/${locale}/account/password` : `/${locale}`);
+  if (typeof device === "string") {
+    store.set(deviceCookie, device, { httpOnly: true, sameSite: "strict", secure: origin.protocol === "https:", path: "/", maxAge: 180 * 86400 });
+  }
+  // A one-time password, or a missing second factor, opens only the account page.
+  redirect(password_change_required || mfa_setup_required ? `/${locale}/account/password` : `/${locale}`);
 }
 
 export type PasswordState = { code?: string; done?: boolean };
@@ -176,6 +191,7 @@ export async function changePassword(locale: Locale, _state: PasswordState, form
   if (response?.status === 204) return { done: true };
   if (response?.status === 401) redirect(`/${locale}/sign-in`);
   if (response?.status === 429) return { code: "limited" };
+  if (response?.status === 409) return { code: "directory_account" };
   if (response?.status === 422 || response?.status === 403) {
     try {
       const code = (await response.json())?.detail?.code;

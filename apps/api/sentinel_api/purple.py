@@ -49,7 +49,7 @@ def rule_for(f: dict, rules: list[dict], used: set) -> dict | None:
 
 def compare(c, member) -> dict:
     org = member.org_id
-    rows = passport.fleet(member)
+    rows = passport.actual(passport.fleet(member))[0]
     assets = {r["id"]: r for r in rows}
     rules = detections.inventory(c, org)
     texts = {

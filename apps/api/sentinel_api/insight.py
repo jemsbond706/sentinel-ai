@@ -116,7 +116,7 @@ def signals(c, member) -> list[dict]:
     ):
         out.append({"key": f"{code}:{subject}", "code": code, "priority": priority, "confidence": confidence, "affected": affected, "action": action, "link": link, "owner": owner, "evidence": evidence})  # fmt: skip
 
-    rows = passport.live(passport.fleet(member))
+    rows = passport.live(passport.actual(passport.fleet(member))[0])
     p, whole = {"o": org, "u": member.units}, member.units is None
     everyone = "all" if whole else "branch"
     if may("monitoring", "view"):

@@ -20,7 +20,7 @@ def snapshots() -> None:
     for org in database(lambda c: c.execute("SELECT id FROM organizations").fetchall()):
 
         def save(c, org_id=org["id"]):
-            rows = passport.estate(c, org_id)
+            rows = passport.actual(passport.estate(c, org_id))[0]
             coverage.snapshot(c, org_id, coverage.computed(c, org_id, rows))
 
         try:

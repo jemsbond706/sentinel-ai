@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends
 from pydantic import SecretStr
 
 from . import vault
-from .auth import Account, Bearer, account, check_password, limit_attempts, no_cache, revoke_sessions, session_key, unavailable  # fmt: skip
+from .auth import Account, Bearer, account, mfa_policy, password_ok, limit_attempts, no_cache, revoke_sessions, session_key, unavailable  # fmt: skip
 from .common import Strict, fail
 from .credentials import digest
 from .storage import connect_postgres
@@ -85,13 +85,24 @@ def status(user: User) -> dict:
             row = connection.execute("SELECT confirmed_at, cardinality(recovery) FROM account_mfa WHERE account_id = %s", (user.id,)).fetchone()  # fmt: skip
     except psycopg.Error as error:
         raise unavailable() from error
-    return {"enabled": bool(row and row[0]), "since": row[0] if row else None, "recovery_left": row[1] if row and row[0] else 0, "available": vault.ready()}  # fmt: skip
+    return {"enabled": bool(row and row[0]), "since": row[0] if row else None, "recovery_left": row[1] if row and row[0] else 0, "available": vault.ready(), "required": demanded(user)}  # fmt: skip
+
+
+def demanded(user: Account) -> bool:
+    """Whether the policy asks this person for a second factor, set up or not."""
+    policy = mfa_policy()
+    if policy != "admins":
+        return policy == "everyone"
+    with connect_postgres() as connection:
+        return user.platform_operator or bool(connection.execute("SELECT 1 FROM memberships WHERE account_id = %s AND role = 'admin'", (user.id,)).fetchone())  # fmt: skip
 
 
 def confirm_password(connection, user: Account, password: SecretStr) -> None:
     limit_attempts(user.username)
-    row = connection.execute("SELECT password_salt, password_hash FROM local_accounts WHERE id = %s", (user.id,)).fetchone()  # fmt: skip
-    if not row or not check_password(password.get_secret_value(), row[0], row[1]):
+    row = connection.execute("SELECT auth_source, password_salt, password_hash FROM local_accounts WHERE id = %s", (user.id,)).fetchone()  # fmt: skip
+    if not row or not password_ok(
+        row[0], user.username, password.get_secret_value(), row[1], row[2]
+    ):
         raise fail(403, "wrong_password")
 
 
@@ -151,6 +162,8 @@ class Disable(Strict):
 @router.post("/disable", status_code=204)
 def disable(payload: Disable, user: User) -> None:
     try:
+        if demanded(user):
+            raise fail(409, "mfa_policy")
         with connect_postgres() as connection:
             confirm_password(connection, user, payload.password)
             if not verify(connection, user.id, payload.code[:20]):

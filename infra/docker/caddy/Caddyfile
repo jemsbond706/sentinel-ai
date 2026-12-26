@@ -1,0 +1,20 @@
+{
+	admin off
+	persist_config off
+}
+
+{$NAZAR_HOSTNAME} {
+	tls {$NAZAR_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	request_body {
+		max_size 12MB
+	}
+	# Caddy overwrites X-Forwarded-For with the address it really talks to; nothing a visitor writes there gets through.
+	reverse_proxy web:3000
+}
+
+# For the health check only; the port is not published.
+http://127.0.0.1:8080 {
+	respond "ok"
+}

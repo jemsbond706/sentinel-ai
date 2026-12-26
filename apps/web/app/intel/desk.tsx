@@ -85,15 +85,16 @@ export function Insight({ tab: first }: { tab: string }) {
   </Page>;
 }
 
-export function SecondFactor() {
-  const { t } = useWords();
-  const load = useLoad<{ enabled: boolean; recovery_left: number; available: boolean }>("/auth/mfa");
+export function SecondFactor({ must }: { must?: boolean }) {
+  const { t, locale } = useWords();
+  const load = useLoad<{ enabled: boolean; recovery_left: number; available: boolean; required: boolean }>("/auth/mfa");
   const [step, setStep] = useState<{ secret: string } | null>(null), [codes, setCodes] = useState<string[] | null>(null);
   const d = load.data;
   if (!d) return null;
   return <section className="nz-admin" aria-labelledby="mfa"><h2 id="mfa">{t("mfa")}</h2><p><Mark value={d.enabled ? "yes" : "unknown"} label={d.enabled ? t("mfa_on", { n: d.recovery_left }) : t("mfa_off")} /></p>
-    {codes ? <><p>{t("mfa_codes")}</p><code className="in-secret">{codes.join("  ")}</code></>
-      : step ? <><p>{t("mfa_scan")}</p><code className="in-secret">{step.secret.match(/.{1,4}/g)?.join(" ")}</code><Form submit={t("confirm")} onCancel={() => setStep(null)} fields={[{ name: "code", label: t("mfa_code"), required: true, most: 7 }]} onSubmit={async (v) => { const r = await nz<{ recovery_codes: string[] }>("/auth/mfa/confirm", { body: { code: v.code } }); setCodes(r.recovery_codes); setStep(null); load.reload(); }} /></>
+    {codes ? <><p>{t("mfa_codes")}</p><code className="in-secret" data-testid="recovery-codes">{codes.join("  ")}</code>{must && <p><a className="btn small primary" href={`/${locale}`}>{t("mfa_go")}</a></p>}</>
+      : step ? <><p>{t("mfa_scan")}</p><code className="in-secret" data-testid="mfa-secret">{step.secret.match(/.{1,4}/g)?.join(" ")}</code><Form submit={t("confirm")} onCancel={() => setStep(null)} fields={[{ name: "code", label: t("mfa_code"), required: true, most: 7 }]} onSubmit={async (v) => { const r = await nz<{ recovery_codes: string[] }>("/auth/mfa/confirm", { body: { code: v.code } }); setCodes(r.recovery_codes); setStep(null); load.reload(); }} /></>
+      : d.enabled && d.required ? <p className="muted">{t("e_mfa_policy")}</p>
       : d.enabled ? <Form submit={t("mfa_disable")} fields={[{ name: "password", label: t("password"), type: "password", required: true }, { name: "code", label: t("mfa_code"), required: true, most: 20 }]} onSubmit={async (v) => { await nz("/auth/mfa/disable", { body: v }); load.reload(); }} />
       : d.available ? <Form submit={t("mfa_start")} fields={[{ name: "password", label: t("password"), type: "password", required: true }]} onSubmit={async (v) => { setStep(await nz<{ secret: string }>("/auth/mfa/setup", { body: v })); }} /> : <p className="muted">{t("e_secret_key_missing")}</p>}</section>;
 }

@@ -20,6 +20,8 @@ async function done(locale: Locale, response: Response | null, success: string) 
   redirect(`${back}?${tab}result=${code}`);
 }
 
+const channel = (form: FormData) => ["tcp", "tls"].includes(text(form.get("transport"))) ? text(form.get("transport")) : "any";
+
 async function guard(locale: Locale) {
   if (!(await requestOrigin())) redirect(`/${locale}/syslog?tab=sources&result=error`);
 }
@@ -30,7 +32,7 @@ export async function createSource(locale: Locale, form: FormData) {
   await done(locale, await inventoryRequest("/syslog/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: text(form.get("name")), network: text(form.get("network")), asset_id: UUID.test(asset) ? asset : null }),
+    body: JSON.stringify({ name: text(form.get("name")), network: text(form.get("network")), asset_id: UUID.test(asset) ? asset : null, transport: channel(form) }),
   }), "saved");
 }
 
@@ -40,6 +42,14 @@ export async function setSourceEnabled(locale: Locale, id: string, enabled: bool
   await done(locale, await inventoryRequest(`/syslog/sources/${id}`, {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
   }), enabled ? "enabled" : "disabled");
+}
+
+export async function setSourceChannel(locale: Locale, id: string, form: FormData) {
+  await guard(locale);
+  if (!UUID.test(id)) redirect(`/${locale}/syslog?tab=sources&result=error`);
+  await done(locale, await inventoryRequest(`/syslog/sources/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transport: channel(form) }),
+  }), "saved");
 }
 
 export async function deleteSource(locale: Locale, id: string) {

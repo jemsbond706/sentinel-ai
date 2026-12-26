@@ -1,11 +1,12 @@
 import argparse
 import secrets
+import signal
 import sys
 import uuid
 from getpass import getpass
 from pathlib import Path
 
-from psycopg.errors import UniqueViolation
+from psycopg.errors import InsufficientPrivilege, UniqueViolation
 
 from .credentials import (
     MAX_PASSWORD,
@@ -14,18 +15,20 @@ from .credentials import (
     normalize_username,
     valid_username,
 )
-from .storage import connect_postgres
+from . import roles
+from .storage import connect_owner
 
 
 def migrate() -> None:
     migrations = Path(__file__).with_name("migrations")
-    with connect_postgres() as connection:
+    with connect_owner() as connection:
         # Requests are cut off after two seconds. A new index on millions of rows takes longer, and an update that is
         # cut off would keep the API from starting at all.
         connection.execute("SET LOCAL statement_timeout = 0")
         connection.execute("SELECT pg_advisory_xact_lock(48120401)")
         for migration in sorted(migrations.glob("*.sql")):
             connection.execute(migration.read_text(encoding="utf-8"))
+        roles.apply(connection)
 
 
 MODES = ("easy", "professional", "expert")
@@ -43,7 +46,7 @@ def create_user(username: str, password: str, mode: str = "professional") -> Non
     salt = secrets.token_bytes(16)
     password_hash = derive_password(password, salt)
     try:
-        with connect_postgres() as connection:
+        with connect_owner() as connection:
             connection.execute(
                 """INSERT INTO local_accounts (id, username, password_salt, password_hash, experience_mode)
                    VALUES (%s, %s, %s, %s, %s)""",
@@ -55,7 +58,7 @@ def create_user(username: str, password: str, mode: str = "professional") -> Non
 
 def reset_mfa(username: str) -> None:
     """For a lost phone. Only someone with access to the server can run it; the password still protects the account."""
-    with connect_postgres() as connection:
+    with connect_owner() as connection:
         row = connection.execute(
             """DELETE FROM account_mfa m USING local_accounts a
                WHERE a.id = m.account_id AND a.username = %s RETURNING a.id""",
@@ -68,7 +71,7 @@ def reset_mfa(username: str) -> None:
 def set_mode(username: str, mode: str) -> None:
     if mode not in MODES:
         raise ValueError("Mode must be easy, professional or expert.")
-    with connect_postgres() as connection:
+    with connect_owner() as connection:
         changed = connection.execute(
             "UPDATE local_accounts SET experience_mode = %s WHERE username = %s",
             (mode, normalize_username(username)),
@@ -79,7 +82,7 @@ def set_mode(username: str, mode: str) -> None:
 
 def set_operator(username: str, enabled: bool) -> None:
     """Platform operators manage every organization. Granted only here, on the server, never via the API."""
-    with connect_postgres() as connection:
+    with connect_owner() as connection:
         changed = connection.execute(
             "UPDATE local_accounts SET platform_operator = %s WHERE username = %s",
             (enabled, normalize_username(username)),
@@ -91,7 +94,7 @@ def set_operator(username: str, enabled: bool) -> None:
 def assign_membership(slug: str, username: str, role: str) -> None:
     if not valid_username(slug):
         raise ValueError("Invalid organization slug.")
-    with connect_postgres() as connection:
+    with connect_owner() as connection:
         account = connection.execute(
             "SELECT id FROM local_accounts WHERE username = %s",
             (normalize_username(username),),
@@ -116,7 +119,11 @@ def assign_membership(slug: str, username: str, role: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("migrate")
+    commands.add_parser("migrate").add_argument(
+        "--stay",
+        action="store_true",
+        help="Say that it is done in /tmp/migrated and wait, as a service of Compose.",
+    )
     create = commands.add_parser("create-user")
     create.add_argument("username")
     create.add_argument("--password-stdin", action="store_true")
@@ -143,11 +150,21 @@ def main() -> None:
 
     if args.command == "migrate":
         migrate()
+        if args.stay:
+            Path("/tmp/migrated").touch()
+            print("Database is up to date.", flush=True)
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+            while True:
+                signal.pause()
         return
 
     if args.command in ("grant-operator", "revoke-operator"):
         try:
             set_operator(args.username, args.command == "grant-operator")
+        except InsufficientPrivilege:
+            parser.error(
+                "Run this in the `migrate` service: the API may not make operators."
+            )
         except ValueError as error:
             parser.error(str(error))
         return

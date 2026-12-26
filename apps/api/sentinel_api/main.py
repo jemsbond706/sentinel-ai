@@ -1,3 +1,4 @@
+import os
 from typing import Literal
 
 import psycopg
@@ -73,6 +74,7 @@ from . import (
     healing,
     insight,
     investigate,
+    mailer,
     mfa,
     passport,
     purple,
@@ -80,9 +82,15 @@ from . import (
     second_look,
     twin,
 )
-from .storage import connect_postgres, connect_redis
+from .storage import connect_postgres, connect_redis, tenant
 
-app = FastAPI(title="Nazar", lifespan=lifespan)
+# The list of every route and field helps a stranger more than an operator: only on when asked for.
+DOCS = os.getenv("API_DOCS", "false") == "true"
+app = FastAPI(
+    title="Nazar",
+    lifespan=lifespan,
+    openapi_url="/openapi.json" if DOCS else None,
+)
 
 # Swagger UI and ReDoc load their assets from a CDN, so they get a relaxed policy; every other
 # response is JSON and may not be framed, sniffed or used to load anything.
@@ -98,6 +106,7 @@ def wrong_value(_: Request, __: Exception) -> JSONResponse:
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    tenant.set({})  # filled in by inventory.membership once it is known who asks
     if b"%00" in request.scope.get("query_string", b"") or "\x00" in request.url.path:
         response = wrong_value(request, ValueError())
     else:
@@ -162,7 +171,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa):  # fmt: skip
+for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa, mailer):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 app.include_router(assurance.exercises)
@@ -227,6 +236,7 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/insight",
             "/briefings",
             "/auth/mfa",
+            "/mail",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

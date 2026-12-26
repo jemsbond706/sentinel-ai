@@ -16,7 +16,7 @@ jobs:
     # Known vulnerabilities in Nazar's own Python and npm dependencies, and secrets committed by mistake.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Trivy (vulnerabilities and secrets)
         run: >
           docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.77.0 fs
@@ -27,8 +27,8 @@ jobs:
   api:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
@@ -37,8 +37,8 @@ jobs:
       - run: python -m pip install -r apps/api/requirements-dev.txt
       # Real SNMP and NUT servers with invented readings, for the data centre protocols.
       - run: |
-          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends snmpd nut-server
-          sudo systemctl disable --now snmpd nut-server || true
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends snmpd nut-server slapd
+          sudo systemctl disable --now snmpd nut-server slapd || true
           dpkg -L nut-server | grep -E '/(upsd|dummy-ups)$'
       - run: ruff check apps/api services/ai-gateway
       - run: ruff format --check apps/api services/ai-gateway
@@ -53,7 +53,7 @@ jobs:
           docker run -d --name pg -e POSTGRES_DB=nazar_test -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=ci-only -p 127.0.0.1:5432:5432 sentinel-postgres-local
           docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7.4.12-alpine
           for i in $(seq 60); do docker exec pg pg_isready -h 127.0.0.1 -U sentinel -d nazar_test && break; sleep 1; done
-      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live tests.test_origin_live
+      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live tests.test_origin_live tests.test_hardening_live 2>&1 | tee /tmp/live.txt; grep -qx OK /tmp/live.txt  # not "OK (skipped=1)"
         working-directory: apps/api
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
@@ -61,8 +61,12 @@ jobs:
           NAZAR_SECRET_KEY: ci-only-key-0123456789-0123456789abcdef
           POSTGRES_HOST: 127.0.0.1
           POSTGRES_DB: nazar_test
-          POSTGRES_USER: sentinel
-          POSTGRES_PASSWORD: ci-only
+          # The tests run as the API does: without the rights of the owner and behind row security.
+          POSTGRES_USER: nazar_api
+          POSTGRES_PASSWORD: ci-only-api-0123456789abcdef
+          NAZAR_API_PASSWORD: ci-only-api-0123456789abcdef
+          POSTGRES_OWNER_USER: sentinel
+          POSTGRES_OWNER_PASSWORD: ci-only
           REDIS_URL: redis://127.0.0.1:6379/0
           ACTIVITY_LOG_DIR: /tmp/activity
       - run: python -m unittest discover -s tests -v
@@ -74,8 +78,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: npm
@@ -99,11 +103,11 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
-    # The suites need about 15 minutes on a hosted runner; the limit only stops a hung one.
-    timeout-minutes: 30
+    # The suites need about 25 minutes on a hosted runner; the limit only stops a hung one.
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Configure ephemeral database credentials
@@ -114,7 +118,11 @@ jobs:
           # Deterministic offline provider: CI never downloads models or calls an AI service.
           printf 'AI_PROVIDER=mock\n' >> .env
           # Stored connections need a key, and only a private Docker address may be reached.
-          printf 'NAZAR_SECRET_KEY=%s\nDATASOURCE_ALLOWED_CIDRS=172.16.0.0/12\n' "$(openssl rand -hex 24)" >> .env
+          printf 'DATASOURCE_ALLOWED_CIDRS=172.16.0.0/12\n' >> .env
+          # The suites below sign in without a second factor and read the list of routes. The last step turns the real
+          # policy on.
+          printf 'MFA_REQUIRED=off\nAPI_DOCS=true\n' >> .env
+          bash scripts/init-env.sh
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
@@ -150,8 +158,10 @@ jobs:
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-easy --password-stdin --mode easy
           # A platform operator; the flag can only be granted from the server CLI.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-operator --password-stdin
-          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts grant-operator smoke-operator
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T migrate python -m sentinel_api.accounts grant-operator smoke-operator
           npm --prefix apps/web run test:smoke
+          # One address may sign in 20 times a minute; the suites that call the API directly share this machine's.
+          sleep 61
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
@@ -173,6 +183,7 @@ jobs:
           # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
           WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
+          sleep 61
           node --test apps/web/scripts/logs-smoke.mjs
           node --test apps/web/scripts/scope-smoke.mjs
           node --test apps/web/scripts/secops-smoke.mjs
@@ -209,15 +220,46 @@ jobs:
           test -n "$SYSLOG_SENDER"
           node --test apps/web/scripts/syslog-smoke.mjs
           node --test apps/web/scripts/ai-defense-smoke.mjs
+      - name: The installation as delivered - second factor, backup, HTTPS
+        env:
+          C: docker compose --env-file .env -f infra/docker/compose.yaml
+        run: |
+          # The API cannot make an operator, whatever is asked of it.
+          if $C exec -T api python -m sentinel_api.accounts grant-operator smoke-user; then exit 1; fi
+          sed -i 's/^MFA_REQUIRED=.*/MFA_REQUIRED=admins/; s/^API_DOCS=.*/API_DOCS=false/' .env
+          bash scripts/init-env.sh --https nazar.test
+          sed -i 's/^HTTPS_BIND=.*/HTTPS_BIND=127.0.0.1/; s/^SESSION_COOKIE_SECURE=.*/SESSION_COOKIE_SECURE=false/' .env
+          $C up -d --no-build --wait --wait-timeout 120
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/openapi.json)" = 404
+          sleep 61
+          HARDENING="$(openssl rand -hex 24)"
+          printf '%s\n' "$HARDENING" | $C exec -T migrate python -m sentinel_api.accounts create-user smoke-hardening --password-stdin
+          $C exec -T migrate python -m sentinel_api.accounts assign-membership lab-one smoke-hardening admin
+          HARDENING_USER=smoke-hardening HARDENING_PASSWORD="$HARDENING" BROWSER_BIN="$(command -v google-chrome)" UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" node --test apps/web/scripts/hardening-browser.mjs
+          # Through the encrypted way in: its own certificate, HSTS, and plain HTTP is only a redirect.
+          curl -sk --retry 5 --retry-all-errors --resolve nazar.test:443:127.0.0.1 -D /tmp/headers -o /dev/null https://nazar.test/uz/sign-in
+          grep -i '^strict-transport-security:' /tmp/headers
+          test "$(curl -s -o /dev/null -w '%{http_code}' --resolve nazar.test:80:127.0.0.1 http://nazar.test/)" = 308
+          # A copy that can really be brought back.
+          $C exec -T backup sh /usr/local/bin/nazar-backup now
+          bash scripts/restore.sh --check | tee /tmp/restore.txt
+          grep -q 'can be restored' /tmp/restore.txt
+          newest="$($C exec -T backup sh /usr/local/bin/nazar-backup list | tail -n 1)"
+          printf 'RESTORE\n' | bash scripts/restore.sh --replace "$newest" | tee /tmp/replaced.txt
+          grep -q '^Restored: ' /tmp/replaced.txt
+          curl -fsS http://127.0.0.1:8000/health/ready
+          # No service but the owner's is a superuser, and Redis refuses a stranger.
+          test "$($C exec -T postgres sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM pg_roles WHERE rolcanlogin AND rolsuper"')" = 1
+          $C exec -T redis redis-cli ping 2>&1 | grep NOAUTH
       - name: Upload private CI mobile screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: synthetic-monitoring-mobile
           path: ${{ runner.temp }}/sentinel-monitoring-preview/*.png
           retention-days: 7
           if-no-files-found: error
       - name: Upload private CI experience-mode and theme screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: enterprise-ui-v2-screenshots
           path: ${{ runner.temp }}/sentinel-ui-v2/*.png

@@ -17,7 +17,7 @@ if LIVE:
     from sentinel_ai_gateway import OllamaProvider
 
     from sentinel_api import ai, assistant, knowledge
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 from tests.test_intelligence_live import TABLES
 

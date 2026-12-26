@@ -14,3 +14,6 @@ RUN curl -fsSL -o /tmp/pgvector.tar.gz \
 
 FROM postgres:17.12-alpine
 COPY --from=build /out/usr/local/ /usr/local/
+# Encryption of the backups (backup.sh); the server itself does not use it.
+RUN apk add --no-cache openssl
+COPY backup.sh /usr/local/bin/nazar-backup

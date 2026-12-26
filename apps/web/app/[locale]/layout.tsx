@@ -11,6 +11,7 @@ import "../globals.css";
 import "../zones-env.css";
 import "../boards/boards.css";
 import "../intel/intel.css";
+import "../fit.css";
 
 export const metadata: Metadata = { title: "Nazar" };
 
