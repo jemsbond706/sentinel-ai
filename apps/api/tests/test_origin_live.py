@@ -517,6 +517,39 @@ class Origin(unittest.TestCase):
             self.assertEqual(set(ask(ws)), {"coverage", "newest", "state", "origin"})
         self.assertEqual(ask("red", self.people["monitoring_operator"])["coverage"], [], "no right, no figure")  # fmt: skip
 
+    # ---------- dashboards and scores ----------
+
+    def test_dashboards_and_scores_leave_demonstration_devices_out(self):
+        """The review of 26 December: panels, priorities and scores added demonstration devices to real ones."""
+        with connect_postgres() as c:
+            c.execute("UPDATE assets SET simulated = true WHERE id = %s", (self.sam,))
+            for name in ("bukhara-fw", "samarkand-fw"):
+                c.execute("INSERT INTO incidents (org_id, id, title, severity, asset_id, created_by) VALUES (%s, gen_random_uuid(), %s, 'critical', (SELECT id FROM assets WHERE org_id = %s AND name = %s), %s)", (self.org, name, self.org, name, self.admin["id"]))  # fmt: skip
+
+        def panel(dataset, **more):
+            body = {"panel": {"id": "p", "title": "x", "type": "query", "dataset": dataset, "viz": "table", "x": 0, "y": 0, "w": 4, "h": 4, **more}}  # fmt: skip
+            got = self.call(self.admin, "POST", "/dashboards/panels/query", body, 200).json()  # fmt: skip
+            return {r["device.name"] for r in got["rows"]}
+
+        self.assertEqual(panel("assets", columns=["device.name"]), {"bukhara-fw"})
+        self.assertEqual(panel("incidents", columns=["device.name"]), {"bukhara-fw"})
+        self.assertEqual(panel("assets", columns=["device.name"], query="device.simulated:true"), {"samarkand-fw"}, "asked for by name")  # fmt: skip
+        search = self.call(self.admin, "POST", "/discover/search", {"dataset": "assets", "columns": ["device.name"]}, 200).json()  # fmt: skip
+        self.assertEqual(len(search["rows"]), 2, "a search shows everything")
+        self.assertEqual(self.call(self.admin, "GET", "/coverage", expect=200).json()["assets"], 1)  # fmt: skip
+        scores = {s["key"]: s for s in self.call(self.admin, "GET", "/coverage/scores", expect=200).json()["scores"]}  # fmt: skip
+        self.assertEqual(scores["health"]["inputs"]["assets"], 1)
+        self.assertEqual(scores["response"]["inputs"]["incidents"], 1)
+        self.assertFalse(self.call(self.admin, "GET", "/iam/me").json()["simulated"])
+
+        with (
+            connect_postgres() as c
+        ):  # nothing but demonstration devices: shown, and marked as such
+            c.execute("UPDATE assets SET simulated = true WHERE org_id = %s", (self.org,))  # fmt: skip
+        self.assertEqual(panel("assets", columns=["device.name"]), {"bukhara-fw", "samarkand-fw"})  # fmt: skip
+        self.assertEqual(self.call(self.admin, "GET", "/coverage").json()["assets"], 2)
+        self.assertTrue(self.call(self.admin, "GET", "/iam/me").json()["simulated"])
+
 
 if __name__ == "__main__":
     unittest.main()

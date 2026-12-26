@@ -9,8 +9,8 @@ Operator rights are granted only on the server. No API route or web form can gra
 cannot grant them to anyone else.
 
 ```sh
-docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m sentinel_api.accounts grant-operator alice
-docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m sentinel_api.accounts revoke-operator alice
+docker compose --env-file .env -f infra/docker/compose.yaml exec migrate python -m sentinel_api.accounts grant-operator alice
+docker compose --env-file .env -f infra/docker/compose.yaml exec migrate python -m sentinel_api.accounts revoke-operator alice
 ```
 
 ## What an operator can do

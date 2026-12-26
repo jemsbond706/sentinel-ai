@@ -468,14 +468,14 @@ def fresh_panel(member: Membership, panel: Panel, view: View) -> dict:
         time = TimeRange(start=now - timedelta(days=399), end=now)
     if panel.viz == "table":
         got = datasets.search(
-            member, datasets.Query(dataset=panel.dataset, query=panel.query, filters=view.filters, time=time),
+            member, datasets.Query(dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, real=True),
             panel.columns, panel.sort, not panel.ascending, view.size or panel.limit, view.page * (view.size or panel.limit), lenient=True,
         )  # fmt: skip
         return {"kind": "table", **got}
     got = datasets.aggregate(
         member,
         Aggregate(
-            dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, metric=panel.metric,
+            dataset=panel.dataset, query=panel.query, filters=view.filters, time=time, real=True, metric=panel.metric,
             by=panel.by, over_time=panel.viz in OVER_TIME, limit=panel.limit, ascending=panel.ascending,
             compare=panel.viz == "stat" and not panel.all_time,
         ),

@@ -41,7 +41,7 @@ senders once a minute (stdout, not stored).
 | `SYSLOG_RATE_PER_SOURCE` / `SYSLOG_BURST_PER_SOURCE` | 50 / 500 | Token bucket per source; excess is dropped and counted (`dropped`) |
 | `SYSLOG_MAX_PENDING` | 20 000 | Bounded in-memory queue between socket and database |
 | `SYSLOG_RETENTION_DAYS` | 30 (1–365) | Hourly deletion of older messages, in 5 000-row batches |
-| `SYSLOG_MAX_MESSAGES_PER_ORG` | 500 000 | Oldest messages beyond the cap are deleted hourly |
+| `SYSLOG_MAX_MESSAGES_PER_ORG` | 1 000 000 | Oldest messages beyond the cap are deleted hourly |
 | `SYSLOG_MAX_TCP_CONNECTIONS` | 200 | Extra connections are closed; the count is logged once a minute |
 
 Messages are cut at 8 192 bytes. A TCP connection is idle-closed after 120 s; a bad octet count closes it.

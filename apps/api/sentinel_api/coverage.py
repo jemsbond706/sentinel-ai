@@ -48,6 +48,8 @@ CHECKS = {
 
 
 # Rows of the asked branches only, for a table with asset_id. Without units (None) every row of the organization.
+# Audits, incidents and findings of demonstration devices, unless there are only such devices.
+REAL = "(%(sim)s OR asset_id IS NULL OR asset_id NOT IN (SELECT id FROM assets WHERE org_id = %(o)s AND simulated))"
 MINE = "(%(u)s::uuid[] IS NULL OR asset_id IN (SELECT id FROM assets WHERE org_id = %(o)s AND unit_id = ANY(%(u)s::uuid[])))"
 # What no branch owns: only someone who sees the whole organization is told about it.
 SHARED = ("unknown_senders", "offline_collectors", "outdated_collectors", "failing_connectors", "duplicates", "unmapped_services")  # fmt: skip
@@ -203,7 +205,7 @@ def measured(value: int | None, inputs: dict, base: int, whole: int) -> dict:
 def scores(c, org_id, rows: list[dict], units=None) -> dict[str, dict]:
     known = passport.live(rows)
     n = len(known)
-    p = {"o": org_id, "u": units}
+    p = {"o": org_id, "u": units, "sim": all(r["simulated"] for r in rows)}
     fresh = [r for r in known if r["monitoring"] == "fresh"]
     up = sum(bool(r["reachable"]) for r in fresh)
     logs = sum(r["logging"] == "fresh" for r in known)
@@ -224,19 +226,19 @@ def scores(c, org_id, rows: list[dict], units=None) -> dict[str, dict]:
         p,
     ).fetchone()
     audits = c.execute(
-        f"SELECT score FROM (SELECT DISTINCT ON (coalesce(asset_id::text, name)) score FROM control_audits WHERE org_id = %(o)s AND {MINE} ORDER BY coalesce(asset_id::text, name), created_at DESC) x",
+        f"SELECT score FROM (SELECT DISTINCT ON (coalesce(asset_id::text, name)) score FROM control_audits WHERE org_id = %(o)s AND {MINE} AND {REAL} ORDER BY coalesce(asset_id::text, name), created_at DESC) x",
         p,
     ).fetchall()
     cases = c.execute(
         f"""SELECT severity, extract(epoch FROM coalesce(resolved_at, now()) - created_at) / 3600 AS hours, resolved_at IS NOT NULL AS done
-           FROM incidents WHERE org_id = %(o)s AND {MINE} AND created_at > now() - interval '90 days'""",
+           FROM incidents WHERE org_id = %(o)s AND {MINE} AND {REAL} AND created_at > now() - interval '90 days'""",
         p,
     ).fetchall()
     due = [x for x in cases if x["done"] or x["hours"] > RESPONSE_HOURS[x["severity"]]]
     timely = sum(x["done"] and x["hours"] <= RESPONSE_HOURS[x["severity"]] for x in due)
     fixes = c.execute(
         f"""SELECT count(*) AS all, count(*) FILTER (WHERE status = 'fixed') AS fixed, count(*) FILTER (WHERE status = 'fixed' AND resolved_at <= due_at) AS timely,
-                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND due_at < now()) AS late FROM vulnerabilities WHERE org_id = %(o)s AND {MINE}""",
+                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND due_at < now()) AS late FROM vulnerabilities WHERE org_id = %(o)s AND {MINE} AND {REAL}""",
         p,
     ).fetchone()
     ai = c.execute(
@@ -306,10 +308,12 @@ def computed(c, org_id, rows: list[dict], units=None) -> dict[str, dict]:
 
 
 def everything(member) -> tuple[list[dict], dict[str, dict]]:
-    """The devices and every score for what this person may see. Shared: do not change it."""
+    """The devices and every score for what this person may see. Shared: do not change it.
+
+    Demonstration devices are not among them, unless there is nothing else (passport.actual)."""
 
     def work(c):
-        rows = passport.fleet(member)
+        rows = passport.actual(passport.fleet(member))[0]
         return rows, computed(c, member.org_id, rows, member.units)
 
     return cached(member, "scores", lambda: database(work), shared=True)

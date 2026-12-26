@@ -31,6 +31,10 @@ MAX_RANGE = timedelta(days=400)
 MY_ASSETS = "SELECT {c} FROM assets x WHERE x.org_id = %(o)s AND x.unit_id = ANY(%(units)s::uuid[])"
 
 
+# Demonstration devices are never added to real ones. An organization that has nothing else sees them, marked as DEMO.
+REAL = "(a.simulated IS NOT TRUE OR NOT EXISTS (SELECT 1 FROM assets z WHERE z.org_id = %(o)s AND NOT z.simulated))"
+
+
 @dataclass(frozen=True)
 class Dataset:
     key: str
@@ -793,6 +797,8 @@ class Query(BaseModel):
     query: Annotated[str, Field(max_length=nql.MAX_LENGTH)] = ""
     filters: Annotated[list[Filter], Field(max_length=30)] = []
     time: TimeRange = TimeRange()
+    # Figures (dashboards, priorities) leave demonstration devices out; a search shows everything.
+    real: bool = False
 
 
 class Aggregate(Query):
@@ -872,6 +878,9 @@ class Plan:
                 raise bad_query(error) from error
             self.where.append(sql)
             self.params.update(params)
+
+        if q.real and "assets a " in data.source + " " and not any("device.simulated" in x for x in parts):  # fmt: skip
+            self.where.append(REAL)
 
     @property
     def sql(self) -> str:

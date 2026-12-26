@@ -84,7 +84,9 @@ def me(member: Member) -> dict:
             """SELECT a.username, a.first_name, a.last_name, a.middle_name, a.email, a.position, a.experience_mode AS mode,
                       a.session_minutes, a.expires_at, m.role, m.role_key, m.scope, m.home_dashboard, m.modules, m.workspaces,
                       r.name AS custom_role, r.dashboard AS custom_dashboard, coalesce(o.display_name, o.slug) AS organization,
-                      EXISTS (SELECT 1 FROM assets s WHERE s.org_id = m.org_id AND s.simulated) AS simulated,
+                      -- Only demonstration devices: then every figure is one, and the pages say so.
+                      EXISTS (SELECT 1 FROM assets s WHERE s.org_id = m.org_id AND s.simulated)
+                        AND NOT EXISTS (SELECT 1 FROM assets s WHERE s.org_id = m.org_id AND NOT s.simulated) AS simulated,
                       (SELECT d.workspace FROM custom_dashboards d WHERE d.org_id = m.org_id
                           AND d.id::text = coalesce(m.home_dashboard, r.dashboard)) AS home_workspace
                FROM local_accounts a JOIN memberships m ON m.account_id = a.id JOIN organizations o ON o.id = m.org_id

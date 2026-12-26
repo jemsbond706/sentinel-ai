@@ -122,7 +122,7 @@ def signal(severity=0.0, impact=0.0, anomaly=0.0, affected=0, availability=0.0, 
 def _rows(member, dataset, query, columns, sort, last="90d", limit=100) -> dict:
     return datasets.search(
         member,
-        Query(dataset=dataset, query=query, time=TimeRange(last=last)),
+        Query(dataset=dataset, query=query, time=TimeRange(last=last), real=True),
         columns,
         sort,
         True,
@@ -138,13 +138,15 @@ def _hourly(member, query: str, now: datetime) -> tuple[list[int], int, dict]:
         member,
         Aggregate(
             dataset="events",
+            real=True,
             query=query,
             time=TimeRange(start=start, end=now),
             over_time=True,
         ),
     )
     got = datasets.aggregate(
-        member, Aggregate(dataset="events", query=query, time=TimeRange(last="1h"))
+        member,
+        Aggregate(dataset="events", real=True, query=query, time=TimeRange(last="1h")),
     )
     per_bucket = {r["t"]: r["v"] for r in week["rows"]}
     if not per_bucket:
@@ -304,7 +306,10 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
         got = datasets.aggregate(
             member,
             Aggregate(
-                dataset="ai_requests", by=["ai.outcome"], time=TimeRange(last="24h")
+                dataset="ai_requests",
+                real=True,
+                by=["ai.outcome"],
+                time=TimeRange(last="24h"),
             ),
         )
         counts = {r["k"][0]: r["v"] for r in got["rows"]}
@@ -352,6 +357,7 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
                 member,
                 Aggregate(
                     dataset="events",
+                    real=True,
                     query=query,
                     time=TimeRange(last="24h"),
                     by=["severity"],
@@ -368,6 +374,7 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
                 member,
                 Aggregate(
                     dataset="events",
+                    real=True,
                     query=query,
                     metric=Metric(op="unique", field="destination.ip"),
                 ),

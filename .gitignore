@@ -258,3 +258,8 @@ next-env.d.ts
 # Offline GeoIP database for the attack map (scripts/download-geoip.sh); licensed data, not committed.
 data/geoip/*.mmdb
 data/geoip/*.mmdb.gz
+
+# Certificates and keys of this installation
+data/certs/*
+!data/certs/.gitkeep
+/dump.rdb
