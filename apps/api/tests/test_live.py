@@ -992,5 +992,22 @@ class Live(unittest.TestCase):
         self.call(self.admin, "PUT", "/approvals/policy", {"kinds": []}, 200)
 
 
+@unittest.skipUnless(LIVE, "needs NAZAR_LIVE_TESTS=1 and a *_test database")
+class SyntheticBackupRestoreLive(unittest.TestCase):
+    def test_dump_restore_in_disposable_postgres(self):
+        from tests.synthetic_backup_drill import run_drill
+
+        self.assertEqual(
+            run_drill(),
+            {
+                "organizations": 2,
+                "assets": 2,
+                "readings": 2,
+                "constraints": 6,
+                "sequence": 2,
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
