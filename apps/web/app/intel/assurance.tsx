@@ -45,8 +45,8 @@ function AssessmentQueue({ onOpen }: { onOpen: (standard: string, control: strin
     <form className="in-row" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(draft.trim()); }}>
       <label className="nz-find"><input type="search" aria-label={t("search")} placeholder={t("search")} maxLength={150} value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
       <button type="submit" className="btn small">{t("search")}</button>
-      <label className="nz-inline">{t("risk")}<select value={risk} onChange={(e) => { setRisk(e.target.value); setPage(1); }}>{["all", "critical", "high", "medium", "low"].map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
-      <label className="nz-inline">{t("state")}<select value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>{["all", "not_met", "outdated", "retest_due", "partly", "waiting_approval"].map((s) => <option key={s} value={s}>{t(s)}</option>)}</select></label>
+      <label className="nz-inline">{t("risk")}<select aria-label={t("risk")} value={risk} onChange={(e) => { setRisk(e.target.value); setPage(1); }}>{["all", "critical", "high", "medium", "low"].map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
+      <label className="nz-inline">{t("state")}<select aria-label={t("state")} value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>{["all", "not_met", "outdated", "retest_due", "partly", "waiting_approval"].map((s) => <option key={s} value={s}>{t(s)}</option>)}</select></label>
     </form>
     {load.error ? <p className="error" role="alert">{errorWords(load.error, locale)} <button type="button" className="btn small" onClick={load.reload}>{t("retry")}</button></p> : load.loading ? <p role="status">{t("loading")}…</p> : d && <>
       <Table rows={d.items} id={(r) => r.id} onRow={(r) => onOpen(r.standard, r.control_id)} columns={[
