@@ -608,7 +608,7 @@ class Autopilot(unittest.TestCase):
     def test_watchdog_reads_only_organization_latest_records(self):
         with connect_postgres() as c:
             c.execute("INSERT INTO job_runs (org_id, key, slot, state, started_at) VALUES (%s, 'correlate', now(), 'running', now() - interval '1 hour')", (self.org,))  # fmt: skip
-            other_slot = c.execute("INSERT INTO job_runs (org_id, key, slot, state, started_at) VALUES (%s, 'forecast', now(), 'running', now() - interval '1 hour') RETURNING slot", (self.other,)).fetchone()["slot"]  # fmt: skip
+            other_slot = c.execute("INSERT INTO job_runs (org_id, key, slot, state, started_at) VALUES (%s, 'forecast', now(), 'running', now() - interval '1 hour') RETURNING slot", (self.other,)).fetchone()[0]  # fmt: skip
         try:
             jobs = {
                 j["key"]: j
