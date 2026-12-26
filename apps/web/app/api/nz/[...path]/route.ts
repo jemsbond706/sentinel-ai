@@ -6,8 +6,10 @@ import { inventoryRequest, requestOrigin, sessionScope } from "../../../session"
 // do what is enforced by the API itself. Requests that change something must come from this very site.
 const PREFIXES = new Set(["dashboards", "discover", "datasources", "iam", "approvals",
   "passport", "coverage", "twin", "detections", "purple", "investigations", "replay", "evidence", "lessons", "handovers", "calendar", "engine", "healing", "insight", "briefings",
-  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises"]);
+  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises", "purple-lab", "rule-center", "ioc-catalog"]);
 const NO_STORE = { "Cache-Control": "no-store" };
+// Larger bodies where the API accepts them: integration samples, lab reports of up to 1 MiB (JSON-escaped), STIX bundles.
+const BODY_LIMIT: Record<string, number> = { engine: 1_050_000, "purple-lab": 2_100_000, "ioc-catalog": 1_050_000 };
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
@@ -24,7 +26,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     return NextResponse.json({ detail: { code: "bad_origin" } }, { status: 403, headers: NO_STORE });
   }
   const body = write ? await request.text() : undefined;
-  if (body && body.length > (path[0] === "engine" ? 1_050_000 : 300_000)) return NextResponse.json({ detail: { code: "too_large" } }, { status: 413, headers: NO_STORE });
+  if (body && body.length > (BODY_LIMIT[path[0]] ?? 300_000)) return NextResponse.json({ detail: { code: "too_large" } }, { status: 413, headers: NO_STORE });
   const url = `/${path.map(encodeURIComponent).join("/").replaceAll("%3A", ":")}${new URL(request.url).search}`;
   const response = await inventoryRequest(url, {
     method: request.method, body: body || undefined,

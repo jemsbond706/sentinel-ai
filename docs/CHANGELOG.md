@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- [Purple Team Labs](PURPLE_TEAM_LABS.md): offline replay of the synthetic scenario *Suspicious Web Server Activity* (recon, execution, persistence)
+  through Suricata, Wazuh, Sigma and correlation rules, with scorecard, ATT&CK coverage, retest, "no alert" checklist and reports.
+  New Detection Engineering Center (versions, diff, rollback, regression, second-person approval, hash-chained audit), IOC catalogue
+  with STIX 2.1, import of Nmap/Caldera/Metasploit reports for the Red→Blue hand-off, and File Intelligence in malware reports
+  (true type, e-mail, ELF, signature presence, data-transfer capabilities, evidence IDs, organization YARA rules).
+  Migration 048 only adds tables. Nothing is installed on sensors and no external service is called.
+
 - [Lab](LAB.md) now replays four synthetic scenarios in the Red Team workspace. Users can pause, step through events and download the visible test logs without writing to monitoring or SIEM.
 
 - Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,

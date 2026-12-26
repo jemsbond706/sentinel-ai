@@ -52,9 +52,38 @@ def load(body: str) -> dict:
 # ---------- matching ----------
 
 
+def _repeated_group_is_ambiguous(pattern: str) -> bool:
+    """True when a repeated group holds a repeat, an alternative or another group: `(a+)+`, `(a|aa)+`, `((a)+)+`."""
+    stack: list[bool] = []
+    at = 0
+    while at < len(pattern):
+        ch = pattern[at]
+        if ch == "\\":
+            at += 2
+            continue
+        if ch == "[":  # a character class is one atom
+            end = pattern.find("]", at + 2)
+            at = len(pattern) if end < 0 else end + 1
+            continue
+        if ch == "(":
+            if stack:
+                stack[-1] = True
+            stack.append(False)
+        elif ch == ")" and stack:
+            risky = stack.pop()
+            if risky and at + 1 < len(pattern) and pattern[at + 1] in "*+?{":
+                return True
+            if risky and stack:
+                stack[-1] = True
+        elif stack and (ch == "|" or ch in "*+{"):
+            stack[-1] = True
+        at += 1
+    return False
+
+
 def safe_regex(pattern: str) -> re.Pattern:
-    """Refuses patterns that can take exponential time: a repeated group that itself repeats."""
-    if len(pattern) > 300 or re.search(r"\([^)]*[+*}][^)]*\)\s*[+*{]", pattern) or re.search(r"\\[1-9]", pattern):  # fmt: skip
+    """Refuses patterns that can take exponential time: a repeated group that holds a repeat, an alternative or a group."""
+    if len(pattern) > 300 or re.search(r"\\[1-9]", pattern) or _repeated_group_is_ambiguous(pattern):  # fmt: skip
         raise RuleError("regex", pattern)
     try:
         return re.compile(pattern)

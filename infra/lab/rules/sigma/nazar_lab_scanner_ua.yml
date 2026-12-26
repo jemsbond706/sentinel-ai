@@ -1,0 +1,18 @@
+title: Nazar lab scanner user agent
+id: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0101
+status: test
+description: The user agent of the synthetic scanner used in the Nazar lab exercise.
+author: NAZAR
+date: 2026-12-26
+logsource:
+  category: webserver
+detection:
+  selection:
+    c-useragent|contains: Nazar-Lab-Scanner
+  condition: selection
+falsepositives:
+  - None outside the lab
+level: medium
+tags:
+  - attack.reconnaissance
+  - attack.t1595.002

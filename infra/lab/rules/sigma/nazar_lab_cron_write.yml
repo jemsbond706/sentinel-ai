@@ -1,0 +1,21 @@
+title: Write to the cron directories
+id: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0103
+status: test
+description: A file created under /etc/cron.d or /etc/cron.daily.
+author: NAZAR
+date: 2026-12-26
+logsource:
+  product: linux
+  category: file_event
+detection:
+  selection:
+    TargetFilename|startswith:
+      - /etc/cron.d/
+      - /etc/cron.daily/
+  condition: selection
+falsepositives:
+  - Package installation (dpkg) writes cron files
+level: high
+tags:
+  - attack.persistence
+  - attack.t1053.003

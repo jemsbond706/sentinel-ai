@@ -13,3 +13,8 @@ The existing Compose browser suite in `apps/web/scripts/secops-browser.mjs` cove
 ## Remaining roadmap
 
 An isolated range with pinned training applications and per-adapter verification records remains a separate milestone. It requires a dedicated Compose project, disk capacity and an explicit decision to start it. Its network must have no path to production data or the internet. Practice never authorizes activity against a live system.
+
+## Purple Team Labs
+
+The Blue Team replay of prepared lab telemetry, the rule centre and the Red→Blue hand-off are described in
+[PURPLE_TEAM_LABS.md](PURPLE_TEAM_LABS.md). This Red Team lab and its scenarios are unchanged.
