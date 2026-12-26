@@ -42,6 +42,15 @@ def scenarios() -> dict[str, dict]:
     return out
 
 
+def yara_corpus() -> dict:
+    """The inert sample files YARA rules are regressed against: {"samples": [{"file", "label", "data"}...]}."""
+    folder = HERE / "yara-corpus"
+    manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
+    for sample in manifest["samples"]:
+        sample["data"] = (folder / sample["file"]).read_bytes()
+    return manifest
+
+
 def record_text(item: dict) -> str:
     return (
         item["record"] if isinstance(item["record"], str) else "\n".join(item["record"])

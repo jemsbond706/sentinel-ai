@@ -43,6 +43,8 @@ CATEGORIES = (
     "pentest",
     "automation",
     "security",
+    "detections",
+    "threat_intel",
     "system",
 )
 SENSITIVE = re.compile(
@@ -143,6 +145,7 @@ OWNER_BY_ACTION = {
 OWNER_BY_CATEGORY = {
     "incidents": "incidents", "vulns": "vulnerabilities", "pentest": "redteam", "scope": "redteam", "lab": "redteam", "monitoring": "monitoring",
     "collector": "collectors", "knowledge": "knowledge", "ai": "ai", "automation": "automation", "discovery": "assets", "inventory": "assets",
+    "detections": "siem", "threat_intel": "siem",
 }  # fmt: skip
 
 

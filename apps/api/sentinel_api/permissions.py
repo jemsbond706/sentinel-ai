@@ -144,6 +144,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("POST", r"/intel/lookup", "siem", "search"),
     ("GET", r"/malware.*", "siem", "view"),
     ("POST", r"/malware/analyze", "siem", "execute"),
+    ("POST", r"/malware/[^/]+/review", "ai", "execute"),
     ("GET", r"/syslog/messages", "logs", "view"),
     ("GET", r"/syslog/.*", "logs", "view"),
     (".*", r"/syslog/.*", "logs", "configure"),

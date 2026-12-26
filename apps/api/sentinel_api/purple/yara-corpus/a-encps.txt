@@ -1,0 +1,3 @@
+# NAZAR synthetic sample: the encoded command decodes to: Write-Output 'NAZAR-LAB-MARKER'
+# Indicators only (encoded command, hidden window); nothing harmful is encoded.
+powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAnAE4AQQBaAEEAUgAtAEwAQQBCAC0ATQBBAFIASwBFAFIAJwA=

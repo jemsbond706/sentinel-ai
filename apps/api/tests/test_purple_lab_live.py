@@ -420,18 +420,51 @@ class PurpleLab(unittest.TestCase):
         self.call(self.foreign, "DELETE", f"/ioc-catalog/{made['id']}", None, 404)
         self.call(self.admin, "DELETE", f"/ioc-catalog/{made['id']}", None, 204)
 
+    def test_ioc_incident_must_belong_to_the_organization(self):
+        with connect_postgres() as c:
+            mine = c.execute("SELECT id FROM incidents WHERE org_id = %s LIMIT 1", (self.org,)).fetchone()[0]  # fmt: skip
+            theirs = c.execute("SELECT id FROM incidents WHERE org_id = %s LIMIT 1", (self.other,)).fetchone()[0]  # fmt: skip
+        ioc = {"type": "ip", "value": "198.51.100.77", "synthetic": True}
+        refused = self.call(self.blue, "POST", "/ioc-catalog", {**ioc, "incident_id": str(theirs)}, 422).json()  # fmt: skip
+        self.assertEqual(refused["detail"]["code"], "incident_not_found")
+        made = self.call(self.blue, "POST", "/ioc-catalog", {**ioc, "incident_id": str(mine)}, 201).json()  # fmt: skip
+        self.call(self.blue, "PUT", f"/ioc-catalog/{made['id']}", {"incident_id": str(theirs)}, 422)  # fmt: skip
+        self.call(self.blue, "PUT", f"/ioc-catalog/{made['id']}", {"note": None}, 422)
+        self.call(self.blue, "POST", "/ioc-catalog", {**ioc, "note": "a\u0000b"}, 422)
+
+    def test_upload_matches_the_catalogue_and_review_falls_back_to_rules(self):
+        self.call(self.blue, "POST", "/ioc-catalog", {"type": "domain", "value": "api.telegram.org", "synthetic": True}, 201)  # fmt: skip
+        r = self.client.post("/malware/analyze?name=a.sh", content=SCRIPT, headers=self.blue["h"])  # fmt: skip
+        self.assertEqual(r.status_code, 201, r.text[:300])
+        analysis = r.json()["id"]
+        report = self.call(self.blue, "GET", f"/malware/{analysis}", None, 200).json()["report"]  # fmt: skip
+        self.assertEqual(
+            [m["value"] for m in report["ioc_matches"]], ["api.telegram.org"]
+        )
+        self.assertIn("ioc_catalog_match", {i["code"] for i in report["indicators"]})
+        self.assertIn(report["clamav"]["status"], ("not_configured", "unavailable"))
+        self.assertEqual(report["intel"]["deep"]["script"]["language"], "bash")
+        # No model is configured in the test stack: the rules' view comes back, named as such.
+        got = self.call(
+            self.blue, "POST", f"/malware/{analysis}/review", None, 200
+        ).json()
+        self.assertEqual(got["engine"], "rules")
+        self.assertTrue(got["fallback_reason"])
+        self.assertEqual(got["transfer"]["status"], "not_confirmed")
+        stored = self.call(self.blue, "GET", f"/malware/{analysis}", None, 200).json()["report"]  # fmt: skip
+        self.assertEqual(stored["ai_review"]["engine"], "rules")
+        self.call(self.foreign, "POST", f"/malware/{analysis}/review", None, 404)
+
     # ---------- File Intelligence on upload ----------
 
     def test_upload_gets_file_intelligence_and_organization_yara(self):
-        yara = 'rule live_lab_telegram {\n strings:\n  $t = "api.telegram.org/bot"\n condition:\n  $t\n}'
+        yara = 'rule live_lab_staging {\n strings:\n  $a = "tar czf /tmp/"\n  $b = "curl -s -"\n condition:\n  $a and $b\n}'
         rule = self.draft(body=yara, fmt="yara")
-        # YARA regression runs over the scenario records, which have no messenger URL: it cannot pass, so it is
-        # published here directly to test the scan. Approval rules stay covered by the tests above.
-        with connect_postgres() as c:
-            c.execute(
-                "UPDATE rule_library SET state = 'published' WHERE org_id = %s AND id = %s",
-                (self.org, rule["id"]),
-            )
+        path = f"/rule-center/rules/{rule['id']}"
+        # The inert sample corpus: one attack-labelled sample matches and no benign one, so it may be published.
+        tested = self.call(self.blue, "POST", f"{path}/test", None, 200).json()
+        self.assertEqual((tested["passed"], tested["tp"], tested["fp"]), (True, 1, 0))
+        self.call(self.lead, "POST", f"{path}/approve", {"note": ""}, 200)
         r = self.client.post(
             "/malware/analyze?name=a.sh", content=SCRIPT, headers=self.blue["h"]
         )
@@ -445,10 +478,10 @@ class PurpleLab(unittest.TestCase):
         )
         self.assertIn(
             {
-                "rule": "live_lab_telegram",
+                "rule": "live_lab_staging",
                 "origin": "organization",
                 "matched": True,
-                "strings": ["$t"],
+                "strings": ["$a", "$b"],
                 "status": "evaluated",
             },
             report["yara"],

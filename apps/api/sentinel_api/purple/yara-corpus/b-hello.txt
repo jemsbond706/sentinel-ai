@@ -1,0 +1,11 @@
+"""Prints a greeting. Used as a benign sample in rule regression."""
+import sys
+
+
+def main() -> int:
+    print("hello from the lab")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
