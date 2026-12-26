@@ -151,7 +151,9 @@ def problem(
         sent[i]["code"] in NETWORK for i in lists["network_evidence"]
     ):
         return "unsupported_network_claim"
-    if got["enough"] and not lists["evidence"]:
+    if not got["enough"]:
+        return "insufficient_evidence"
+    if not lists["evidence"]:
         return "no_evidence"
     cited = {sent[i]["code"] for i in lists["evidence"]}
     if set(lists["data_kinds"]) - {"none_seen"} and not cited & DATA_EVIDENCE:
@@ -205,10 +207,6 @@ def review(report: dict, member) -> dict:
     if why:
         return rules_view(report, why, len(sent))
     rules = (intel.get("conclusion") or {}).get("verdict")
-    if not got[
-        "enough"
-    ]:  # the model said it cannot tell: keep only what it says is unknown
-        got = {**got, "purposes": [], "risky": [], "data_kinds": [], "external_communication": False, "network_evidence": [], "advice": []}  # fmt: skip
     return {
         "rules_verdict": rules,
         "engine": "model", "model": assistant.model_name(member), "fallback_reason": None, "evidence_sent": len(sent), "at": now().isoformat(),
