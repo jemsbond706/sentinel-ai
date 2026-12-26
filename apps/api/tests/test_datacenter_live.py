@@ -103,14 +103,14 @@ class DataCenter(unittest.TestCase):
             c.execute("UPDATE dc_sources SET next_try_at = now() + interval '1 day' WHERE id <> %s", (source,))  # fmt: skip
         datacenter.due()
 
-    def reading(self, equipment, metric, value, ago=0):
+    def reading(self, equipment, metric, value, ago=0, origin="production"):
         """One reading the way the worker stores it."""
         with connect_postgres() as c:
             from psycopg.rows import dict_row
 
             with c.cursor(row_factory=dict_row) as cur:
                 point = cur.execute("SELECT * FROM dc_points WHERE equipment_id = %s AND metric = %s", (equipment, metric)).fetchone()  # fmt: skip
-                return datacenter.store(cur, point, value, datetime.now(UTC) - timedelta(seconds=ago))  # fmt: skip
+                return datacenter.store(cur, point, value, datacenter.now() - timedelta(seconds=ago), origin)  # fmt: skip
 
     def metered(self, kind="ups", name="U1", metrics=("battery_charge",), **more):
         hook = getattr(self, "hook", None) or self.source("webhook", name=f"hook-{name}")["id"]  # fmt: skip
@@ -245,6 +245,54 @@ class DataCenter(unittest.TestCase):
         self.assertEqual((e["state"], e["readings"]["battery_charge"]["state"], e["readings"]["load"]["value"]), ("unknown", "unknown", None))  # fmt: skip
         self.assertIsNone(self.see()["kpi"]["battery"]["value"])
         self.assertEqual([datacenter.translate({"metric": "smoke", "states": None, "scale": 1, "shift": 0}, v) for v in ("0", 1, 7, "x", None, "nan")], [0, 1, None, None, None, None])  # fmt: skip
+
+    def test_stale_origin_change_keeps_current_point_and_open_alarm(self):
+        ups = self.metered()
+        at = datetime.now(UTC)
+        with mock.patch.object(datacenter, "now", return_value=at):
+            self.assertEqual(self.reading(ups, "battery_charge", 5, 60, "synthetic"), "stored")  # fmt: skip
+            initial = self.see()
+            point = initial["equipment"][0]["readings"]["battery_charge"]
+            alarm = initial["alarms"][0]
+            self.assertEqual((point["origin"], point["value"], alarm["origin"]), ("synthetic", 5, "synthetic"))  # fmt: skip
+            self.assertEqual(self.reading(ups, "battery_charge", 95, 3600), "old")
+            d = self.see()
+            self.assertEqual(d["equipment"][0]["readings"]["battery_charge"], point)
+            self.assertEqual(d["alarms"][0]["id"], alarm["id"])
+            self.assertIsNone(d["alarms"][0]["cleared_at"])
+            self.assertIsNone(d["kpi"]["battery"]["value"])
+            # Preserve the intentional rule: a fresh real value may be slightly older.
+            self.assertEqual(self.reading(ups, "battery_charge", 95, 120), "stored")
+            d = self.see()
+            self.assertEqual(d["kpi"]["battery"]["value"], 95)
+            self.assertIsNotNone(d["alarms"][0]["cleared_at"])
+        with connect_postgres() as c:
+            self.assertEqual(
+                c.execute(
+                    "SELECT count(*) FROM dc_readings WHERE equipment_id = %s",
+                    (ups,),
+                ).fetchone()[0],
+                3,
+            )
+
+    def test_newer_but_stale_other_origin_is_not_recovery(self):
+        ups = self.metered()
+        at = datetime.now(UTC)
+        with mock.patch.object(datacenter, "now", return_value=at):
+            self.assertEqual(self.reading(ups, "battery_charge", 5, 60, "synthetic"), "stored")  # fmt: skip
+        with mock.patch.object(
+            datacenter, "now", return_value=at + timedelta(hours=2)
+        ):
+            # An hour later than the previous reading, but still an hour out of date.
+            self.assertEqual(self.reading(ups, "battery_charge", 95, 3600), "old")
+            d = self.see()
+            point = d["equipment"][0]["readings"]["battery_charge"]
+            self.assertEqual((point["origin"], point["value"], point["fresh"], point["state"]), ("synthetic", 5, False, "unknown"))  # fmt: skip
+            self.assertIsNone(d["alarms"][0]["cleared_at"])
+            self.assertEqual(self.reading(ups, "battery_charge", 97, 20), "stored")
+            d = self.see()
+            self.assertEqual(d["kpi"]["battery"]["value"], 97)
+            self.assertIsNotNone(d["alarms"][0]["cleared_at"])
 
     def test_pue_appears_only_when_both_sides_are_measured_now(self):
         pue = lambda: (self.see()["kpi"]["pue"]["value"], self.see()["kpi"]["pue"]["missing"])  # noqa: E731  # fmt: skip
