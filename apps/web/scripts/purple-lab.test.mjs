@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { purpleWords } from "../app/intel/words-purple.ts";
+import { conclusiveModelReview } from "../app/intel/review-presentation.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const views = ["purple-lab", "rule-center", "ioc-catalog", "file-intel"].map((f) => read(`../app/intel/${f}.tsx`)).join("\n");
@@ -39,4 +40,14 @@ test("Blue Team has the lab, rule centre and IOC catalogue; Red Team reaches the
 test("the browser proxy forwards the new API prefixes", () => {
   const route = read("../app/api/nz/[...path]/route.ts");
   for (const prefix of ["purple-lab", "rule-center", "ioc-catalog"]) assert.ok(route.includes(`"${prefix}"`), prefix);
+});
+
+test("historical and insufficient model reviews cannot show a conclusive risk", () => {
+  const evidence = [{ id: "fixture-1" }];
+  assert.equal(conclusiveModelReview(undefined), false);
+  assert.equal(conclusiveModelReview({ engine: "rules", enough: true, evidence }), false);
+  assert.equal(conclusiveModelReview({ engine: "model", enough: false, evidence }), false);
+  assert.equal(conclusiveModelReview({ engine: "model", evidence }), false);
+  assert.equal(conclusiveModelReview({ engine: "model", enough: true, evidence: [] }), false);
+  assert.equal(conclusiveModelReview({ engine: "model", enough: true, evidence }), true);
 });
