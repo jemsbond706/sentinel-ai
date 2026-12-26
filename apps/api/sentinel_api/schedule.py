@@ -196,7 +196,9 @@ def listing(member: Member) -> dict:
             row = {"key": key, "kind": kind, **setting, "every_minutes": (setting["every_minutes"] or when["every"]) if kind == "every" else None,
                 "at_time": None if kind == "every" else f"{setting['at_time'] or when['at']:%H:%M}", "weekday": (setting["weekday"] or when["weekday"]) if kind == "weekly" else None}  # fmt: skip
             current = slot(key, setting, at)
-            if not setting["enabled"] or ("every" not in when and at - current > CATCH_UP):
+            if not setting["enabled"] or (
+                "every" not in when and at - current > CATCH_UP
+            ):
                 current = None
             out.append({**row, "next_at": upcoming(key, setting, at) if setting["enabled"] else None, "last": last.get(key), "last_done": good.get(key), "week": week.get(key), "watchdog": assess(last.get(key), setting, at, current)})  # fmt: skip
         return {
