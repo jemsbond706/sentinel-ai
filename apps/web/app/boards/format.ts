@@ -29,6 +29,12 @@ export function when(value: string | number | Date, seconds = false): string {
   if (Number.isNaN(d.getTime())) return "—";
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`;
 }
+/** Stored report timestamps are absolute: keep the year and UTC explicit on every workstation. */
+export function utcStamp(value: string | null | undefined): string {
+  if (!value || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
 export function axisTime(value: number, bucket: number): string {
   const d = new Date(value);
   const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
