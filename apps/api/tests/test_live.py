@@ -19,6 +19,8 @@ LIVE = os.getenv("NAZAR_LIVE_TESTS") == "1" and os.getenv("POSTGRES_DB", "").end
 )
 # These tests write to the database directly and read at once; test_cache.py checks the cache itself.
 os.environ.setdefault("NAZAR_CACHE_SECONDS", "0")
+# Most tests are about other things than the second factor; test_hardening_live.py turns the policy on.
+os.environ.setdefault("MFA_REQUIRED", "off")
 os.environ.setdefault("NAZAR_SECRET_KEY", "unit-test-key-0123456789-0123456789")
 
 if LIVE:
@@ -27,7 +29,7 @@ if LIVE:
     from sentinel_api import accounts, permissions
     from sentinel_api.credentials import digest
     from sentinel_api.main import app
-    from sentinel_api.storage import connect_postgres, connect_redis
+    from sentinel_api.storage import connect_owner as connect_postgres, connect_redis
 
 
 @unittest.skipUnless(LIVE, "needs NAZAR_LIVE_TESTS=1 and a *_test database")

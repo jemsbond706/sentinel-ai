@@ -21,7 +21,7 @@ from tests.test_live import LIVE
 if LIVE:
     from sentinel_api import datacenter, dc_protocols
     from sentinel_api.drivers import SourceError
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 from tests.test_intelligence_live import TABLES
 

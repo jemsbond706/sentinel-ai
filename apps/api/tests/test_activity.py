@@ -66,17 +66,39 @@ class ActivityLogTests(unittest.TestCase):
             [e["message"] for e in activity.read_events(self.org)], ["after"]
         )
 
-    def test_clear_removes_rotated_copy_and_reports_bytes(self):
-        activity.write_event(self.org, "system", "a", "x")
-        activity.log_path(self.org).with_suffix(".jsonl.1").write_text("{}\n")
+    def test_clearing_sets_the_entries_aside_and_never_deletes_them(self):
+        activity.write_event(self.org, "system", "a", "before")
         self.assertGreater(activity.clear(self.org), 0)
-        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+        self.assertEqual(activity.read_events(self.org), [])
+        activity.write_event(self.org, "system", "a", "between")
+        activity.clear(self.org)
+        self.assertEqual(activity.clear(self.org), 0)  # nothing to set aside
+        kept = activity.read_events(self.org, archived=True)
+        self.assertEqual([e["message"] for e in kept], ["between", "before"])
+        self.assertEqual(activity.stats(self.org)["archives"], 2)
+
+    def test_the_copy_of_older_versions_is_still_read(self):
+        old = activity.log_path(self.org).with_suffix(".jsonl.1")
+        old.write_text(json.dumps({"message": "from before"}) + "\n")
+        self.assertEqual(activity.read_events(self.org, archived=True)[0]["message"], "from before")  # fmt: skip
+
+    def test_only_the_oldest_archives_go_and_only_over_the_limit(self):
+        with patch.dict(os.environ, {"ACTIVITY_LOG_ARCHIVES": "3"}):
+            for n in range(6):
+                activity.write_event(self.org, "system", "a", f"n{n}")
+                activity.clear(self.org)
+        kept = activity.read_events(self.org, archived=True)
+        self.assertEqual([e["message"] for e in kept], ["n5", "n4", "n3"])
 
     def test_rotation_at_size_limit(self):
         with patch.object(activity, "max_bytes", lambda: 2000):
             for n in range(40):
                 activity.write_event(self.org, "system", "a", f"line {n} " + "z" * 50)
-        self.assertTrue(activity.log_path(self.org).with_suffix(".jsonl.1").exists())
+        self.assertGreaterEqual(activity.stats(self.org)["archives"], 1)
+        every = activity.read_events(self.org, limit=1000) + activity.read_events(self.org, limit=1000, archived=True)  # fmt: skip
+        self.assertEqual(
+            [int(e["message"].split()[1]) for e in every], list(range(39, -1, -1))
+        )
         self.assertLess(activity.log_path(self.org).stat().st_size, 2300)
         self.assertEqual(
             activity.read_events(self.org, limit=1)[0]["message"][:7], "line 39"

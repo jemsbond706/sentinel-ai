@@ -18,7 +18,7 @@ if LIVE:
 
     from sentinel_api import autopilot, cache, permissions
     from sentinel_api.main import app
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 from tests.test_intelligence_live import RULE, TABLES
 

@@ -17,7 +17,7 @@ from tests.test_live import LIVE
 
 if LIVE:
     from sentinel_api import autopilot, schedule
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 MINE = ("alert_groups", "alert_refs", "alert_errors", "alert_marks", "maintenance_windows", "job_runs", "job_settings", "forecasts")  # fmt: skip
 

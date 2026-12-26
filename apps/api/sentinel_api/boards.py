@@ -24,7 +24,7 @@ from .cache import cached
 from .board_templates import TEMPLATES, WORKSPACES, template
 from .datasets import Aggregate, Filter, Metric, TimeRange
 from .inventory import Member, Membership
-from .storage import connect_postgres
+from .storage import carried, connect_postgres
 
 
 class BoardRoute(BoundedBodyRoute):
@@ -502,7 +502,9 @@ def draw(member: Membership, layout: list[dict], view: View) -> dict[str, dict]:
             return problem(error)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        return dict(zip([p["id"] for p in wanted], pool.map(one, wanted), strict=True))
+        return dict(
+            zip([p["id"] for p in wanted], pool.map(carried(one), wanted), strict=True)
+        )
 
 
 @router.post("/panels/query")

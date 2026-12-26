@@ -11,12 +11,12 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validator
 from redis.exceptions import RedisError
 
-from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
+from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache, open_to  # fmt: skip
 from . import cache, permissions
 from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
 from .activity import write_event
-from .storage import connect_postgres, connect_redis
+from .storage import connect_postgres, connect_redis, narrow
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
 router = APIRouter(route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])
@@ -53,9 +53,8 @@ UNITS_SQL = """WITH RECURSIVE mine AS (
 def membership(
     request: Request, user: Annotated[Account, Depends(account)]
 ) -> Membership:
-    if user.password_change_required:
-        # A one-time password only opens the password-change form, never organization data.
-        raise HTTPException(403, {"code": "password_change_required"})
+    # A one-time password only opens the password-change form, never organization data; so does a missing second factor.
+    open_to(user)
     try:
         with connect_postgres() as connection:
             row = connection.execute(MEMBERSHIP_SQL, (user.id,)).fetchone()
@@ -75,6 +74,7 @@ def membership(
         ) from error
     if not row:
         raise HTTPException(403, "Organization membership required")
+    narrow(row[0])
     matrix = permissions.restrict(
         permissions.matrix_of(row[2], row[1], row[3] if row[8] else None),
         row[5],

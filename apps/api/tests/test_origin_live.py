@@ -18,7 +18,7 @@ if LIVE:
     from psycopg.rows import dict_row
 
     from sentinel_api import autopilot, datacenter
-    from sentinel_api.storage import connect_postgres
+    from sentinel_api.storage import connect_owner as connect_postgres
 
 from tests.test_autopilot_live import MINE
 from tests.test_datacenter_live import DC

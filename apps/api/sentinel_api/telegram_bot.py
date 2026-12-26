@@ -247,6 +247,8 @@ T = {
         "srv_counts": "Serverlar: <b>{n}</b> · sog‘lom {ok} · ogohlantirish {warn} · kritik/javobsiz {bad}",
         "srv_problem": "🖥 {name}: {state}",
         "srv_recovered": "✅ <b>Server tiklandi</b>\n{name} yana sog‘lom.",
+        "dc_alarm": "🏢 <b>Data-markaz: {name}</b>\n{metric}: {sev}, {when}",
+        "dc_cleared": "✅ <b>Data-markaz: {name}</b>\n{metric}: me’yorga qaytdi",
         "srv_alert": "🖥 <b>Server muammosi</b>\n{name}: {state}",
         "srv_states": {
             "healthy": "sog‘lom",
@@ -456,6 +458,8 @@ T = {
         "srv_counts": "Серверы: <b>{n}</b> · норма {ok} · предупр. {warn} · критично/нет ответа {bad}",
         "srv_problem": "🖥 {name}: {state}",
         "srv_recovered": "✅ <b>Сервер восстановлен</b>\n{name} снова в норме.",
+        "dc_alarm": "🏢 <b>Дата-центр: {name}</b>\n{metric}: {sev}, {when}",
+        "dc_cleared": "✅ <b>Дата-центр: {name}</b>\n{metric}: снова в норме",
         "srv_alert": "🖥 <b>Проблема с сервером</b>\n{name}: {state}",
         "srv_states": {
             "healthy": "норма",
@@ -661,6 +665,8 @@ T = {
         "srv_counts": "Servers: <b>{n}</b> · healthy {ok} · warning {warn} · critical/down {bad}",
         "srv_problem": "🖥 {name}: {state}",
         "srv_recovered": "✅ <b>Server recovered</b>\n{name} is healthy again.",
+        "dc_alarm": "🏢 <b>Data centre: {name}</b>\n{metric}: {sev}, {when}",
+        "dc_cleared": "✅ <b>Data centre: {name}</b>\n{metric}: back to normal",
         "srv_alert": "🖥 <b>Server problem</b>\n{name}: {state}",
         "srv_states": {
             "healthy": "healthy",
@@ -940,6 +946,17 @@ def render_news(news: dict, locale: str, tz=None) -> list[str]:
         )
         for i in news["incidents"]
     ]
+    for r in news.get("rooms", ()):
+        facts = {"name": esc(r["name"]), "metric": esc(r["metric"].replace("_", " "))}
+        out.append(
+            t["dc_cleared"].format(**facts)
+            if r["cleared_at"]
+            else t["dc_alarm"].format(
+                **facts,
+                sev=t["sev"].get(r["severity"], r["severity"]),
+                when=when(r["opened_at"], tz),
+            )
+        )
     if len(out) > 10:
         out = out[:9] + [t["more"].format(n=len(out) - 9)]
     return out

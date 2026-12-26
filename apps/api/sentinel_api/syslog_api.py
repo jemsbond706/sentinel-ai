@@ -1,6 +1,7 @@
 """Syslog sources (which networks may send) and read-only search over received messages."""
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 import psycopg
@@ -30,18 +31,20 @@ class SourceInput(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     network: str = Field(min_length=2, max_length=50)
     asset_id: UUID | None = None
+    transport: Literal["any", "tcp", "tls"] = "any"
 
 
 class SourceUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    enabled: bool
+    enabled: bool | None = None
+    transport: Literal["any", "tcp", "tls"] | None = None
 
 
 def problem(status: int, code: str, value: str = "") -> HTTPException:
     return HTTPException(status, {"code": code, "value": value[:100]})
 
 
-SOURCE_FIELDS = """s.id, s.name, s.network::text AS network, s.asset_id, s.enabled, s.received, s.dropped,
+SOURCE_FIELDS = """s.id, s.name, s.network::text AS network, s.asset_id, s.enabled, s.transport, s.received, s.dropped, s.refused, s.trimmed_at,
     s.last_seen, host(s.last_sender) AS last_sender, s.created_at, a.name AS asset_name,
     creator.username AS created_by"""
 SOURCE_JOINS = """LEFT JOIN assets a ON a.org_id = s.org_id AND a.id = s.asset_id
@@ -99,8 +102,8 @@ def create_source(payload: SourceInput, member: Admin):
             if count >= MAX_SOURCES:
                 raise problem(409, "too_many_sources", str(MAX_SOURCES))
             connection.execute(
-                """INSERT INTO syslog_sources (org_id, id, name, network, asset_id, created_by)
-                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                """INSERT INTO syslog_sources (org_id, id, name, network, asset_id, created_by, transport)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
                 (
                     member.org_id,
                     source_id,
@@ -108,6 +111,7 @@ def create_source(payload: SourceInput, member: Admin):
                     str(network),
                     payload.asset_id,
                     member.actor_id,
+                    payload.transport,
                 ),
             )
     except psycopg.errors.UniqueViolation:
@@ -131,22 +135,26 @@ def create_source(payload: SourceInput, member: Admin):
 def update_source(source_id: UUID, payload: SourceUpdate, member: Admin):
     with connect_postgres() as connection:
         row = connection.execute(
-            """UPDATE syslog_sources SET enabled = %s WHERE org_id = %s AND id = %s
-               RETURNING name, network::text""",
-            (payload.enabled, member.org_id, source_id),
+            """UPDATE syslog_sources SET enabled = coalesce(%s, enabled), transport = coalesce(%s, transport)
+               WHERE org_id = %s AND id = %s RETURNING name, network::text, enabled, transport""",
+            (payload.enabled, payload.transport, member.org_id, source_id),
         ).fetchone()
     if not row:
         raise HTTPException(404, "Source not found")
     write_event(
         member.org_id,
         "syslog",
-        "source.enabled" if payload.enabled else "source.disabled",
-        f"Syslog source {row[0]} ({row[1]}) {'enabled' if payload.enabled else 'disabled'}",
+        "source.transport"
+        if payload.enabled is None
+        else "source.enabled"
+        if payload.enabled
+        else "source.disabled",
+        f"Syslog source {row[0]} ({row[1]}): {'enabled' if row[2] else 'disabled'}, accepts {row[3]}",
         level="security",
         actor=member.username,
         details={"source": row[0]},
     )
-    return {"id": source_id, "enabled": payload.enabled}
+    return {"id": source_id, "enabled": row[2], "transport": row[3]}
 
 
 @router.delete("/sources/{source_id}", status_code=204)

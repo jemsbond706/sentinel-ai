@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from . import datasets
 from .datasets import Aggregate, Metric, Query, TimeRange
 from .inventory import Membership
+from .storage import carried
 
 WEIGHTS = {
     "severity": 25,
@@ -429,7 +430,7 @@ def collect(member: Membership, now: datetime | None = None) -> dict[str, dict]:
         ("ai_threats", "ai_defense", ai_threats),
     )  # fmt: skip
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda job: attempt(*job), others))
+        list(pool.map(carried(lambda job: attempt(*job)), others))
     return out
 
 

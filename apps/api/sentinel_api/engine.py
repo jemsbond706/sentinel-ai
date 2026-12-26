@@ -34,7 +34,7 @@ from .common import Strict, Text, database, fail, log, now, one
 from .credentials import digest
 from .drivers import Http, SourceError, Target, allowed_address
 from .inventory import Member
-from .storage import connect_redis
+from .storage import connect_redis, narrow
 
 ENGINE = 1
 MAX_BODY = 1_000_000
@@ -857,9 +857,10 @@ def deliver(connector_id: UUID, authorization: str, body: bytes) -> dict:
     row = database(
         lambda c: c.execute("SELECT * FROM connectors WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone()
     )  # fmt: skip
-    room = None if row else database(lambda c: c.execute("SELECT enabled FROM dc_sources WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone())  # fmt: skip
+    room = None if row else database(lambda c: c.execute("SELECT org_id, enabled FROM dc_sources WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone())  # fmt: skip
     if not row and not room:
         raise fail(401, "unauthorized")
+    narrow((row or room)["org_id"])
     try:
         with connect_redis() as client:
             key = f"sentinel:ingest:{connector_id}:{now():%H%M}"

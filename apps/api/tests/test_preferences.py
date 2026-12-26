@@ -124,6 +124,8 @@ class LoginTests(unittest.TestCase):
             False,
             theme,
             None,
+            "local",
+            False,
         )
         connection = mock.MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = (

@@ -1,5 +1,8 @@
+import hmac
+import os
 import re
 import secrets
+from ipaddress import ip_address
 from threading import BoundedSemaphore
 from typing import Annotated, Literal
 from uuid import UUID
@@ -28,6 +31,12 @@ JSON_BODY_BYTES = 8192
 LOGIN_WINDOW_SECONDS = 60
 INSTANCE_LOGIN_LIMIT = 30
 ACCOUNT_LOGIN_LIMIT = 10
+# One address may use only a part of what the whole instance allows.
+ADDRESS_LOGIN_LIMIT = 20
+# A browser that signed in to this account before. Its attempts are counted apart from those of strangers, so nobody can
+# keep a person out by typing wrong passwords. For everyone else the three limits above stay as they are.
+DEVICE_LOGIN_LIMIT = 5
+DEVICE_SECONDS = 180 * 86400
 password_workers = BoundedSemaphore(4)
 
 
@@ -89,6 +98,8 @@ class LoginInput(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
     # Second factor: an authenticator code or a recovery code, when the account uses one.
     code: SecretStr | None = Field(None, max_length=20)
+    # Given by an earlier sign-in to this browser; see DEVICE_LOGIN_LIMIT.
+    device: SecretStr | None = Field(None, max_length=43)
 
 
 Mode = Literal["easy", "professional", "expert"]
@@ -115,6 +126,8 @@ class Session(BaseModel):
     # The account's saved theme (see preferences.py); None until the person picks one.
     theme: Theme | None = None
     password_change_required: bool = False
+    mfa_setup_required: bool = False
+    device: str | None = None
 
 
 class Account(BaseModel):
@@ -123,6 +136,41 @@ class Account(BaseModel):
     mode: Mode = "professional"
     platform_operator: bool = False
     password_change_required: bool = False
+    # The policy asks for a second factor and there is none yet: only the page that sets it up opens.
+    mfa_setup_required: bool = False
+
+
+def mfa_policy() -> str:
+    """admins (default): administrators and platform operators; everyone; off."""
+    value = os.getenv("MFA_REQUIRED", "admins")
+    return value if value in ("admins", "everyone", "off") else "admins"
+
+
+# Needs `a` (local_accounts). True while the policy asks for a second factor that is not set up.
+MFA_MISSING = """(%(mfa)s <> 'off' AND NOT EXISTS (SELECT 1 FROM account_mfa f WHERE f.account_id = a.id AND f.confirmed_at IS NOT NULL)
+    AND (%(mfa)s = 'everyone' OR a.platform_operator OR EXISTS (SELECT 1 FROM memberships q WHERE q.account_id = a.id AND q.role = 'admin')))"""
+
+
+def open_to(user: Account) -> Account:
+    """Everything but the password and second-factor pages passes here."""
+    code = "password_change_required" if user.password_change_required else "mfa_setup_required" if user.mfa_setup_required else None  # fmt: skip
+    if code:
+        raise HTTPException(403, {"code": code}, headers={"Cache-Control": "no-store"})
+    return user
+
+
+def client_address(request: Request) -> str | None:
+    """Who is really asking. The web server says so and proves with WEB_PROXY_KEY that it is the web server."""
+    key = os.getenv("WEB_PROXY_KEY", "")
+    given = request.headers.get("x-nazar-proxy-key", "")
+    if key and hmac.compare_digest(given.encode(), key.encode()):
+        value = request.headers.get("x-nazar-client", "")
+    else:
+        value = request.client.host if request.client else ""
+    try:
+        return str(ip_address(value))
+    except ValueError:
+        return None
 
 
 def unauthorized() -> HTTPException:
@@ -169,13 +217,36 @@ def too_many_attempts(wait: int) -> HTTPException:
     )
 
 
-def limit_attempts(username: str) -> None:
+def device_key(token: str) -> str:
+    return "sentinel:device:" + digest(token)
+
+
+def known_device(client, username: str, token: str | None) -> str | None:
+    """The key of a browser that signed in to exactly this account before."""
+    if not token or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        return None
+    key = device_key(token)
+    return key if client.get(key) == digest(username) else None
+
+
+def limit_attempts(username: str, address: str | None = None, device: str | None = None) -> bool:  # fmt: skip
+    """Counts one attempt. True for a known browser. The narrow limits come first, so attempts they refuse do not use up
+    what everybody shares."""
     with connect_redis() as client:
-        if increment_attempts(client, "sentinel:login:global") > INSTANCE_LOGIN_LIMIT:
-            raise too_many_attempts(LOGIN_WINDOW_SECONDS)
-        key = "sentinel:login:" + digest(username)
-        if increment_attempts(client, key) > ACCOUNT_LOGIN_LIMIT:
-            raise too_many_attempts(LOGIN_WINDOW_SECONDS)
+        if key := known_device(client, username, device):
+            if increment_attempts(client, "sentinel:login:device:" + digest(device)) > DEVICE_LOGIN_LIMIT:  # fmt: skip
+                # Guessing from a stolen browser: from now on it is a stranger.
+                client.delete(key)
+                raise too_many_attempts(LOGIN_WINDOW_SECONDS)
+            return True
+        for key, limit in (
+            ("sentinel:login:address:" + digest(address) if address else None, ADDRESS_LOGIN_LIMIT),
+            ("sentinel:login:" + digest(username), ACCOUNT_LOGIN_LIMIT),
+            ("sentinel:login:global", INSTANCE_LOGIN_LIMIT),
+        ):  # fmt: skip
+            if key and increment_attempts(client, key) > limit:
+                raise too_many_attempts(LOGIN_WINDOW_SECONDS)
+    return False
 
 
 def check_password(password: str, salt: bytes, expected: bytes) -> bool:
@@ -187,39 +258,68 @@ def check_password(password: str, salt: bytes, expected: bytes) -> bool:
         password_workers.release()
 
 
+def password_ok(source: str, username: str, password: str, salt: bytes, expected: bytes) -> bool:  # fmt: skip
+    """The same question for every place that asks for a password again."""
+    if source != "ldap":
+        return check_password(password, salt, expected)
+    from . import directory
+
+    if not password_workers.acquire(blocking=False):
+        raise too_many_attempts(1)
+    try:
+        return directory.accepts(username, password)
+    except directory.DirectoryError as error:
+        raise unavailable() from error
+    finally:
+        password_workers.release()
+
+
 @router.post("/login", dependencies=[Depends(no_cache)])
-def login(payload: LoginInput) -> Session:
+def login(payload: LoginInput, request: Request) -> Session:
     from . import mfa
 
     username = normalize_username(payload.username)
     if not valid_username(username):
         raise unauthorized()
 
+    address = client_address(request)
+    given = payload.device.get_secret_value() if payload.device else None
     try:
-        limit_attempts(username)
+        known = limit_attempts(username, address, given)
         with connect_postgres() as connection:
             row = connection.execute(
                 """SELECT a.id, a.password_salt, a.password_hash,
                           a.experience_mode,
                           a.disabled OR COALESCE(a.expires_at <= now(), false),
-                          a.must_change_password, p.theme, a.session_minutes
+                          a.must_change_password, p.theme, a.session_minutes, a.auth_source,
+                          """
+                + MFA_MISSING
+                + """
                    FROM local_accounts a
                    LEFT JOIN user_preferences p ON p.account_id = a.id
-                   WHERE a.username = %s""",
-                (username,),
+                   WHERE a.username = %(name)s""",
+                {"name": username, "mfa": mfa_policy()},
             ).fetchone()
 
         salt, expected = (row[1], row[2]) if row else (bytes(16), bytes(32))
         if (
-            not check_password(payload.password.get_secret_value(), salt, expected)
+            not password_ok(
+                row[8] if row else "local",
+                username,
+                payload.password.get_secret_value(),
+                salt,
+                expected,
+            )
             or not row
         ):
             if row:
-                log_sign_in(row[0], username, ok=False)
+                log_sign_in(row[0], username, ok=False, address=address, known=known)
             raise unauthorized()
         if row[4]:
             # A disabled account gets the same answer as a wrong password: no account enumeration.
-            log_sign_in(row[0], username, ok=False, disabled=True)
+            log_sign_in(
+                row[0], username, ok=False, disabled=True, address=address, known=known
+            )
             raise unauthorized()
 
         # The password was right, so saying that a code is needed tells nothing to a stranger.
@@ -232,7 +332,9 @@ def login(payload: LoginInput) -> Session:
                         headers={"Cache-Control": "no-store"},
                     )
                 if not mfa.verify(connection, row[0], payload.code.get_secret_value()):
-                    log_sign_in(row[0], username, ok=False)
+                    log_sign_in(
+                        row[0], username, ok=False, address=address, known=known
+                    )
                     raise HTTPException(
                         401,
                         {"code": "mfa_wrong"},
@@ -250,18 +352,22 @@ def login(payload: LoginInput) -> Session:
                 # Per-account index, so disabling an account or changing its password ends every session.
                 transaction.sadd(index, key)
                 transaction.expire(index, max(seconds, SESSION_SECONDS, 86400))
+                device = given if known else secrets.token_urlsafe(32)
+                transaction.set(device_key(device), digest(username), ex=DEVICE_SECONDS)
                 transaction.execute()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
 
-    log_sign_in(row[0], username, ok=True)
+    log_sign_in(row[0], username, ok=True, address=address, known=known)
     return Session(
         access_token=token,
         expires_in=seconds,
         mode=row[3],
         mode_saved=True,
         theme=row[6],
-        password_change_required=row[5],
+        password_change_required=row[5] and row[8] == "local",
+        mfa_setup_required=row[9],
+        device=device,
     )
 
 
@@ -284,7 +390,7 @@ def revoke_sessions(account_id, keep: str | None = None) -> None:
                 transaction.execute()
 
 
-def log_sign_in(account_id, username: str, ok: bool, disabled: bool = False) -> None:
+def log_sign_in(account_id, username: str, ok: bool, disabled: bool = False, address: str | None = None, known: bool = False) -> None:  # fmt: skip
     """Record sign-ins in the account's organization log. Never logs the password."""
     try:
         with connect_postgres() as connection:
@@ -305,6 +411,7 @@ def log_sign_in(account_id, username: str, ok: bool, disabled: bool = False) -> 
             else f"Failed sign-in for {username}: wrong password",
             level="info" if ok else "security",
             actor=username,
+            details={"address": address or "unknown", "known_browser": known},
         )
 
 
@@ -319,10 +426,14 @@ def account(credentials: Bearer) -> Account:
 
         with connect_postgres() as connection:
             row = connection.execute(
-                """SELECT id, username, experience_mode, platform_operator, must_change_password
-                   FROM local_accounts WHERE id = %s AND NOT disabled
+                """SELECT id, username, experience_mode, platform_operator,
+                          must_change_password AND auth_source = 'local',
+                          """
+                + MFA_MISSING
+                + """
+                   FROM local_accounts a WHERE id = %(id)s AND NOT disabled
                      AND (expires_at IS NULL OR expires_at > now())""",
-                (account_id,),
+                {"id": account_id, "mfa": mfa_policy()},
             ).fetchone()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
@@ -334,6 +445,7 @@ def account(credentials: Bearer) -> Account:
         mode=row[2],
         platform_operator=row[3],
         password_change_required=row[4],
+        mfa_setup_required=row[5],
     )
 
 
@@ -374,9 +486,11 @@ def change_password(
         limit_attempts(user.username)
         with connect_postgres() as connection:
             row = connection.execute(
-                "SELECT password_salt, password_hash FROM local_accounts WHERE id = %s",
+                "SELECT password_salt, password_hash, auth_source FROM local_accounts WHERE id = %s",
                 (user.id,),
             ).fetchone()
+        if row and row[2] != "local":
+            raise HTTPException(409, {"code": "directory_account"}, headers={"Cache-Control": "no-store"})  # fmt: skip
         if not row or not check_password(current, row[0], row[1]):
             raise HTTPException(
                 403, {"code": "wrong_password"}, headers={"Cache-Control": "no-store"}

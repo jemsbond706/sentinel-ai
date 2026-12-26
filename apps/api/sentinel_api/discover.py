@@ -24,7 +24,7 @@ from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
 from .datasets import DATASETS, Aggregate, Query, TimeRange, dataset_for, resolve
 from .inventory import Member
-from .storage import connect_postgres
+from .storage import carried, connect_postgres
 
 router = APIRouter(
     prefix="/discover",
@@ -275,7 +275,7 @@ def universal(
             }
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        groups = list(pool.map(one, allowed))
+        groups = list(pool.map(carried(one), allowed))
     if member.can("dashboards", "view"):
         rows = datasets.run(
             lambda c: c.execute(

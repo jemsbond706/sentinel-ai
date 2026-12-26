@@ -18,6 +18,7 @@ from .auth import (
     Theme,
     account,
     no_cache,
+    open_to,
     unavailable,
 )
 from .storage import connect_postgres
@@ -60,10 +61,7 @@ def effective(assigned: Mode, mode: Mode | None, theme: Theme | None) -> Prefere
 
 
 def signed_in(user: Annotated[Account, Depends(account)]) -> Account:
-    if user.password_change_required:
-        # A one-time password only opens the password-change form.
-        raise HTTPException(403, {"code": "password_change_required"})
-    return user
+    return open_to(user)
 
 
 User = Annotated[Account, Depends(signed_in)]

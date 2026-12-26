@@ -22,7 +22,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 from redis.exceptions import RedisError
 
 from .board_templates import WORKSPACES
-from . import approvals, permissions
+from . import approvals, directory, permissions
 from .activity import write_event
 from .auth import BoundedBodyRoute, Mode, no_cache, revoke_sessions, session_index
 from .credentials import derive_password, normalize_username, valid_username
@@ -402,6 +402,8 @@ class Person(BaseModel):
     expires_at: AwareDatetime | None = None
     session_minutes: Annotated[int, Field(ge=5, le=1440)] | None = None
     disabled: bool = False
+    # ldap: the password is that of the company directory; the rights are still given here.
+    auth_source: Literal["local", "ldap"] = "local"
 
     @field_validator("modules")
     @classmethod
@@ -423,7 +425,7 @@ class NewPerson(Person):
         return value
 
 
-PEOPLE = """SELECT a.id, a.username, a.first_name, a.last_name, a.middle_name, a.email, a.phone, a.employee_id, a.position,
+PEOPLE = """SELECT a.id, a.username, a.first_name, a.last_name, a.middle_name, a.email, a.phone, a.employee_id, a.position, a.auth_source,
        a.experience_mode AS mode, a.disabled, a.must_change_password, a.expires_at, a.session_minutes, a.platform_operator,
        a.created_at, m.role, coalesce(m.role_key, CASE WHEN m.role = 'admin' THEN 'org_admin' ELSE 'viewer' END) AS role_key,
        m.custom_role_id, r.name AS custom_role, m.scope, m.modules, m.workspaces, m.allow_export, m.allow_ai, m.home_dashboard,
@@ -504,6 +506,11 @@ def write_membership(
         )
 
 
+def directory_ready(source: str) -> None:
+    if source == "ldap" and not directory.ready():
+        raise fail(409, "directory_missing")
+
+
 def elevated(key: str | None) -> bool:
     return key == "org_admin"
 
@@ -511,6 +518,7 @@ def elevated(key: str | None) -> bool:
 @router.post("/users", status_code=201)
 def create_person(payload: NewPerson, member: Member) -> dict:
     password, salt, new = one_time_password(), secrets.token_bytes(16), uuid4()
+    directory_ready(payload.auth_source)
 
     def work(c):
         legacy, key, matrix, mode = role_of(c, member, payload)
@@ -523,11 +531,11 @@ def create_person(payload: NewPerson, member: Member) -> dict:
             granted = payload.model_copy(update={"role_key": "viewer"})
         c.execute(
             """INSERT INTO local_accounts (id, username, password_salt, password_hash, experience_mode, must_change_password,
-                   first_name, last_name, middle_name, email, phone, employee_id, position, expires_at, session_minutes, disabled)
-               VALUES (%s, %s, %s, %s, %s, true, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   first_name, last_name, middle_name, email, phone, employee_id, position, expires_at, session_minutes, disabled, auth_source)
+               VALUES (%s, %s, %s, %s, %s, true, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (new, payload.username, salt, derive_password(password, salt), payload.mode or mode, payload.first_name,
              payload.last_name, payload.middle_name, payload.email, payload.phone, payload.employee_id, payload.position,
-             payload.expires_at, payload.session_minutes, payload.disabled),
+             payload.expires_at, payload.session_minutes, payload.disabled, payload.auth_source),
         )  # fmt: skip
         write_membership(c, member.org_id, new, granted, legacy, key)
         if granted is not payload:
@@ -561,7 +569,7 @@ def create_person(payload: NewPerson, member: Member) -> dict:
     return {
         "id": new,
         "username": payload.username,
-        "one_time_password": password,
+        "one_time_password": password if payload.auth_source == "local" else None,
         "approval": waiting,
     }
 
@@ -602,6 +610,8 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
 
     def work(c):
         old = subject(c, member, account_id)
+        if payload.auth_source != old["auth_source"]:
+            directory_ready(payload.auth_source)
         legacy, key, matrix, mode = role_of(c, member, payload)
         access = (
             key,
@@ -616,6 +626,7 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
             payload.allow_ai,
             payload.disabled,
             payload.expires_at,
+            payload.auth_source,
         )
         before = (
             None if old["custom_role_id"] else old["role_key"],
@@ -628,6 +639,7 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
             old["allow_ai"],
             old["disabled"],
             old["expires_at"],
+            old["auth_source"],
         )
         changed = access != before
         if myself and changed:
@@ -664,9 +676,9 @@ def update_person(account_id: UUID, payload: Person, member: Member) -> dict:
             )
         c.execute(
             """UPDATE local_accounts SET experience_mode = %s, first_name = %s, last_name = %s, middle_name = %s, email = %s,
-                      phone = %s, employee_id = %s, position = %s, expires_at = %s, session_minutes = %s, disabled = %s WHERE id = %s""",
+                      phone = %s, employee_id = %s, position = %s, expires_at = %s, session_minutes = %s, disabled = %s, auth_source = %s WHERE id = %s""",
             (payload.mode or mode, payload.first_name, payload.last_name, payload.middle_name, payload.email, payload.phone,
-             payload.employee_id, payload.position, payload.expires_at, payload.session_minutes, payload.disabled, account_id),
+             payload.employee_id, payload.position, payload.expires_at, payload.session_minutes, payload.disabled, payload.auth_source, account_id),
         )  # fmt: skip
         write_membership(c, member.org_id, account_id, granted, legacy, key)
         audit(
@@ -719,6 +731,8 @@ def reset_password(account_id: UUID, member: Member) -> dict:
 
     def work(c):
         row = subject(c, member, account_id)
+        if row["auth_source"] != "local":
+            raise fail(409, "directory_account")
         c.execute(
             "UPDATE local_accounts SET password_salt = %s, password_hash = %s, must_change_password = true WHERE id = %s",
             (salt, derive_password(password, salt), account_id),
