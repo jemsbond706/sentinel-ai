@@ -227,6 +227,30 @@ class Review(unittest.TestCase):
                 got = file_ai.review(r, object())
             self.assertEqual((got["engine"], got["fallback_reason"]), ("rules", reason))
 
+    def test_insufficient_model_evidence_keeps_rules_and_no_model_risk(self):
+        r = self.report()
+        _, sent = file_ai.offer(r)
+        for evidence in ([], list(sent)[:1]):
+            with self.subTest(evidence=evidence):
+                answer = self.answer(
+                    sent,
+                    enough=False,
+                    evidence=evidence,
+                    data_kinds=[],
+                    risk="critical",
+                    priority="p1",
+                    confidence="high",
+                )
+                with mock.patch.object(assistant, "consult", return_value=answer):
+                    got = file_ai.review(r, object())
+                self.assertEqual(got["engine"], "rules")
+                self.assertEqual(got["fallback_reason"], "insufficient_evidence")
+                self.assertIsNone(got["risk"])
+                self.assertNotIn("priority", got)
+                self.assertNotIn("external_communication", got)
+                self.assertEqual(got["evidence"], [])
+                self.assertEqual(got["transfer"]["status"], "not_confirmed")
+
     def test_model_offline_falls_back_to_rules(self):
         r = self.report()
         with mock.patch.object(
