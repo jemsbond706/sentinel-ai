@@ -1,11 +1,12 @@
 import argparse
 import secrets
+import signal
 import sys
 import uuid
 from getpass import getpass
 from pathlib import Path
 
-from psycopg.errors import UniqueViolation
+from psycopg.errors import InsufficientPrivilege, UniqueViolation
 
 from .credentials import (
     MAX_PASSWORD,
@@ -118,7 +119,11 @@ def assign_membership(slug: str, username: str, role: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("migrate")
+    commands.add_parser("migrate").add_argument(
+        "--stay",
+        action="store_true",
+        help="Say that it is done in /tmp/migrated and wait, as a service of Compose.",
+    )
     create = commands.add_parser("create-user")
     create.add_argument("username")
     create.add_argument("--password-stdin", action="store_true")
@@ -145,11 +150,21 @@ def main() -> None:
 
     if args.command == "migrate":
         migrate()
+        if args.stay:
+            Path("/tmp/migrated").touch()
+            print("Database is up to date.", flush=True)
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+            while True:
+                signal.pause()
         return
 
     if args.command in ("grant-operator", "revoke-operator"):
         try:
             set_operator(args.username, args.command == "grant-operator")
+        except InsufficientPrivilege:
+            parser.error(
+                "Run this in the `migrate` service: the API may not make operators."
+            )
         except ValueError as error:
             parser.error(str(error))
         return

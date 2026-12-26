@@ -9,6 +9,7 @@ superuser, owns a table or may switch row security off:
 - `nazar_worker`    collector, analyzer and the intelligence worker: all organizations, no passwords, no second factors.
 - `nazar_syslog`, `nazar_intel`, `nazar_telegram`, `nazar_webscan`, `nazar_mail`
                     talk to other networks, so each may touch only its own tables.
+- `nazar_backup`    reads everything, changes nothing, and hands it only to the encrypted nightly copy.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ API, WORKER = "nazar_api", "nazar_worker"
 SYSLOG, INTEL, TELEGRAM, WEBSCAN, MAIL = "nazar_syslog", "nazar_intel", "nazar_telegram", "nazar_webscan", "nazar_mail"  # fmt: skip
 # Role -> the variable of the migration service that holds its password.
 ROLES = {role: f"{role.upper()}_PASSWORD" for role in (API, WORKER, SYSLOG, INTEL, TELEGRAM, WEBSCAN, MAIL)}  # fmt: skip
+
+BACKUP = "nazar_backup"
 
 # Rows that say who did what. The application adds and reads them; nobody it serves can rewrite them.
 APPEND_ONLY = ("activity_log_resets", "asset_events", "collector_agent_events", "collector_policy_events", "discovery_audit", "evidence_log", "iam_audit", "incident_events", "investigation_log", "monitoring_alert_events", "pentest_events", "platform_audit", "scope_events", "vulnerability_events")  # fmt: skip
@@ -84,6 +87,21 @@ def grant(c, rights: str | sql.Composable, table: str, role: str) -> None:
     c.execute(sql.SQL("GRANT {} ON {} TO {}").format(rights, sql.Identifier(table), sql.Identifier(role)))  # fmt: skip
 
 
+def account(c, role: str, variable: str, database: str) -> None:
+    who = sql.Identifier(role)
+    if not c.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone():
+        c.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(who))
+    c.execute(sql.SQL("ALTER ROLE {} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS").format(who))  # fmt: skip
+    if password := os.getenv(variable, ""):
+        if len(password) < 24:
+            raise RuntimeError(f"{variable} must have at least 24 characters.")
+        # Only the verifier travels, so a statement log never holds the password.
+        verifier = c.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256").decode()  # fmt: skip
+        c.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(who, sql.Literal(verifier)))  # fmt: skip
+    c.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(database), who))  # fmt: skip
+    c.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(who))
+
+
 def apply(c) -> None:
     """In the transaction of the migration, as the owner of the schema."""
     if not c.execute("SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user").fetchone()[0]:  # fmt: skip
@@ -94,19 +112,13 @@ def apply(c) -> None:
     database = c.execute("SELECT current_database()").fetchone()[0]
     c.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
     c.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(database)))  # fmt: skip
-    for role, variable in ROLES.items():
+    for role, variable in {**ROLES, BACKUP: "NAZAR_BACKUP_PASSWORD"}.items():
+        account(c, role, variable, database)
+    # Row security does not apply to it, otherwise the copy would be missing rows without a word.
+    c.execute(sql.SQL("ALTER ROLE {} BYPASSRLS").format(sql.Identifier(BACKUP)))
+    c.execute(sql.SQL("GRANT pg_read_all_data TO {}").format(sql.Identifier(BACKUP)))
+    for role in ROLES:
         who = sql.Identifier(role)
-        if not c.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone():  # fmt: skip
-            c.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(who))
-        c.execute(sql.SQL("ALTER ROLE {} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS").format(who))  # fmt: skip
-        if password := os.getenv(variable, ""):
-            if len(password) < 24:
-                raise RuntimeError(f"{variable} must have at least 24 characters.")
-            # Only the verifier travels, so a statement log never holds the password.
-            verifier = c.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256").decode()  # fmt: skip
-            c.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(who, sql.Literal(verifier)))  # fmt: skip
-        c.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(database), who))  # fmt: skip
-        c.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(who))
         c.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(who))  # fmt: skip
         c.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {}").format(who))  # fmt: skip
 

@@ -132,7 +132,7 @@ class LoginTests(unittest.TestCase):
             row
         )
         with (
-            mock.patch.object(auth, "limit_attempts"),
+            mock.patch.object(auth, "limit_attempts", return_value=False),
             # This account has no second factor (test_intelligence_live covers accounts that do).
             mock.patch.object(mfa, "required", return_value=False),
             mock.patch.object(auth, "check_password", return_value=True),
