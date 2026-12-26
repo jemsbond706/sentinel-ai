@@ -56,7 +56,7 @@ const entries = {
   aiEvents: { id: "aiEvents", icon: "alert", path: "/ai-defense/events" },
   aiAssets: { id: "aiAssets", icon: "layers", path: "/ai-defense/assets" },
   learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
-  lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
+  lab: { id: "lab", icon: "grid", path: "/lab" },
   agents: { id: "agents", icon: "bot", path: "/agents" },
   soar: { id: "soar", icon: "terminal", path: "/automation" },
   malware: { id: "malware", icon: "alert", path: "/malware" },
