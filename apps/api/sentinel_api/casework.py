@@ -200,16 +200,16 @@ def handovers(member: Member) -> dict:
         start = rows[0]["ends_at"] if rows else end - timedelta(hours=8)
         start = max(start, end - timedelta(days=2))
         current = shift_facts(c, member.org_id, start, end)
-        if not can_view_monitoring:  # the number of outages stays, the devices belong to monitoring
+        # The number of outages stays; the devices belong to monitoring.
+        if not can_view_monitoring:
             for facts in (current, *(r["facts"] for r in rows)):
                 facts["alerts"] = []
         return {"handovers": rows, "current": {"starts_at": start, "ends_at": end, "facts": current}}  # fmt: skip
 
-    return {
-        **database(work),
-        "can_edit": member.can("incidents", "edit"),
-        "can_view_monitoring": can_view_monitoring,
-    }
+    result = database(work)
+    result["can_edit"] = member.can("incidents", "edit")
+    result["can_view_monitoring"] = can_view_monitoring
+    return result
 
 
 class Handover(Strict):

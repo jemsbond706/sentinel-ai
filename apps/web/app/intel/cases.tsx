@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { nz } from "../nz";
 import { utcStamp } from "../boards/format";
 import { AutoCaseView, scoreTone, type AutoCase } from "./alerts";
@@ -132,10 +132,10 @@ export function Handover() {
   const [openId, setOpenId] = useState<string | null>(null);
   const d = load.data, open = d?.handovers.find((h) => h.id === openId);
   return <Page title={t("handover")} load={load}>{d && <div className="in-grid">
-    <Box title={t("current_shift")}><Pairs items={[[t("period"), <ShiftPeriod shift={d.current} />]]} /><ShiftFacts facts={d.current.facts} canViewMonitoring={d.can_view_monitoring === true} />{d.can_edit && <Form key={d.handovers[0]?.id ?? "new"} submit={t("hand_over")} fields={[{ name: "note", label: t("handover_note"), type: "area", most: 4000 }]} onSubmit={async (v) => { await nz("/handovers", { body: { starts_at: d.current.starts_at, note: v.note } }); load.reload(); }} />}</Box>
+    <Box title={t("current_shift")}><Pairs items={[[t("period"), <ShiftPeriod key="current-period" shift={d.current} />]]} /><ShiftFacts facts={d.current.facts} canViewMonitoring={d.can_view_monitoring === true} />{d.can_edit && <Form key={d.handovers[0]?.id ?? "new"} submit={t("hand_over")} fields={[{ name: "note", label: t("handover_note"), type: "area", most: 4000 }]} onSubmit={async (v) => { await nz("/handovers", { body: { starts_at: d.current.starts_at, note: v.note } }); load.reload(); }} />}</Box>
     <Box title={t("history")}><Table rows={d.handovers} id={(h) => h.id} onRow={(h) => setOpenId(h.id)} columns={[{ key: "p", label: t("period"), cell: (h) => <ShiftPeriod shift={h} /> }, { key: "g", label: t("given_by"), cell: (h) => h.giver ?? "—" }, { key: "t", label: t("accepted_by"), cell: (h) => h.accepted_at ? h.taker ?? "—" : d.can_edit && !h.mine ? <Act kind="primary" path={`/handovers/${h.id}/accept`} done={load.reload}>{t("accept")}</Act> : t("not_accepted") }]} /></Box>
     {open && <Dialog title={`${t("handover")} #${open.seq}`} onClose={() => setOpenId(null)} wide>
-      <Pairs items={[[t("period"), <ShiftPeriod shift={open} />], [t("given_by"), open.giver], [t("accepted_by"), open.accepted_at ? <>{open.taker ?? "—"} · <ShiftAt value={open.accepted_at} /></> : t("not_accepted")]]} />
+      <Pairs items={[[t("period"), <ShiftPeriod key="history-period" shift={open} />], [t("given_by"), open.giver], [t("accepted_by"), open.accepted_at ? <Fragment key="accepted-at">{open.taker ?? "—"} · <ShiftAt value={open.accepted_at} /></Fragment> : t("not_accepted")]]} />
       {open.note && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{open.note}</p>}
       <ShiftFacts facts={open.facts} canViewMonitoring={d.can_view_monitoring === true} />
     </Dialog>}</div>}</Page>;
