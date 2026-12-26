@@ -26,6 +26,7 @@ from . import autopilot, briefing, forecast, permissions
 from .auth import BoundedBodyRoute, no_cache
 from .common import RUN, Cancelled, Strict, Text, database, fail, log, now
 from .inventory import Member
+from .schedule_watchdog import assess
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/schedule", tags=["schedule"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
@@ -188,12 +189,18 @@ def listing(member: Member) -> dict:
         good = {r["key"]: r["at"] for r in c.execute("SELECT key, max(finished_at) AS at FROM job_runs WHERE org_id = %s AND state = 'done' GROUP BY key", (member.org_id,))}  # fmt: skip
         week = {r["key"]: r for r in c.execute("SELECT key, count(*) AS runs, count(*) FILTER (WHERE state = 'failed') AS failed, round((avg(extract(epoch FROM finished_at - started_at)) * 1000)::numeric)::int AS ms FROM job_runs WHERE org_id = %s AND started_at > now() - interval '7 days' GROUP BY key", (member.org_id,))}  # fmt: skip
         out = []
+        at = now()
         for key, setting in settings(c, member.org_id).items():
             when = JOBS[key][0]
             kind = "every" if "every" in when else "monthly" if when.get("first") else "weekly" if when.get("weekday") else "daily"  # fmt: skip
             row = {"key": key, "kind": kind, **setting, "every_minutes": (setting["every_minutes"] or when["every"]) if kind == "every" else None,
                 "at_time": None if kind == "every" else f"{setting['at_time'] or when['at']:%H:%M}", "weekday": (setting["weekday"] or when["weekday"]) if kind == "weekly" else None}  # fmt: skip
-            out.append({**row, "next_at": upcoming(key, setting, now()) if setting["enabled"] else None, "last": last.get(key), "last_done": good.get(key), "week": week.get(key)})  # fmt: skip
+            current = slot(key, setting, at)
+            if not setting["enabled"] or (
+                "every" not in when and at - current > CATCH_UP
+            ):
+                current = None
+            out.append({**row, "next_at": upcoming(key, setting, at) if setting["enabled"] else None, "last": last.get(key), "last_done": good.get(key), "week": week.get(key), "watchdog": assess(last.get(key), setting, at, current)})  # fmt: skip
         return {
             "jobs": out,
             "queue": c.execute(
