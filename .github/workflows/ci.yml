@@ -103,8 +103,8 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
-    # The suites need about 15 minutes on a hosted runner; the limit only stops a hung one.
-    timeout-minutes: 30
+    # The suites need about 25 minutes on a hosted runner; the limit only stops a hung one.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -160,6 +160,8 @@ jobs:
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-operator --password-stdin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T migrate python -m sentinel_api.accounts grant-operator smoke-operator
           npm --prefix apps/web run test:smoke
+          # One address may sign in 20 times a minute; the suites that call the API directly share this machine's.
+          sleep 61
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
@@ -181,6 +183,7 @@ jobs:
           # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
           WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
+          sleep 61
           node --test apps/web/scripts/logs-smoke.mjs
           node --test apps/web/scripts/scope-smoke.mjs
           node --test apps/web/scripts/secops-smoke.mjs

@@ -1,0 +1,41 @@
+/* Every screen, from a small phone to a wall: the page uses the whole width it is given, and nothing sticks out of it.
+   Loaded last. Reading text is laid out in columns instead of being kept in one narrow strip with empty sides. */
+
+/* From Full HD up everything grows with the screen: half as fast as a plain zoom, so a bigger screen also shows more.
+   An ultra-wide screen is measured by its height. 1920 x 1080: 16 px, 2560 x 1440: 19 px, 3840 x 2160: 26 px. */
+@media (min-width: 120.01rem) and (min-height: 60rem) {
+  html:not([data-theme="command-center"]) { font-size: calc(100% + max(0px, (min(100vw, 177.78vh) - 1920px) * .0052)); }
+}
+
+.content, .nazar-home, .narrow-page { max-width: none; }
+
+/* Account pages: cards side by side as soon as two of them fit. */
+.narrow-page { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; }
+.narrow-page > * { flex: 1 1 24rem; min-width: 0; }
+.narrow-page > :is(.page-head, .banner, .error, p) { flex-basis: 100%; }
+.narrow-page > * { margin-block: 0; }
+.password-form, .soar-form, .malware-form { max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: end; }
+.password-form > :is(p, button, .btn), .soar-form > :is(p, button, .btn, fieldset, .soar-check), .malware-form > :is(p, button, .btn) { grid-column: 1 / -1; justify-self: start; }
+.soar-form > fieldset { justify-self: stretch; }
+
+/* Papers and explanations */
+.nz-paper, .in-paper, .nz-topic { max-width: none; }
+.in-paper, .nz-topic { columns: 34rem auto; column-gap: 2.5rem; }
+.in-paper > section, .nz-topic > :is(section, ul, ol, dl) { break-inside: avoid; }
+.in-paper > h2, .in-paper > h2 + p { column-span: all; }
+.nz-paper table { width: 100%; }
+.nz-paper, .in-paper { overflow-x: auto; }
+.home-head p, .live-map-head p, .in-note, .ops-head p, .info-note-body { max-width: none; }
+.live-map.blue-map .map-canvas { max-width: none; }
+
+/* Cards of a list grow to fill the row, the last row too. */
+:is(.nz-setup ul, .playbook-grid, .section-cards, .connect-list, .pt-list, .scope-list) { display: flex; flex-wrap: wrap; }
+:is(.nz-setup ul, .section-cards) > * { flex: 1 1 min(100%, 17rem); min-width: 0; }
+:is(.playbook-grid, .connect-list, .pt-list, .scope-list) > * { flex: 1 1 min(100%, 24rem); min-width: 0; }
+
+/* Nothing is wider than a phone. */
+.main :is(input, select, textarea, .btn), .content :is(input, select, textarea) { max-width: 100%; }
+.content :is(label, fieldset, dd) { min-width: 0; }
+.malware-form label, .inventory-form label { grid-template-columns: minmax(0, 1fr); }
+.content input[type="file"] { width: 100%; }
+.content fieldset { min-inline-size: 0; }

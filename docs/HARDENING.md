@@ -21,6 +21,10 @@ Har bir topilma, nima qilingani va qaysi test ushlab turishi. Testlar: `apps/api
 | LDAP/SSO yo‘q | Parolni LDAP yoki Active Directory tekshiradi. Huquqlar Nazarda qoladi | H `Directory` (haqiqiy OpenLDAP) |
 | Demo qurilmalar real hisobga qo‘shiladi | Dashboard, ustuvorlik va ballarda hisoblanmaydi | O |
 
+## Har qanday ekran
+
+`app/fit.css` va `scripts/fit-browser.mjs`: har sahifa 320 dan 3840 pikselgacha 8 xil ekranda o‘lchanadi. Yon tomonga chiqib ketish ham, chetdagi bo‘sh joy ham testni yiqitadi. Full HD’dan katta ekranda yozuv ham kattalashadi.
+
 ## O‘rnatish va yangilash
 
 ```sh
