@@ -17,7 +17,10 @@ class ComponentInventory(unittest.TestCase):
             "packages": {
                 "": {"name": "fixture", "version": "0.1"},
                 "node_modules/@sample/lib": {"version": "1.0", "license": "MIT"},
-                "node_modules/one/node_modules/@sample/lib": {"version": "2.0", "dev": True},  # fmt: skip
+                "node_modules/one/node_modules/@sample/lib": {
+                    "version": "2.0",
+                    "dev": True,
+                },
             },
         }
         items = inventory.npm_inventory(lock)
@@ -30,13 +33,25 @@ class ComponentInventory(unittest.TestCase):
 
     def test_python_pins_and_version_matched_licenses(self):
         runtime = inventory.pinned_requirements("# comment\nDemo_Lib[test]==1.0\n")
-        dev = inventory.pinned_requirements("-r requirements.txt\nTool==2.0 # test\n", allow_include=True)  # fmt: skip
-        items = inventory.python_inventory(runtime, dev, {("demo-lib", "1.0"): "MIT", ("tool", "9.0"): "BSD-3-Clause", ("transitive", "3.0"): None})  # fmt: skip
+        dev = inventory.pinned_requirements(
+            "-r requirements.txt\nTool==2.0 # test\n",
+            allow_include=True,
+        )
+        fixtures = {
+            ("demo-lib", "1.0"): "MIT",
+            ("tool", "9.0"): "BSD-3-Clause",
+            ("transitive", "3.0"): None,
+        }
+        items = inventory.python_inventory(runtime, dev, fixtures)
         by_ref = {x["bom-ref"]: x for x in items}
         self.assertEqual(len(items), 4)
-        self.assertEqual(by_ref["pypi:demo-lib@1.0"]["licenses"][0]["license"]["name"], "MIT")  # fmt: skip
+        declared = by_ref["pypi:demo-lib@1.0"]["licenses"][0]["license"]
+        self.assertEqual(declared["name"], "MIT")
         self.assertNotIn("licenses", by_ref["pypi:tool@2.0"])
-        self.assertEqual(by_ref["pypi:tool@9.0"]["properties"][1]["value"], "environment-only")  # fmt: skip
+        self.assertEqual(
+            by_ref["pypi:tool@9.0"]["properties"][1]["value"],
+            "environment-only",
+        )
         self.assertNotIn("licenses", by_ref["pypi:transitive@3.0"])
 
     def test_unsupported_manifests_fail_rather_than_omit(self):
@@ -46,24 +61,47 @@ class ComponentInventory(unittest.TestCase):
         with self.assertRaises(ValueError):
             inventory.npm_inventory({"lockfileVersion": 2, "packages": {}})
         with self.assertRaises(ValueError):
-            inventory.npm_inventory({"lockfileVersion": 3, "packages": {"node_modules/local": {"link": True}}})  # fmt: skip
+            inventory.npm_inventory(
+                {
+                    "lockfileVersion": 3,
+                    "packages": {"node_modules/local": {"link": True}},
+                }
+            )
         with self.assertRaises(ValueError):
             inventory.python_inventory({"pkg": "1"}, {"pkg": "2"})
 
     def test_license_labels_are_not_license_text_or_links(self):
-        for value in (None, "UNKNOWN", "a\nb", "https://example.invalid/license", "SEE LICENSE IN COPYING", "x" * 121):  # fmt: skip
+        for value in (
+            None,
+            "UNKNOWN",
+            "a\nb",
+            "https://example.invalid/license",
+            "SEE LICENSE IN COPYING",
+            "x" * 121,
+        ):
             with self.subTest(value=value):
                 self.assertIsNone(inventory.license_label(value))
-        self.assertEqual(inventory.license_label("MIT OR Apache-2.0"), "MIT OR Apache-2.0")  # fmt: skip
+        label = "MIT OR Apache-2.0"
+        self.assertEqual(inventory.license_label(label), label)
         self.assertEqual(inventory.license_label("UNLICENSED"), "UNLICENSED")
 
     def test_installed_metadata_does_not_import_distributions(self):
         fixtures = [
-            SimpleNamespace(metadata={"Name": "Sample_Lib", "License-Expression": "MIT"}, version="1.0"),  # fmt: skip
-            SimpleNamespace(metadata={"Name": "Other", "License": "long\ntext"}, version="2.0"),  # fmt: skip
+            SimpleNamespace(
+                metadata={"Name": "Sample_Lib", "License-Expression": "MIT"},
+                version="1.0",
+            ),
+            SimpleNamespace(
+                metadata={"Name": "Other", "License": "long\ntext"},
+                version="2.0",
+            ),
             SimpleNamespace(metadata={}, version="0.1"),
         ]
-        with mock.patch.object(inventory.metadata, "distributions", return_value=fixtures):  # fmt: skip
+        with mock.patch.object(
+            inventory.metadata,
+            "distributions",
+            return_value=fixtures,
+        ):
             self.assertEqual(
                 inventory.installed_metadata(),
                 {("sample-lib", "1.0"): "MIT", ("other", "2.0"): None},
@@ -74,10 +112,27 @@ class ComponentInventory(unittest.TestCase):
             root = Path(tmp)
             (root / "apps/api").mkdir(parents=True)
             (root / "apps/web").mkdir()
-            (root / "apps/api/requirements.txt").write_text("Example==1.0\n", encoding="utf-8")  # fmt: skip
-            (root / "apps/api/requirements-dev.txt").write_text("-r requirements.txt\n", encoding="utf-8")  # fmt: skip
-            lock = {"lockfileVersion": 3, "packages": {"node_modules/sample": {"version": "1.0", "resolved": "https://example.invalid/fixture"}}}  # fmt: skip
-            (root / "apps/web/package-lock.json").write_text(json.dumps(lock), encoding="utf-8")  # fmt: skip
+            (root / "apps/api/requirements.txt").write_text(
+                "Example==1.0\n",
+                encoding="utf-8",
+            )
+            (root / "apps/api/requirements-dev.txt").write_text(
+                "-r requirements.txt\n",
+                encoding="utf-8",
+            )
+            lock = {
+                "lockfileVersion": 3,
+                "packages": {
+                    "node_modules/sample": {
+                        "version": "1.0",
+                        "resolved": "https://example.invalid/fixture",
+                    }
+                },
+            }
+            (root / "apps/web/package-lock.json").write_text(
+                json.dumps(lock),
+                encoding="utf-8",
+            )
             first = inventory.build(root)
             self.assertEqual(first, inventory.build(root))
             self.assertEqual(first["bomFormat"], "CycloneDX")
