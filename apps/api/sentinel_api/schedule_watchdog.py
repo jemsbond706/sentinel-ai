@@ -7,7 +7,12 @@ def _valid(value, at: datetime) -> bool:
     return isinstance(value, datetime) and value.utcoffset() is not None and value <= at
 
 
-def assess(last: dict | None, setting: dict, at: datetime, current_slot: datetime | None) -> dict:
+def assess(
+    last: dict | None,
+    setting: dict,
+    at: datetime,
+    current_slot: datetime | None,
+) -> dict:
     """Use existing recovery/backoff thresholds, without claiming or changing a job."""
     status, boundary = "no_history", None
     if last:
@@ -18,9 +23,17 @@ def assess(last: dict | None, setting: dict, at: datetime, current_slot: datetim
             status = "review_needed" if at > boundary else "claimed"
         elif state == "retry" and _valid(finished, at):
             attempts = last.get("attempts")
-            if not isinstance(attempts, int) or isinstance(attempts, bool) or attempts < 1:
+            if (
+                not isinstance(attempts, int)
+                or isinstance(attempts, bool)
+                or attempts < 1
+            ):
                 status = "unknown"
-            elif not setting["enabled"] or current_slot is None or last.get("slot") != current_slot:
+            elif (
+                not setting["enabled"]
+                or current_slot is None
+                or last.get("slot") != current_slot
+            ):
                 status = "retry_not_current"
             elif attempts > setting["retries"]:
                 status = "retry_exhausted"
