@@ -91,10 +91,11 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
     await page.getByRole("heading", { name: "Paused" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Clear log" }).count(), 1);
     await shot(page, "activity-log-en.png");
-    await page.getByLabel("I understand, delete the log permanently").check();
+    await page.getByLabel("I understand, move the log to the archive").check();
     await page.getByRole("button", { name: "Clear log" }).click();
-    await page.getByText("Log deleted.").waitFor();
-    await page.getByText("There is no log file").waitFor();
+    await page.getByText("Log archived.").waitFor();
+    // The new log begins with who cleared the old one.
+    await page.getByText("cleared the activity log").first().waitFor();
   } finally {
     await context.close();
   }
@@ -102,7 +103,7 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
   try {
     await viewer.page.goto(web + "/uz/logs");
     await viewer.page.getByRole("heading", { name: "Faoliyat logi" }).waitFor();
-    await viewer.page.getByText("Logni faqat administrator o‘chira oladi.").waitFor();
+    await viewer.page.getByText("Logni faqat administrator tozalay oladi.").waitFor();
     assert.equal(await viewer.page.getByRole("button", { name: "Logni tozalash" }).count(), 0);
     await shot(viewer.page, "activity-log-mobile-uz.png");
   } finally {
