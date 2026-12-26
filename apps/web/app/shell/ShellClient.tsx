@@ -30,7 +30,7 @@ export type ShellProps = {
   menus: Partial<Record<WorkspaceId, ShellMenu>>; remembered: WorkspaceId | null;
   person: { name: string; role: string; position: string; organization: string; minutes: number | null; expires: string | null; branch: boolean; simulated: boolean } | null;
   locale: Locale; mode: Mode; theme: Theme;
-  account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
+  account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean; mfa_setup_required?: boolean } | null;
   role: "admin" | "viewer" | null;
   health: { api: "up" | "degraded" | "down"; detail: string };
   notifications: ShellNotification[] | null; notificationCount: number;
@@ -122,10 +122,10 @@ export function ShellClient(props: ShellProps) {
     return () => window.clearInterval(timer);
   }, [account, scope, locale]);
 
-  // A one-time password only opens the password form; the API refuses every other request until it is changed.
+  // A one-time password, or a missing second factor where the policy asks for one, only opens the account page; the API refuses every other request until it is changed.
   useEffect(() => onSessionChanged(() => { setPalette(false); setPreviousAccount(account); }), [account]);
   const sessionChanging = account !== null && previousAccount === account;
-  const mustChange = Boolean(account?.password_change_required);
+  const mustChange = Boolean(account?.password_change_required || account?.mfa_setup_required);
   useEffect(() => {
     if (mustChange && !pathname.endsWith("/account/password")) router.replace(`/${locale}/account/password`);
   }, [mustChange, pathname, router, locale]);

@@ -6,7 +6,7 @@ import { inventoryRequest, requestOrigin, sessionScope } from "../../../session"
 // do what is enforced by the API itself. Requests that change something must come from this very site.
 const PREFIXES = new Set(["dashboards", "discover", "datasources", "iam", "approvals",
   "passport", "coverage", "twin", "detections", "purple", "investigations", "replay", "evidence", "lessons", "handovers", "calendar", "engine", "healing", "insight", "briefings",
-  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises"]);
+  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises", "mail"]);
 const NO_STORE = { "Cache-Control": "no-store" };
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {

@@ -6,11 +6,13 @@ import { CreatePanel, Kpis, formatWhen } from "../../../secops-ui";
 import { currentSession, inventoryRequest } from "../../../session";
 import { AutoFilter } from "../../../page-tools";
 import { Submit } from "../../../submit";
-import { createSource, deleteSource, setSourceEnabled } from "../../../syslog-actions";
+import { createSource, deleteSource, setSourceChannel, setSourceEnabled } from "../../../syslog-actions";
 import { isSyslogCode, syslogCopy, tone, type MessagePage, type Receiver, type SyslogSource } from "../../../syslog-copy";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
+
+const channels = ["any", "tcp", "tls"] as const;
 
 export default async function Syslog({ params, searchParams }: {
   params: Promise<{ locale: string }>;
@@ -159,6 +161,8 @@ export default async function Syslog({ params, searchParams }: {
               <option value="">{t.noAsset}</option>
               {assets.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.address})</option>)}
             </select></label>
+            <label>{t.channel}<select name="transport" defaultValue="any">{channels.map((c) => <option key={c} value={c}>{t.channels[c]}</option>)}</select>
+              <small className="muted">{t.channelHint}</small></label>
             <Submit label={t.add} pending={t.saving} />
           </form>
         </CreatePanel>}
@@ -166,10 +170,11 @@ export default async function Syslog({ params, searchParams }: {
         {tab === "sources" && <section className="panel inventory-panel" aria-labelledby="sources-title">
           <h2 id="sources-title">{t.sources}</h2>
           <p className="muted">{t.sourcesIntro}</p>
+          {sourcesBody?.sources.some((s) => s.trimmed_at) && <p className="error" role="status">{t.trimmed}</p>}
           {sourcesBody && !sourcesBody.sources.length && <p className="muted">{t.noSources}</p>}
           {!!sourcesBody?.sources.length && <div className="table-wrap"><table className="sec-table stack-mobile">
             <thead><tr>
-              <th scope="col">{t.name}</th><th scope="col">{t.network}</th><th scope="col">{t.asset}</th>
+              <th scope="col">{t.name}</th><th scope="col">{t.network}</th><th scope="col">{t.asset}</th><th scope="col">{t.channel}</th>
               <th scope="col">{t.received}</th><th scope="col">{t.dropped}</th><th scope="col">{t.lastSeen}</th>
               <th scope="col">{t.enabled}</th>{admin && <th scope="col"><span className="sr-only">{t.remove}</span></th>}
             </tr></thead>
@@ -178,6 +183,9 @@ export default async function Syslog({ params, searchParams }: {
                 <td data-label={t.name}>{s.name}</td>
                 <td data-label={t.network}><code>{s.network}</code></td>
                 <td data-label={t.asset}>{s.asset_name ?? "—"}</td>
+                <td data-label={t.channel}>{admin ? <form action={setSourceChannel.bind(null, locale, s.id)} className="nz-bar">
+                  <select name="transport" defaultValue={s.transport} aria-label={`${t.channel}: ${s.name}`}>{channels.map((c) => <option key={c} value={c}>{t.channels[c]}</option>)}</select>
+                  <button className="btn small">OK</button></form> : t.channels[s.transport]}{s.refused > 0 && <small className="warn"> {t.refused}: {s.refused.toLocaleString(locale)}</small>}</td>
                 <td data-label={t.received}>{s.received.toLocaleString(locale)}</td>
                 <td data-label={t.dropped} className={s.dropped ? "warn" : ""}>{s.dropped.toLocaleString(locale)}</td>
                 <td data-label={t.lastSeen}>{s.last_seen ? <><time dateTime={s.last_seen}>{when(s.last_seen)}</time>{s.last_sender && <small className="muted"> · {s.last_sender}</small>}</> : t.neverSeen}</td>

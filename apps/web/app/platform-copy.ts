@@ -18,7 +18,7 @@ export type AuditEntry = { at: string; actor: string; action: string; target: st
 export type Overview = { organizations: PlatformOrg[]; accounts: PlatformAccount[]; systems: OrgSystem[]; audit: AuditEntry[]; me: string };
 
 const codes = ["saved", "error", "duplicate_slug", "duplicate_username", "duplicate_name", "org_not_found", "not_found", "too_many",
-  "self_change", "no_organization", "nothing_to_change", "invalid", "wrong_password", "same_password", "mismatch", "limited"] as const;
+  "self_change", "no_organization", "nothing_to_change", "invalid", "wrong_password", "same_password", "mismatch", "limited", "directory_account"] as const;
 export type PlatformCode = (typeof codes)[number];
 export const isPlatformCode = (value: unknown): value is PlatformCode =>
   typeof value === "string" && (codes as readonly string[]).includes(value);
@@ -71,7 +71,7 @@ const en = {
     self_change: "You cannot disable yourself, move yourself or reset your own password here.",
     no_organization: "The account has no organization yet: choose one first.", nothing_to_change: "Nothing to change.",
     invalid: "Check the values: one of them is not valid.", wrong_password: "The current password is wrong.",
-    same_password: "The new password must differ from the current one.", mismatch: "The two new passwords differ.",
+    same_password: "The new password must differ from the current one.", mismatch: "The two new passwords differ.", directory_account: "This password belongs to the company directory. Change it there.",
     limited: "Too many attempts. Wait a minute and try again.",
   },
 };
@@ -126,7 +126,7 @@ const uz: Copy = {
     self_change: "Bu yerda o‘zingizni o‘chira olmaysiz, ko‘chira olmaysiz va o‘z parolingizni tiklay olmaysiz.",
     no_organization: "Hisobning hali tashkiloti yo‘q: avval tashkilotni tanlang.", nothing_to_change: "O‘zgartiradigan narsa yo‘q.",
     invalid: "Qiymatlarni tekshiring: biri noto‘g‘ri.", wrong_password: "Joriy parol noto‘g‘ri.",
-    same_password: "Yangi parol joriysidan farq qilishi kerak.", mismatch: "Ikki yangi parol bir xil emas.",
+    same_password: "Yangi parol joriysidan farq qilishi kerak.", mismatch: "Ikki yangi parol bir xil emas.", directory_account: "Bu parol kompaniya katalogida saqlanadi. Uni o‘sha yerda almashtiring.",
     limited: "Urinishlar ko‘p. Bir daqiqa kutib, qayta urinib ko‘ring.",
   },
 };
@@ -179,7 +179,7 @@ const ru: Copy = {
     self_change: "Здесь нельзя отключить себя, перенести себя или сбросить собственный пароль.",
     no_organization: "У учётной записи ещё нет организации: сначала выберите её.", nothing_to_change: "Нечего менять.",
     invalid: "Проверьте значения: одно из них некорректно.", wrong_password: "Неверный текущий пароль.",
-    same_password: "Новый пароль должен отличаться от текущего.", mismatch: "Новые пароли не совпадают.",
+    same_password: "Новый пароль должен отличаться от текущего.", mismatch: "Новые пароли не совпадают.", directory_account: "Этот пароль хранится в каталоге компании. Меняйте его там.",
     limited: "Слишком много попыток. Подождите минуту и повторите.",
   },
 };

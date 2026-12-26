@@ -15,6 +15,7 @@ const entries: Entry[] = [
   { href: "/platform", icon: "server", operator: true, label: ["Platforma", "Платформа", "Platform"], text: ["Tashkilotlar va platforma holati", "Организации и состояние платформы", "Organizations and platform state"] },
   { href: "/account/password", icon: "lock", label: ["Parol va ikki bosqichli kirish", "Пароль и двухэтапный вход", "Password and two-step sign-in"], text: ["Parolni almashtirish, autentifikator ilovasini ulash", "Сменить пароль, подключить приложение-аутентификатор", "Change your password, connect an authenticator app"] },
   { href: "/account/telegram", icon: "chat", label: ["Telegram", "Telegram", "Telegram"], text: ["Ogohlantirishlarni Telegramga ulash", "Подключить оповещения Telegram", "Connect alerts to Telegram"] },
+  { href: "/settings/mail", icon: "bell", module: "settings", label: ["Email orqali ogohlantirish", "Оповещения по почте", "Alert mail"], text: ["Kimga, qaysi darajadan yuborish", "Кому и с какого уровня отправлять", "Who gets them and from which level"] },
   { href: "?view=zones", icon: "grid", plain: true, label: ["Bo‘limlar xaritasi", "Карта разделов", "Map of sections"], text: ["Avvalgi bosh sahifa: barcha bo‘limlar bir joyda", "Прежняя главная: все разделы в одном месте", "The earlier home page with every section"] },
 ];
 const title: Words3 = ["Sozlamalar", "Настройки", "Settings"];

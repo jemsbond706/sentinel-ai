@@ -89,10 +89,10 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
     await page.waitForFunction(() => [...document.querySelectorAll(".log-row .log-msg")].every((n) => n.textContent.includes("signed in")));
     await page.getByRole("button", { name: "Pause" }).click();
     await page.getByRole("heading", { name: "Paused" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Delete log" }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Clear log" }).count(), 1);
     await shot(page, "activity-log-en.png");
     await page.getByLabel("I understand, delete the log permanently").check();
-    await page.getByRole("button", { name: "Delete log" }).click();
+    await page.getByRole("button", { name: "Clear log" }).click();
     await page.getByText("Log deleted.").waitFor();
     await page.getByText("There is no log file").waitFor();
   } finally {
@@ -103,7 +103,7 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
     await viewer.page.goto(web + "/uz/logs");
     await viewer.page.getByRole("heading", { name: "Faoliyat logi" }).waitFor();
     await viewer.page.getByText("Logni faqat administrator o‘chira oladi.").waitFor();
-    assert.equal(await viewer.page.getByRole("button", { name: "Logni o‘chirish" }).count(), 0);
+    assert.equal(await viewer.page.getByRole("button", { name: "Logni tozalash" }).count(), 0);
     await shot(viewer.page, "activity-log-mobile-uz.png");
   } finally {
     await viewer.context.close();
