@@ -106,6 +106,8 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
       POSTGRES_USER: nazar_api
+      # Connections kept open for people's requests; more are opened on their own when all are busy.
+      POSTGRES_POOL: ${POSTGRES_POOL:-20}
       POSTGRES_PASSWORD: ${NAZAR_API_PASSWORD:?Run bash scripts/init-env.sh}
       REDIS_URL: redis://api:${REDIS_API_PASSWORD:?Run bash scripts/init-env.sh}@redis:6379/0
       MONITORING_WORKER_ENABLED: "false"

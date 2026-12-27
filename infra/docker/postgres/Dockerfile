@@ -19,5 +19,5 @@ COPY --from=build /out/usr/local/ /usr/local/
 # leave root behind, with the same arguments.
 RUN apk add --no-cache openssl su-exec \
     && rm /usr/local/bin/gosu \
-    && ln -s /sbin/su-exec /usr/local/bin/gosu
+    && ln -s /sbin/su-exec /usr/bin/gosu
 COPY backup.sh /usr/local/bin/nazar-backup

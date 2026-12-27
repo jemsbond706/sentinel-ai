@@ -118,6 +118,85 @@ class Walls(Base):
         self.call(self.people["viewer"], "GET", "/activity/integrity", expect=403)
 
 
+class Pool(Base):
+    """Connections are used again by the next request, so nothing of the last one may be left on them."""
+
+    def setUp(self):
+        super().setUp()
+        for one in (as_role("nazar_api"), mock.patch.dict(os.environ, {"POSTGRES_POOL": "2"})):  # fmt: skip
+            one.start()
+            self.addCleanup(one.stop)
+
+    def names(self, holder, spoil=None):
+        token = tenant.set(holder)
+        try:
+            with connect_postgres() as c:
+                got = {r[0] for r in c.execute("SELECT name FROM assets").fetchall()}
+                if spoil:
+                    spoil(c)
+                return got
+        finally:
+            tenant.reset(token)
+
+    def test_one_connection_serves_organizations_in_turn_without_mixing_them(self):
+        def spoil(c):
+            c.execute("SET statement_timeout = 0")
+            c.execute("SELECT set_config('nazar.org', '*', false)")
+            c.execute("SELECT pg_advisory_lock(4711)")
+            c.row_factory = psycopg.rows.dict_row
+
+        def fails(c):
+            c.execute("SELECT 1 / 0")
+
+        for _ in range(5):
+            self.assertEqual(self.names({"org": str(self.org)}, spoil), {"bukhara-fw", "samarkand-fw"})  # fmt: skip
+            self.assertEqual(self.names({}), set())
+            with self.assertRaises(psycopg.errors.DivisionByZero):
+                self.names({"org": str(self.org)}, fails)
+            self.assertEqual(self.names({"org": str(self.other)}), {"foreign-fw"})
+        with connect_postgres() as c:
+            self.assertEqual(c.execute("SHOW statement_timeout").fetchone()[0], "2s")
+            self.assertEqual(c.execute("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 4711").fetchone()[0], 0)  # fmt: skip
+
+    def test_a_rollback_in_the_middle_does_not_open_another_organization(self):
+        def spoil(c):
+            c.rollback()
+            seen.update(r[0] for r in c.execute("SELECT name FROM assets").fetchall())
+
+        seen = set()
+        self.names({"org": str(self.other)})
+        self.names({"org": str(self.org)}, spoil)
+        self.assertEqual(seen, {"bukhara-fw", "samarkand-fw"})
+
+    def test_what_is_written_is_kept_and_what_failed_is_not(self):
+        token = tenant.set({"org": str(self.org)})
+        try:
+            with connect_postgres() as c:
+                c.execute("INSERT INTO org_units (org_id, id, kind, name) VALUES (%s, %s, 'team', 'kept')", (self.org, uuid4()))  # fmt: skip
+            with self.assertRaises(ZeroDivisionError), connect_postgres() as c:
+                c.execute("INSERT INTO org_units (org_id, id, kind, name) VALUES (%s, %s, 'team', 'lost')", (self.org, uuid4()))  # fmt: skip
+                raise ZeroDivisionError
+            with connect_postgres() as c:
+                got = {r[0] for r in c.execute("SELECT name FROM org_units WHERE name IN ('kept', 'lost')").fetchall()}  # fmt: skip
+            self.assertEqual(got, {"kept"})
+        finally:
+            tenant.reset(token)
+
+    def test_more_people_than_connections_and_a_restarted_database(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(n):
+            org, want = (self.org, {"bukhara-fw", "samarkand-fw"}) if n % 2 else (self.other, {"foreign-fw"})  # fmt: skip
+            return self.names({"org": str(org)}, lambda c: c.execute("SELECT pg_sleep(0.05)")) == want  # fmt: skip
+
+        with ThreadPoolExecutor(12) as crowd:
+            self.assertTrue(all(crowd.map(one, range(120))))
+        with connect_owner() as c:
+            gone = c.execute("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename = 'nazar_api' AND state = 'idle'").fetchone()[0]  # fmt: skip
+        self.assertGreater(gone, 0)
+        self.assertEqual(self.names({"org": str(self.other)}), {"foreign-fw"})
+
+
 class FirewallEverywhere(Base):
     def test_the_policy_reaches_the_knowledge_center(self):
         """In `block`, a planted instruction in a question never reaches the model, and the page still answers."""
