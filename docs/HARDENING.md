@@ -39,6 +39,14 @@ Avvalgi o‘rnatishda birinchi yangilanishdan keyin administratorlar kirganda MF
 
 HTTPS sertifikatini Caddy o‘zi imzolaydi, shuning uchun brauzer ogohlantiradi. O‘z sertifikatingizni `data/certs` ga qo‘yib, `.env` da `NAZAR_TLS=/certs/nazar.crt /certs/nazar.key` deb yozing.
 
+**Administratorning birinchi kirishi.** MFA’ni yoqish uchun paroldan tashqari kod kerak (72 soat, bir marta ko‘rsatiladi):
+
+```sh
+docker compose … exec migrate python -m sentinel_api.accounts enrollment-code <nom>
+```
+
+Yoki boshqa administrator: Foydalanuvchilar va ruxsatlar → MFA kodi. Kodni paroldan alohida yetkazing.
+
 ## Zaxira va tiklash
 
 ```sh
@@ -62,8 +70,7 @@ bash scripts/restore.sh --replace <fayl>                            # bazani alm
 ## Hali ham ochiq
 
 - **Bitta server.** Server to‘xtasa, monitoring ham to‘xtaydi. Buni kod emas, ikkinchi server hal qiladi.
-- **RLS chegarasi.** Kirish, platforma operatori va qurilma tokeni bilan kelgan so‘rovlar tashkilot aniqlanguncha hammasini ko‘radi. Ixtiyoriy SQL bajara olgan hujumchi `nazar.org` ni o‘zi o‘zgartira oladi: RLS xato so‘rovdan himoya qiladi, buzilgan API’dan emas.
-- **Birinchi kirish.** Parolni bilgan odam MFA’ni egasidan oldin yoqib olishi mumkin. Yangi administratorni darhol kiritib qo‘ying.
+- **RLS chegarasi.** Kirish, platforma operatori va qurilma tokeni bo‘yicha qidiruv barcha tashkilotlarni ko‘radi (`connect_everyone`), qolgan so‘rovlar tashkilot aniqlanguncha hech narsa ko‘rmaydi. Ixtiyoriy SQL bajara olgan hujumchi `nazar.org` ni o‘zi o‘zgartira oladi: RLS xato so‘rovdan himoya qiladi, buzilgan API’dan emas.
 - **Yangi brauzer.** Hujum paytida avval kirmagan brauzer kutib turadi.
 - SSO (SAML/OIDC) yo‘q. Images digest bilan qotirilmagan. Mustaqil pentest o‘tkazilmagan.
 - Repo egasi qiladigan ishlar: litsenziya tanlash, `main` ni himoyalash, PR’larni ko‘rib qo‘shish.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Release Candidate 1: open work joined ([EXPERT_REVIEW](EXPERT_REVIEW.md)) and the expert review closed ([SECURITY_FINDINGS](SECURITY_FINDINGS.md)).
+  **On upgrade:** an administrator without a second factor now also needs an enrollment code
+  (`accounts enrollment-code <name>` in the `migrate` service, or from another administrator).
+- The API keeps database connections open (`POSTGRES_POOL`, 20): 2.5 times the requests at 10,000 devices.
+- Web checks reach only the pinned address of the approved target and stop when the authorization ends.
+- `GET /activity/integrity` says whether the activity log is still what was written.
+
 - Dashboard builder clears the previous proposal on edits and retries. The request text stays fixed while generating or saving so the visible panels always belong to it.
 - File Intelligence, second step: script language and imports (Python, JavaScript, PowerShell, shell), obfuscation and
   encryption-capability indicators, nested archive listing with depth, entry, size, ratio and time limits (RAR and 7z are

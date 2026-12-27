@@ -1,5 +1,25 @@
 # Tezlik
 
+## 2026-12-27, RC1: ulanishlar havzasi va syslog
+
+Muhit: 2 yadro, 8 GB. PostgreSQL 16, Redis, API va yuklama generatori bitta mashinada, haqiqiy HTTP. Sintetik ma’lumot. Qayta o‘lchash: `scripts/bench_load.py`, `scripts/bench_http.py`.
+
+20 foydalanuvchi, 15 manzil, 1200 so‘rov, har holatda xato javob 0:
+
+| Hajm (qurilma / hodisa / log) | Havza | So‘rov/s | P50 | P95 | P99, ms |
+|---|---|---|---|---|---|
+| 100 / 1 000 / 10 000 | yo‘q | 49 | 397 | 557 | 643 |
+| 1 000 / 10 000 / 100 000 | yo‘q | 50 | 390 | 548 | 644 |
+| 10 000 / 100 000 / 1 000 000 | yo‘q | 44 | 422 | 714 | 1075 |
+| 10 000 / 100 000 / 1 000 000 | **20 ta** | **111** | **157** | **328** | **645** |
+| Shu hajm, 50 foydalanuvchi | 20 ta | 103 | 455 | 729 | 1315 |
+
+Sabab: har amal PostgreSQL’ga yangi ulanish ochardi. Endi API 20 tagacha ulanishni ochiq saqlaydi (`POSTGRES_POOL`). Har berilishda tashkilot qayta o‘rnatiladi, qaytganda hammasi tozalanadi (`test_rc_live.Pool`).
+
+**Syslog (UDP, bitta manba, chegara 5000/s ga ko‘tarilgan):** 1000, 3000 va 4800 xabar/s yuborildi, jami 150 000 ta, hammasi saqlandi, yo‘qolgani 0. Qabul qiluvchi 55 MB xotira oldi. Generator bundan tez yubormadi, yuqori chegara topilmagan. Standart chegarada (50/s) 5000 tadan 747 tasi saqlandi, 4253 tasi rad etilgani hisobda ko‘rindi.
+
+**PENDING:** 24–72 soatlik ishlash, disk I/O, AI kechikishi, 50 dan ortiq foydalanuvchi, alohida serverdagi baza.
+
 ## Navigatsiya (90 ta o‘tish)
 
 | | Oldin | Hozir |

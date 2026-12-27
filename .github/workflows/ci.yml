@@ -28,6 +28,10 @@ jobs:
           docker run --rm -v "$PWD":/src:ro -v "$RUNNER_TEMP":/out aquasec/trivy:0.77.0 fs
           --format cyclonedx --output /out/nazar-sbom.cdx.json
           --skip-dirs apps/web/node_modules --skip-dirs apps/web/.next /src
+      - name: The SBOM names Python and npm packages
+        run: |
+          jq -r '[.components[].purl // empty | split("/")[0]] | group_by(.) | map("\(.[0]) \(length)")[]' "$RUNNER_TEMP/nazar-sbom.cdx.json"
+          jq -e '[.components[].purl // empty] | (map(select(startswith("pkg:pypi/"))) | length > 10) and (map(select(startswith("pkg:npm/"))) | length > 10)' "$RUNNER_TEMP/nazar-sbom.cdx.json"
       - uses: actions/upload-artifact@v4
         with:
           name: nazar-sbom

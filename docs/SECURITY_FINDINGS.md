@@ -28,7 +28,11 @@ Tekshiruv sintetik ma’lumot bilan, izolyatsiyalangan muhitda o‘tdi. Mustaqil
 | pip-audit | 1: `pillow` CVE-2026-137940, tuzatilgan versiyasi yo‘q. Nazar `ImageMath` ni ishlatmaydi |
 | Trivy (CI) | Kod, sirlar va image’lar: `QA_TEST_RESULTS.md` |
 
-Semgrep ishga tushirilmadi. OWASP ZAP bilan Nazar’ning o‘zi skanerlanmadi (**NOT STARTED**).
+| OWASP ZAP, Nazar’ning o‘ziga passiv | Kirmagan holda 159 ta, administrator bilan 427 ta manzil. High yo‘q |
+
+ZAP’ning Medium signallari: `style-src 'unsafe-inline'` (diagrammalar uchun ataylab qoldirilgan, skriptlar nonce bilan himoyalangan) va formada anti-CSRF token yo‘qligi (o‘rnida Origin tekshiruvi va SameSite cookie ishlaydi). “Private IP” signallari sintetik qurilma manzillari. Faol skanerlash o‘tkazilmadi.
+
+Semgrep ishlamadi: qoidalar serveri (`semgrep.dev`) bu muhitdan yopiq (**BLOCKED**).
 
 ## Qolgan xavflar
 
