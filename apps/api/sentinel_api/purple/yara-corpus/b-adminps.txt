@@ -1,0 +1,3 @@
+# Lists services that are set to start automatically but are stopped.
+Get-Service | Where-Object { $_.StartType -eq 'Automatic' -and $_.Status -ne 'Running' } |
+    Select-Object Name, DisplayName, Status

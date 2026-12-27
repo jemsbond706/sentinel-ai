@@ -1,0 +1,2 @@
+# NAZAR synthetic sample: a cron line a web user would add for persistence (lab scenario stage 3)
+* * * * * www-data /bin/sh -c 'echo NAZAR-LAB-MARKER > /dev/null'

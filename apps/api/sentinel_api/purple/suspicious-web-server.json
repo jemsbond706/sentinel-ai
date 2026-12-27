@@ -1,0 +1,334 @@
+{
+ "id": "suspicious-web-server",
+ "version": "1.0.0",
+ "synthetic": true,
+ "title": [
+  "Veb-serverdagi shubhali faollik",
+  "Подозрительная активность на веб-сервере",
+  "Suspicious Web Server Activity"
+ ],
+ "summary": [
+  "Uch bosqichli o‘quv mashqi: razvedka, buyruq bajarilishi va cron orqali o‘rnashish. Hamma yozuv oldindan tayyorlangan va zararsiz.",
+  "Учебное упражнение из трёх этапов: разведка, выполнение команды и закрепление через cron. Все записи подготовлены заранее и безвредны.",
+  "A three-stage training exercise: reconnaissance, command execution and persistence through cron. Every record is prepared in advance and harmless."
+ ],
+ "hosts": [
+  {
+   "id": "lab-red-01",
+   "role": "red",
+   "platform": "linux",
+   "address": "198.51.100.23",
+   "note": "exercise source identifier; no traffic is generated"
+  },
+  {
+   "id": "lab-web-01",
+   "role": "target",
+   "platform": "linux",
+   "os": "Ubuntu Server 24.04 LTS",
+   "address": "192.0.2.10",
+   "services": [
+    "apache2 2.4",
+    "auditd 3.1"
+   ]
+  },
+  {
+   "id": "lab-ids-01",
+   "role": "sensor",
+   "platform": "network",
+   "os": "Ubuntu Server 24.04 LTS",
+   "services": [
+    "suricata 7.0"
+   ],
+   "address": "192.0.2.5"
+  },
+  {
+   "id": "lab-wazuh-01",
+   "role": "siem",
+   "platform": "linux",
+   "os": "Ubuntu Server 24.04 LTS",
+   "services": [
+    "wazuh-manager 4.x"
+   ],
+   "address": "192.0.2.6"
+  },
+  {
+   "id": "lab-win-01",
+   "role": "workstation",
+   "platform": "windows",
+   "os": "Windows 11",
+   "services": [
+    "sysmon 15"
+   ],
+   "address": "192.0.2.30",
+   "note": "separate Windows fixture, not the Ubuntu web server"
+  },
+  {
+   "id": "lab-client-01",
+   "role": "user",
+   "platform": "linux",
+   "address": "192.0.2.50"
+  }
+ ],
+ "stages": [
+  {
+   "id": "recon",
+   "order": 1,
+   "phase": "Discovery / Reconnaissance",
+   "technique": "T1595.002",
+   "technique_name": "Active Scanning: Vulnerability Scanning",
+   "objective": [
+    "Skaner qoldirgan izlar (user-agent, 404 so‘rovlar) IDS va SIEMda ko‘rinishini tekshirish",
+    "Проверить, видны ли следы сканера (user-agent, запросы 404) в IDS и SIEM",
+    "Check that scanner traces (user agent, 404 requests) are visible to the IDS and the SIEM"
+   ],
+   "start": "2026-12-01T09:00:00Z",
+   "end": "2026-12-01T09:04:00Z",
+   "source": "lab-red-01",
+   "target": "lab-web-01",
+   "expected_events": [
+    "suricata http: five 404 requests with the scanner user agent",
+    "suricata flow: one closed flow"
+   ],
+   "expected_alert": {
+    "system": "suricata",
+    "rule_id": "1000101",
+    "severity": "medium"
+   },
+   "telemetry": [
+    "suricata"
+   ]
+  },
+  {
+   "id": "execution",
+   "order": 2,
+   "phase": "Initial Access / Execution",
+   "technique": "T1059.004",
+   "also": [
+    "T1190"
+   ],
+   "technique_name": "Command and Scripting Interpreter: Unix Shell",
+   "objective": [
+    "Veb-server hisobidan shell ishga tushganini auditd va Wazuh qayd etishini tekshirish",
+    "Проверить, что запуск оболочки от учётной записи веб-сервера фиксируют auditd и Wazuh",
+    "Check that auditd and Wazuh record a shell started by the web server account"
+   ],
+   "start": "2026-12-01T09:10:00Z",
+   "end": "2026-12-01T09:12:00Z",
+   "source": "lab-red-01",
+   "target": "lab-web-01",
+   "expected_events": [
+    "suricata http: POST with the exercise marker parameter",
+    "auditd EXECVE: sh -c by euid 33",
+    "auditd EXECVE: id by euid 33"
+   ],
+   "expected_alert": {
+    "system": "wazuh",
+    "rule_id": "100201",
+    "severity": "high"
+   },
+   "telemetry": [
+    "suricata",
+    "auditd"
+   ]
+  },
+  {
+   "id": "persistence",
+   "order": 3,
+   "phase": "Persistence",
+   "technique": "T1053.003",
+   "technique_name": "Scheduled Task/Job: Cron",
+   "objective": [
+    "/etc/cron.d ga yozilgan fayl aniqlanishini va dpkg yozuvidan ajratilishini tekshirish",
+    "Проверить обнаружение файла в /etc/cron.d и отличие от записи dpkg",
+    "Check that a file written to /etc/cron.d is detected and told apart from a dpkg write"
+   ],
+   "start": "2026-12-01T09:15:00Z",
+   "end": "2026-12-01T09:16:00Z",
+   "source": "lab-web-01",
+   "target": "lab-web-01",
+   "expected_events": [
+    "auditd PATH: /etc/cron.d/nazar-lab-task created by euid 33"
+   ],
+   "expected_alert": {
+    "system": "wazuh",
+    "rule_id": "100202",
+    "severity": "critical"
+   },
+   "telemetry": [
+    "auditd"
+   ]
+  }
+ ],
+ "telemetry": [
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:05.000000+0000\",\"flow_id\":1000,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50120,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/.env\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":404,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:06.000000+0000\",\"flow_id\":1001,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50121,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/admin/\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":404,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:07.000000+0000\",\"flow_id\":1002,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50122,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/wp-login.php\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":404,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:08.000000+0000\",\"flow_id\":1003,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50123,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/server-status\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":404,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:09.000000+0000\",\"flow_id\":1004,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50124,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/phpinfo.php\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":404,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": null,
+   "bad": false,
+   "record": "{\"timestamp\":\"2026-12-01T09:01:00.000000+0000\",\"flow_id\":1100,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"192.0.2.50\",\"src_port\":51000,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/\",\"http_user_agent\":\"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":200,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": null,
+   "bad": false,
+   "record": "{\"timestamp\":\"2026-12-01T09:01:02.000000+0000\",\"flow_id\":1101,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"192.0.2.50\",\"src_port\":51001,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/static/site.css\",\"http_user_agent\":\"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0\",\"http_method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"status\":200,\"length\":0}}"
+  },
+  {
+   "source": "suricata",
+   "stage": null,
+   "bad": false,
+   "record": "{\"timestamp\":\"2026-12-01T09:01:30.000000+0000\",\"flow_id\":1102,\"in_iface\":\"ens34\",\"event_type\":\"dns\",\"src_ip\":\"192.0.2.50\",\"src_port\":53111,\"dest_ip\":\"192.0.2.53\",\"dest_port\":53,\"proto\":\"UDP\",\"app_proto\":\"dns\",\"host\":\"lab-ids-01\",\"dns\":{\"type\":\"query\",\"id\":4411,\"rrname\":\"lab-web-01.example.test\",\"rrtype\":\"A\"}}"
+  },
+  {
+   "source": "suricata",
+   "stage": "recon",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:00:10.000000+0000\",\"flow_id\":1005,\"in_iface\":\"ens34\",\"event_type\":\"flow\",\"src_ip\":\"198.51.100.23\",\"src_port\":50125,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"flow\":{\"pkts_toserver\":42,\"pkts_toclient\":40,\"bytes_toserver\":5120,\"bytes_toclient\":9800,\"start\":\"2026-12-01T09:00:05.000000+0000\",\"end\":\"2026-12-01T09:00:10.000000+0000\",\"state\":\"closed\"}}",
+   "context": true
+  },
+  {
+   "source": "suricata",
+   "stage": "execution",
+   "bad": true,
+   "record": "{\"timestamp\":\"2026-12-01T09:10:04.000000+0000\",\"flow_id\":1200,\"in_iface\":\"ens34\",\"event_type\":\"http\",\"src_ip\":\"198.51.100.23\",\"src_port\":50300,\"dest_ip\":\"192.0.2.10\",\"dest_port\":80,\"proto\":\"TCP\",\"app_proto\":\"http\",\"host\":\"lab-ids-01\",\"http\":{\"hostname\":\"lab-web-01.example.test\",\"url\":\"/upload.php?cmd=id&nazar_exercise=web-01\",\"http_user_agent\":\"Nazar-Lab-Scanner/1.0 (synthetic exercise)\",\"http_method\":\"POST\",\"protocol\":\"HTTP/1.1\",\"status\":200,\"length\":0}}"
+  },
+  {
+   "source": "auditd",
+   "stage": "execution",
+   "bad": true,
+   "record": [
+    "node=lab-web-01 type=SYSCALL msg=audit(1796116205.000:7001): arch=c000003e syscall=59 success=yes exit=0 ppid=812 pid=2201 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm=\"dash\" exe=\"/usr/bin/dash\" key=\"nazar_web_exec\"",
+    "node=lab-web-01 type=EXECVE msg=audit(1796116205.000:7001): argc=3 a0=\"sh\" a1=\"-c\" a2=\"id; echo NAZAR-LAB-MARKER\"",
+    "node=lab-web-01 type=CWD msg=audit(1796116205.000:7001): cwd=\"/var/www/html\""
+   ]
+  },
+  {
+   "source": "auditd",
+   "stage": "execution",
+   "bad": true,
+   "record": [
+    "node=lab-web-01 type=SYSCALL msg=audit(1796116206.000:7002): arch=c000003e syscall=59 success=yes exit=0 ppid=2201 pid=2202 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm=\"id\" exe=\"/usr/bin/id\" key=\"nazar_web_exec\"",
+    "node=lab-web-01 type=EXECVE msg=audit(1796116206.000:7002): argc=1 a0=\"id\"",
+    "node=lab-web-01 type=CWD msg=audit(1796116206.000:7002): cwd=\"/var/www/html\""
+   ]
+  },
+  {
+   "source": "auditd",
+   "stage": null,
+   "bad": false,
+   "record": [
+    "node=lab-web-01 type=SYSCALL msg=audit(1796116290.000:7003): arch=c000003e syscall=59 success=yes exit=0 ppid=1 pid=2300 auid=4294967295 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 tty=(none) ses=4294967295 comm=\"logrotate\" exe=\"/usr/sbin/logrotate\" key=(null)",
+    "node=lab-web-01 type=EXECVE msg=audit(1796116290.000:7003): argc=2 a0=\"/usr/sbin/logrotate\" a1=\"/etc/logrotate.conf\"",
+    "node=lab-web-01 type=CWD msg=audit(1796116290.000:7003): cwd=\"/\""
+   ]
+  },
+  {
+   "source": "auditd",
+   "stage": "persistence",
+   "bad": true,
+   "record": [
+    "node=lab-web-01 type=SYSCALL msg=audit(1796116510.000:7010): arch=c000003e syscall=257 success=yes exit=0 ppid=2201 pid=2410 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm=\"tee\" exe=\"/usr/bin/tee\" key=\"nazar_cron\"",
+    "node=lab-web-01 type=CWD msg=audit(1796116510.000:7010): cwd=\"/var/www/html\"",
+    "node=lab-web-01 type=PATH msg=audit(1796116510.000:7010): item=0 name=\"/etc/cron.d/nazar-lab-task\" inode=393221 dev=08:02 mode=0100644 ouid=0 ogid=0 nametype=CREATE"
+   ]
+  },
+  {
+   "source": "auditd",
+   "stage": null,
+   "bad": false,
+   "record": [
+    "node=lab-web-01 type=SYSCALL msg=audit(1796116800.000:7011): arch=c000003e syscall=257 success=yes exit=0 ppid=1 pid=2500 auid=4294967295 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 tty=(none) ses=4294967295 comm=\"dpkg\" exe=\"/usr/bin/dpkg\" key=\"nazar_cron\"",
+    "node=lab-web-01 type=CWD msg=audit(1796116800.000:7011): cwd=\"/\"",
+    "node=lab-web-01 type=PATH msg=audit(1796116800.000:7011): item=0 name=\"/etc/cron.daily/apt-compat\" inode=393221 dev=08:02 mode=0100644 ouid=0 ogid=0 nametype=CREATE"
+   ]
+  },
+  {
+   "source": "sysmon",
+   "stage": null,
+   "bad": false,
+   "record": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\" Guid=\"{5770385F-C22A-43E0-BF4C-06F5698FFBD9}\"/><EventID>1</EventID><Computer>lab-win-01.example.test</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-01 09:02:00.123</Data><Data Name=\"ProcessGuid\">{00000000-0000-0000-0000-000000000001}</Data><Data Name=\"Image\">C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Data><Data Name=\"CommandLine\">powershell.exe -NoProfile -Command Get-Service</Data><Data Name=\"User\">LAB\\admin</Data><Data Name=\"ParentImage\">C:\\Windows\\explorer.exe</Data><Data Name=\"Hashes\">SHA256=0000000000000000000000000000000000000000000000000000000000000001</Data></EventData></Event>"
+  },
+  {
+   "source": "sysmon",
+   "stage": null,
+   "bad": false,
+   "record": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\" Guid=\"{5770385F-C22A-43E0-BF4C-06F5698FFBD9}\"/><EventID>3</EventID><Computer>lab-win-01.example.test</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-01 09:02:05.456</Data><Data Name=\"ProcessGuid\">{00000000-0000-0000-0000-000000000001}</Data><Data Name=\"Image\">C:\\Windows\\System32\\svchost.exe</Data><Data Name=\"Protocol\">tcp</Data><Data Name=\"SourceIp\">192.0.2.30</Data><Data Name=\"DestinationIp\">192.0.2.53</Data><Data Name=\"DestinationPort\">53</Data><Data Name=\"User\">NT AUTHORITY\\NETWORK SERVICE</Data></EventData></Event>"
+  },
+  {
+   "source": "sysmon",
+   "stage": null,
+   "bad": false,
+   "record": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\" Guid=\"{5770385F-C22A-43E0-BF4C-06F5698FFBD9}\"/><EventID>13</EventID><Computer>lab-win-01.example.test</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-01 09:02:09.000</Data><Data Name=\"EventType\">SetValue</Data><Data Name=\"Image\">C:\\Windows\\regedit.exe</Data><Data Name=\"TargetObject\">HKCU\\Software\\NazarLab\\Theme</Data><Data Name=\"Details\">dark</Data></EventData></Event>"
+  }
+ ],
+ "expected_alerts": [
+  "{\"timestamp\":\"2026-12-01T09:10:05.400+0000\",\"rule\":{\"level\":10,\"description\":\"Nazar lab: shell started by the web server account\",\"id\":\"100201\",\"mitre\":{\"id\":[\"T1059.004\"]},\"firedtimes\":1,\"groups\":[\"local\",\"nazar_lab\",\"audit\"]},\"agent\":{\"id\":\"001\",\"name\":\"lab-web-01\",\"ip\":\"192.0.2.10\"},\"manager\":{\"name\":\"lab-wazuh-01\"},\"id\":\"17961167001.7001\",\"decoder\":{\"name\":\"auditd\"},\"data\":{\"audit\":{\"id\":\"7001\",\"type\":\"SYSCALL\",\"exe\":\"/usr/bin/dash\",\"key\":\"nazar_web_exec\",\"euid\":\"33\"}},\"full_log\":\"type=SYSCALL msg=audit(...:7001): exe=\\\"/usr/bin/dash\\\" key=\\\"nazar_web_exec\\\"\",\"location\":\"/var/log/audit/audit.log\"}",
+  "{\"timestamp\":\"2026-12-01T09:15:10.400+0000\",\"rule\":{\"level\":12,\"description\":\"Nazar lab: scheduled task written by the web server account\",\"id\":\"100202\",\"mitre\":{\"id\":[\"T1053.003\"]},\"firedtimes\":1,\"groups\":[\"local\",\"nazar_lab\",\"audit\"]},\"agent\":{\"id\":\"001\",\"name\":\"lab-web-01\",\"ip\":\"192.0.2.10\"},\"manager\":{\"name\":\"lab-wazuh-01\"},\"id\":\"17961167010.7010\",\"decoder\":{\"name\":\"auditd\"},\"data\":{\"audit\":{\"id\":\"7010\",\"type\":\"SYSCALL\",\"exe\":\"/usr/bin/tee\",\"key\":\"nazar_cron\",\"euid\":\"33\"}},\"full_log\":\"type=SYSCALL msg=audit(...:7010): exe=\\\"/usr/bin/tee\\\" key=\\\"nazar_cron\\\"\",\"location\":\"/var/log/audit/audit.log\"}"
+ ],
+ "rules": [
+  {
+   "format": "wazuh",
+   "file": "wazuh/local_rules.xml",
+   "body": "<group name=\"local,nazar_lab,audit,\">\n  <!-- Nazar lab rules. Fixture keys come from the audit rules in infra/lab/auditd/nazar-lab.rules. -->\n  <rule id=\"100201\" level=\"10\">\n    <decoded_as>auditd</decoded_as>\n    <field name=\"audit.key\">^nazar_web_exec$</field>\n    <field name=\"audit.euid\">^33$</field>\n    <description>Nazar lab: shell started by the web server account</description>\n    <mitre>\n      <id>T1059.004</id>\n    </mitre>\n  </rule>\n  <rule id=\"100202\" level=\"12\">\n    <decoded_as>auditd</decoded_as>\n    <field name=\"audit.key\">^nazar_cron$</field>\n    <field name=\"audit.euid\">^33$</field>\n    <description>Nazar lab: scheduled task written by the web server account</description>\n    <mitre>\n      <id>T1053.003</id>\n    </mitre>\n  </rule>\n</group>\n"
+  },
+  {
+   "format": "suricata",
+   "file": "suricata/local.rules#1",
+   "body": "alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:\"NAZAR LAB synthetic scanner user agent T1595.002\"; flow:established,to_server; http.user_agent; content:\"Nazar-Lab-Scanner\"; nocase; classtype:attempted-recon; sid:1000101; rev:1; metadata:mitre_technique_id T1595.002, nazar_lab true;)"
+  },
+  {
+   "format": "suricata",
+   "file": "suricata/local.rules#2",
+   "body": "alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:\"NAZAR LAB synthetic command parameter T1190\"; flow:established,to_server; http.uri; content:\"nazar_exercise=\"; content:\"cmd=\"; classtype:web-application-attack; sid:1000102; rev:1; metadata:mitre_technique_id T1190, nazar_lab true;)"
+  },
+  {
+   "format": "sigma",
+   "file": "sigma/nazar_lab_scanner_ua.yml",
+   "body": "title: Nazar lab scanner user agent\nid: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0101\nstatus: test\ndescription: The user agent of the synthetic scanner used in the Nazar lab exercise.\nauthor: NAZAR\ndate: 2026-12-26\nlogsource:\n  category: webserver\ndetection:\n  selection:\n    c-useragent|contains: Nazar-Lab-Scanner\n  condition: selection\nfalsepositives:\n  - None outside the lab\nlevel: medium\ntags:\n  - attack.reconnaissance\n  - attack.t1595.002\n"
+  },
+  {
+   "format": "sigma",
+   "file": "sigma/nazar_lab_web_shell_exec.yml",
+   "body": "title: Shell started by the web server account\nid: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0102\nstatus: test\ndescription: A shell process whose effective user is www-data (uid 33) on the lab web server.\nauthor: NAZAR\ndate: 2026-12-26\nlogsource:\n  product: linux\n  category: process_creation\ndetection:\n  selection:\n    Image|endswith:\n      - /sh\n      - /dash\n      - /bash\n    audit.euid: '33'\n  condition: selection\nfalsepositives:\n  - Web applications that legitimately call a shell\nlevel: high\ntags:\n  - attack.execution\n  - attack.t1059.004\n"
+  },
+  {
+   "format": "sigma",
+   "file": "sigma/nazar_lab_cron_write.yml",
+   "body": "title: Write to the cron directories\nid: 2b4f6e0a-6a51-4f0e-9c1e-0c0d1a5b0103\nstatus: test\ndescription: A file created under /etc/cron.d or /etc/cron.daily.\nauthor: NAZAR\ndate: 2026-12-26\nlogsource:\n  product: linux\n  category: file_event\ndetection:\n  selection:\n    TargetFilename|startswith:\n      - /etc/cron.d/\n      - /etc/cron.daily/\n  condition: selection\nfalsepositives:\n  - Package installation (dpkg) writes cron files\nlevel: high\ntags:\n  - attack.persistence\n  - attack.t1053.003\n"
+  },
+  {
+   "format": "correlation",
+   "file": "nazar/web-chain.json",
+   "body": "{\n \"id\": \"nazar-lab-web-chain\",\n \"title\": \"Scan, shell and cron from the web server in one hour\",\n \"level\": \"critical\",\n \"within_seconds\": 3600,\n \"techniques\": [\n  \"T1595.002\",\n  \"T1059.004\",\n  \"T1053.003\"\n ],\n \"steps\": [\n  {\n   \"http.user_agent|contains\": \"Nazar-Lab-Scanner\"\n  },\n  {\n   \"audit.key\": \"nazar_web_exec\",\n   \"audit.euid\": \"33\"\n  },\n  {\n   \"audit.key\": \"nazar_cron\",\n   \"audit.euid\": \"33\"\n  }\n ]\n}"
+  }
+ ]
+}

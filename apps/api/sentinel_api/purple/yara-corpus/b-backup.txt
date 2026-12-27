@@ -1,0 +1,5 @@
+#!/bin/sh
+# Nightly backup of the application configuration to the local backup disk.
+set -eu
+tar czf /srv/backup/app-config-$(date +%F).tgz /etc/app
+find /srv/backup -name 'app-config-*.tgz' -mtime +14 -delete

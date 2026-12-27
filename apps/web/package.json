@@ -7,7 +7,7 @@
     "build": "next build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test scripts/ops-console.test.mjs scripts/glance.test.mjs scripts/origin.test.mjs scripts/i18n.test.mjs scripts/preferences.test.mjs scripts/metrics.test.mjs scripts/monitoring-overview.test.mjs scripts/search-state.test.mjs scripts/intel-words.test.mjs",
+    "test:unit": "node --test scripts/ops-console.test.mjs scripts/glance.test.mjs scripts/origin.test.mjs scripts/i18n.test.mjs scripts/preferences.test.mjs scripts/metrics.test.mjs scripts/monitoring-overview.test.mjs scripts/search-state.test.mjs scripts/intel-words.test.mjs scripts/purple-lab.test.mjs",
     "test:smoke": "node --test scripts/smoke.mjs",
     "test:browser": "npm run test:browser:compose && npm run test:browser:monitoring",
     "test:browser:compose": "node --test --test-concurrency=1 scripts/browser.mjs scripts/experience.mjs scripts/knowledge-browser.mjs scripts/secops-browser.mjs scripts/platform-browser.mjs scripts/ai-defense-browser.mjs",

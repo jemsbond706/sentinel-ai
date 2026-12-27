@@ -24,7 +24,10 @@ class Strict(BaseModel):
 
 
 def Text(most: int, least: int = 0):
-    return Annotated[str, StringConstraints(min_length=least, max_length=most)]
+    # NUL is refused here: PostgreSQL cannot store it, and the request would end as an outage instead of a 422.
+    return Annotated[
+        str, StringConstraints(min_length=least, max_length=most, pattern=r"^[^\x00]*$")
+    ]
 
 
 def fail(status: int, code: str, **detail) -> HTTPException:

@@ -1,0 +1,15 @@
+node=lab-web-01 type=SYSCALL msg=audit(1796116205.000:7001): arch=c000003e syscall=59 success=yes exit=0 ppid=812 pid=2201 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm="dash" exe="/usr/bin/dash" key="nazar_web_exec"
+node=lab-web-01 type=EXECVE msg=audit(1796116205.000:7001): argc=3 a0="sh" a1="-c" a2="id; echo NAZAR-LAB-MARKER"
+node=lab-web-01 type=CWD msg=audit(1796116205.000:7001): cwd="/var/www/html"
+node=lab-web-01 type=SYSCALL msg=audit(1796116206.000:7002): arch=c000003e syscall=59 success=yes exit=0 ppid=2201 pid=2202 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm="id" exe="/usr/bin/id" key="nazar_web_exec"
+node=lab-web-01 type=EXECVE msg=audit(1796116206.000:7002): argc=1 a0="id"
+node=lab-web-01 type=CWD msg=audit(1796116206.000:7002): cwd="/var/www/html"
+node=lab-web-01 type=SYSCALL msg=audit(1796116290.000:7003): arch=c000003e syscall=59 success=yes exit=0 ppid=1 pid=2300 auid=4294967295 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 tty=(none) ses=4294967295 comm="logrotate" exe="/usr/sbin/logrotate" key=(null)
+node=lab-web-01 type=EXECVE msg=audit(1796116290.000:7003): argc=2 a0="/usr/sbin/logrotate" a1="/etc/logrotate.conf"
+node=lab-web-01 type=CWD msg=audit(1796116290.000:7003): cwd="/"
+node=lab-web-01 type=SYSCALL msg=audit(1796116510.000:7010): arch=c000003e syscall=257 success=yes exit=0 ppid=2201 pid=2410 auid=4294967295 uid=33 gid=33 euid=33 suid=33 fsuid=33 egid=33 tty=(none) ses=4294967295 comm="tee" exe="/usr/bin/tee" key="nazar_cron"
+node=lab-web-01 type=CWD msg=audit(1796116510.000:7010): cwd="/var/www/html"
+node=lab-web-01 type=PATH msg=audit(1796116510.000:7010): item=0 name="/etc/cron.d/nazar-lab-task" inode=393221 dev=08:02 mode=0100644 ouid=0 ogid=0 nametype=CREATE
+node=lab-web-01 type=SYSCALL msg=audit(1796116800.000:7011): arch=c000003e syscall=257 success=yes exit=0 ppid=1 pid=2500 auid=4294967295 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 tty=(none) ses=4294967295 comm="dpkg" exe="/usr/bin/dpkg" key="nazar_cron"
+node=lab-web-01 type=CWD msg=audit(1796116800.000:7011): cwd="/"
+node=lab-web-01 type=PATH msg=audit(1796116800.000:7011): item=0 name="/etc/cron.daily/apt-compat" inode=393221 dev=08:02 mode=0100644 ouid=0 ogid=0 nametype=CREATE

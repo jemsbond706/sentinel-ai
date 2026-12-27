@@ -3,6 +3,23 @@
 ## Unreleased
 
 - Dashboard builder clears the previous proposal on edits and retries. The request text stays fixed while generating or saving so the visible panels always belong to it.
+- File Intelligence, second step: script language and imports (Python, JavaScript, PowerShell, shell), obfuscation and
+  encryption-capability indicators, nested archive listing with depth, entry, size, ratio and time limits (RAR and 7z are
+  reported as not read, never guessed), matches against the organization's IOC catalogue, and an optional local ClamAV
+  adapter (`NAZAR_CLAMAV_ADDRESS`; off by default, reported as *not configured* or *unavailable*, never as clean).
+  New `POST /malware/{id}/review`: the local model reads only masked indicator lines with their evidence IDs and answers in
+  fixed codes; answers with invented IDs, unknown codes or a network claim without network evidence are refused and the
+  rules' view is shown instead, named as such. A data transfer is never stated as confirmed from a file alone.
+  YARA rules in the Detection Engineering Center are now regression-tested against a synthetic, inert sample corpus
+  (`purple/yara-corpus`). An IOC can only be linked to an incident of the same organization; NUL bytes in text fields give 422.
+- [Purple Team Labs](PURPLE_TEAM_LABS.md): offline replay of the synthetic scenario *Suspicious Web Server Activity* (recon, execution, persistence)
+  through Suricata, Wazuh, Sigma and correlation rules, with scorecard, ATT&CK coverage, retest, "no alert" checklist and reports.
+  New Detection Engineering Center (versions, diff, rollback, regression, second-person approval, hash-chained audit), IOC catalogue
+  with STIX 2.1, import of Nmap/Caldera/Metasploit reports for the Red→Blue hand-off, and File Intelligence in malware reports
+  (true type, e-mail, ELF, signature presence, data-transfer capabilities, evidence IDs, organization YARA rules).
+  Migration 048 only adds tables. Nothing is installed on sensors and no external service is called.
+
+- [Lab](LAB.md) now replays four synthetic scenarios in the Red Team workspace. Users can pause, step through events and download the visible test logs without writing to monitoring or SIEM.
 
 - Signed-in users see only workspaces confirmed by their profile. If the profile cannot be loaded,
   the launcher reports an error instead of offering every workspace. The legacy map requires all four.

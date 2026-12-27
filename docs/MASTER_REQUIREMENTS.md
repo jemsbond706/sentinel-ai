@@ -101,3 +101,58 @@ SHA: `043ff2c` DC moduli, `35ea725` tergov, `606faeb` standartlar, `7d9361e` sah
 | 4-31 | Sintetik va real telemetriya ajratilishi | Verified | `datacenter.py`, `autopilot.py`, `forecast.py`, `briefing.py`, `insight.py` | `intel/*` | 047 | OR, SB 4, 9 | 4e7e358 | Dashboard panellari va Ballar’da demo hali birga |
 | 4-32 | AI faqat yuborilgan dalilga tayanishi | Verified | `second_look.py` | `intel/alerts.tsx` | — | OR, SB 4 | 4e7e358 | |
 | 4-33 | Filial bo‘yicha Data Center va alertlar | Verified | `permissions.py`, `autopilot.py`, `datacenter.py` | `intel/alerts.tsx` | — | OR | 4e7e358 | Tergov yopiq |
+
+## Beshinchi bosqich: Purple Team Labs (PR #84, branch `feat/nazar-purple-team-labs`)
+
+Holatlar: **TESTED** — avtomatik test bilan tasdiqlangan (sintetik ma’lumotda, CI). **IMPLEMENTED** — yozilgan, test qisman. **PARTIAL** — bir qismi bor. **PENDING** — yo‘q. **REAL VERIFICATION REQUIRED** — sintetikda o‘tgan, haqiqiy vosita yoki qurilmada tekshirilmagan.
+Testlar: PL = `test_purple_lab`, PLL = `test_purple_lab_live`, FA = `test_file_intel_ai`, PT = `scripts/purple-lab.test.mjs`. SHA: `fa529aa`, `aac9e6c`.
+
+| ID | Talab | Holat | Backend | Frontend | Migr. | Test | Cheklov |
+|---|---|---|---|---|---|---|---|
+| 5-01 | Audit, mavjud modullarni qayta ishlatish, 4 workspace | TESTED | — | `workspaces.ts` | — | PT | |
+| 5-02 | File Intelligence: tur, MIME, xesh, imzo, e-mail, ELF | TESTED | `file_intel.py` | `file-intel.tsx` | — | PL, PLL | Authenticode faqat mavjudligi, ishonch zanjiri tekshirilmaydi |
+| 5-03 | Indikator / statik dalil / tasdiqlangan hodisa ajratilishi | TESTED | `file_intel.conclude` | ↑ | — | PL, PLL | |
+| 5-04 | “Ma’lumot yuborildi” avtomatik da’vo qilinmasligi | TESTED | ↑, `file_ai.py` | ↑ | — | PL, FA | |
+| 5-05 | Purple Team Labs: ssenariy, replay, scorecard, heatmap | TESTED | `purple_engine.py`, `purple_lab.py` | `purple-lab.tsx` | 048 | PL, PLL | Bitta ssenariy |
+| 5-06 | VMware/Ubuntu laboratoriya kontsepsiyasi, izolyatsiya | IMPLEMENTED | — | — | — | — | Hujjat: `PURPLE_TEAM_LABS.md` |
+| 5-07 | Nmap, Caldera, Metasploit — faqat import | TESTED | `lab_imports.py` | ↑ | 048 | PL, PLL | Nuclei importi yo‘q (PENDING) |
+| 5-08 | E2E “Suspicious Web Server Activity” (3 bosqich) | TESTED | `purple/suspicious-web-server.json` | ↑ | — | PL, PLL | |
+| 5-09 | Suricata, Wazuh, auditd, Sysmon normalizatsiyasi | TESTED | `telemetry.py` | — | — | PL | Haqiqiy sensor loglarida sinalmagan |
+| 5-10 | Detection Engineering Center: versiya, diff, rollback, audit | TESTED | `rule_center.py` | `rule-center.tsx` | 048 | PLL | |
+| 5-11 | Ikkinchi ekspert tasdig‘i va regressiyasiz faollashmaslik | TESTED | ↑ | ↑ | — | PLL | |
+| 5-12 | Sigma konvertatsiyasi (backend holati alohida) | PARTIAL | `rule_formats.sigma_backends` | ↑ | — | PL | sigma-cli bilan aylantirilmaydi |
+| 5-13 | Wazuh XML va Suricata mosligi | REAL VERIFICATION REQUIRED | `rule_formats.py` | — | — | PL | Til qism-to‘plami |
+| 5-14 | AI Detection Engineer qoralamalari | TESTED | `purple_engine.propose` | ↑ | — | PLL | Qoidaviy, til modelisiz |
+| 5-15 | Scorecard: TP/FP/FN/TN, precision, recall, MTTD, N/A | TESTED | `purple_engine.py` | ↑ | — | PL | |
+| 5-16 | IOC katalogi va STIX 2.1 | TESTED | `ioc_catalog.py` | `ioc-catalog.tsx` | 048 | PL, PLL | Tashqi lookup yo‘q (ataylab) |
+| 5-17 | Integratsiya holat yorliqlari | TESTED | `purple_lab.INTEGRATIONS` | ↑ | — | PLL | |
+| 5-18 | UI: UZ/RU/EN, 1366×768, mobil, heatmap, timeline | IMPLEMENTED | — | `purple-lab.tsx`, `words-purple.ts` | — | PT, build | Brauzer testlari yozilmagan |
+| 5-19 | Hisobotlar JSON/CSV/PDF/HTML | TESTED | `purple_lab.report` | ↑ | — | PLL | |
+
+## Oltinchi bosqich: File Intelligence AI, korpus, P0 (branch `feat/nazar-file-intel-ai`)
+
+| ID | Talab (topshiriq bo‘limi) | Holat | Backend | Frontend | Test | Cheklov |
+|---|---|---|---|---|---|---|
+| 6-01 | §1 Audit: PR’lar, Codex fayllari bilan to‘qnashmaslik | IMPLEMENTED | — | — | — | Codex #75–82 fayllariga tegilmadi |
+| 6-02 | §2 Skript tili, importlar, obfuskatsiya, shifrlash belgilari | TESTED | `file_deep.py` | `file-intel.tsx` | FA | Python, JS, PowerShell, Bash, HTML/XML/JSON aniqlanadi |
+| 6-03 | §2 Ichma-ich arxivlar, chuqurlik/vaqt/yozuv chegaralari, zip-bomba | TESTED | `file_deep.py` | ↑ | FA | RAR va 7z o‘qilmaydi: “qo‘llab-quvvatlanmaydi” deb ko‘rsatiladi |
+| 6-04 | §2 EXE/DLL, ELF kutubxonalari | IMPLEMENTED | `malware._parse_pe`, `file_deep.libraries` | ↑ | FA | ELF uchun satrlardan (dinamik jadval o‘qilmaydi) |
+| 6-05 | §2 IOC katalogi bilan lokal solishtirish | TESTED | `ioc_catalog.local_matches` | ↑ | PLL | |
+| 6-06 | §2 Lokal ClamAV adapteri, yolg‘on “toza” yo‘q | TESTED | `clamav.py` | ↑ | FA, PLL | Haqiqiy clamd bilan REAL VERIFICATION REQUIRED |
+| 6-07 | §2 YARA sintetik regressiya korpusi | TESTED | `purple/yara-corpus/`, `rule_center.yara_regression` | `rule-center.tsx` | FA, PLL | 10 ta inert namuna |
+| 6-08 | §3 AI Gateway/Ollama orqali tahlil, evidence ID, niqoblash, fallback | TESTED | `file_ai.py` | `file-intel.tsx` | FA, PLL | Model javobi faqat koddan; sifati haqiqiy modelda baholanmagan (REAL VERIFICATION REQUIRED) |
+| 6-09 | §3 Uzatish faqat monitoring loglari bilan tasdiqlanishi | TESTED | `file_ai.TRANSFER` | ↑ | FA | Firewall/proxy loglari bilan bog‘lash PENDING |
+| 6-10 | §4 Purple Labs: pause/resume/rewind, OWASP/ASVS xaritasi, Nuclei, firewall/DNS ssenariylari | PENDING | — | — | — | Keyingi bosqich |
+| 6-11 | §5 Sigma konvertatsiyasi, vendor mosligi | PARTIAL | — | — | — | 5-12, 5-13 ga qarang |
+| 6-12 | §6 Autonomous SOC (dedup, korrelyatsiya, SLA, smena, RAG) | PARTIAL | mavjud (4-05…4-13) | mavjud | mavjud | Bu bosqichda o‘zgartirilmadi; IRIS, OCSF to‘liq emas |
+| 6-13 | §6 Telegram RBAC va tasdiq | PENDING | — | — | — | |
+| 6-14 | §7 System monitoring, Data Center, topologiya | PARTIAL | mavjud (4-15…4-18) | mavjud | mavjud | Codex #79–81 ochiq; haqiqiy qurilmada REAL VERIFICATION REQUIRED |
+| 6-15 | §8 Oflayn imzolangan litsenziya manifesti, tariflar, kvotalar | PENDING | — | — | — | |
+| 6-16 | §9 4 workspace, dashboard builder, tillar | PARTIAL | mavjud | mavjud | mavjud | Bu bosqichda o‘zgartirilmadi |
+| 6-17 | §10 P0: IOC `incident_id` tashkilotga mosligi | TESTED | `ioc_catalog.own_incident` | — | PLL | |
+| 6-18 | §10 P0: parallel replay va retest izchilligi | IMPLEMENTED | `purple_lab.stored` (advisory lock) | — | — | Parallel live test yozilmagan |
+| 6-19 | §10 P0: NUL baytlar 503 o‘rniga 422 | TESTED | `common.Text` | — | FA, PLL | Barcha API matn maydonlariga ta’sir qiladi |
+| 6-20 | §10 P0: audit kategoriyalari egasi | TESTED | `activity.py` | — | `test_activity` | |
+| 6-21 | §11 SBOM, backup/restore, majburiy skiplar | PARTIAL | — | — | — | Codex #77–79 ochiq; takrorlanmadi |
+| 6-22 | §12 Lokal Docker/WSL2 sinovi | PENDING | — | — | — | Bu kompyuterda Docker yo‘q; faqat CI compose job |
+| 6-23 | §13 Yakuniy QA va Codex handoff | IMPLEMENTED | — | — | CI | `CODEX_REVIEW_HANDOFF.md` |

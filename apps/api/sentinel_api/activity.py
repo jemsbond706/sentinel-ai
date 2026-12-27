@@ -44,6 +44,8 @@ CATEGORIES = (
     "pentest",
     "automation",
     "security",
+    "detections",
+    "threat_intel",
     "system",
 )
 SENSITIVE = re.compile(
@@ -161,12 +163,14 @@ OWNER_BY_ACTION = {
     "vulnerability": "vulnerabilities", "pentest": "redteam", "authorization": "redteam", "scope": "redteam", "webscan": "redteam", "redteam": "redteam", "assessment": "redteam", "control": "redteam",
     "alert": "monitoring", "schedule": "monitoring", "cycle": "monitoring", "healing": "monitoring", "collector": "collectors", "policy": "collectors",
     "datacenter": "datacenter", "maintenance": "alerts", "assurance": "redteam", "exercise": "siem",
+    "rule_center": "siem", "purple": "siem", "ioc": "siem",
     "connector": "datasources", "datasource": "datasources", "dashboard": "dashboards", "feature": "overview", "briefing": "reports",
     "ai_asset": "ai_defense", "ai_event": "ai_defense", "ai_firewall": "ai_defense", "ai_defense": "ai_defense", "models": "ai", "document": "knowledge", "reindex": "knowledge",
 }  # fmt: skip
 OWNER_BY_CATEGORY = {
     "incidents": "incidents", "vulns": "vulnerabilities", "pentest": "redteam", "scope": "redteam", "lab": "redteam", "monitoring": "monitoring",
     "collector": "collectors", "knowledge": "knowledge", "ai": "ai", "automation": "automation", "discovery": "assets", "inventory": "assets",
+    "detections": "siem", "threat_intel": "siem",
 }  # fmt: skip
 
 

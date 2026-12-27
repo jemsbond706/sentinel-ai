@@ -104,7 +104,7 @@ test("vulnerability register and playbook library render; viewer is read-only", 
 test("every planned module opens an honest roadmap page; nothing overflows on a phone", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
   try {
-    for (const path of ["learning", "lab"]) {
+    for (const path of ["learning"]) {
       const response = await page.goto(`${web}/uz/${path}`);
       assert.equal(response.status(), 200, path);
       await page.getByText("Hali ishlamaydi").waitFor();
@@ -365,5 +365,36 @@ test("AI red-team planner: an admin generates a scope-gated mobile plan with ben
     await shot(page, "redteam-ai.png");
     await page.goto(web + "/en/redteam-ai");
     await page.getByRole("link", { name: `phones-${run}` }).waitFor();
+  } finally { await context.close(); }
+});
+
+test("lab isolates each replay, pauses, rewinds and exports only visible test events", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
+  try {
+    await page.goto(web + "/uz/lab");
+    const lab = page.getByRole("region", { name: "Elektr va UPS" });
+    const button = name => page.getByRole("button", { name, exact: true });
+    await lab.getByText("mains=lost battery=86%").waitFor();
+    await button("Keyingi bosqich").click();
+    await lab.getByText("srv-backup unreachable checks=2").waitFor();
+    await button("Davom etish").click();
+    await button("Pauza").click();
+    await button("Boshiga").click();
+    assert.equal(await lab.getByText("srv-backup unreachable checks=2").count(), 0);
+    await button("Filial aloqasi").click();
+    await page.getByLabel("Tezlik", { exact: true }).selectOption("4");
+    await button("Boshlash").click();
+    await button("Takrorlash").waitFor();
+    const href = await page.getByRole("link", { name: "Logni yuklash" }).getAttribute("href");
+    const rows = JSON.parse(decodeURIComponent(href.slice(href.indexOf(",") + 1)));
+    assert.equal(rows.length, 5);
+    assert.ok(rows.every(row => row.synthetic && row.scenario === "network"));
+    assert.ok(await overflow(page) <= 1);
+    await button("Takrorlash").click();
+    await button("Kirish nazorati").click();
+    await button("Boshlash").waitFor();
+    assert.equal(await page.getByText("reachable=3/3 loss=0%").count(), 0);
+    await button("Zaxira nusxasi").click();
+    await page.getByText("backup=B04 state=failed").waitFor();
   } finally { await context.close(); }
 });

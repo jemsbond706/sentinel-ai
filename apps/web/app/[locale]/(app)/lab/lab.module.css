@@ -1,0 +1,36 @@
+.lab, .replay, .choices, .columns { display: grid; gap: 1rem; min-width: 0; align-content: start; }
+.lab { max-width: 78rem; margin: auto; overflow-wrap: anywhere; }
+.choices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+.choices button { padding: 1rem; justify-content: flex-start; white-space: normal; text-align: left; }
+.choices button[aria-pressed=true], .steps button[aria-current] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.choices svg, .steps svg, .detail svg { color: var(--accent); flex: none; }
+.columns { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); align-items: start; }
+.controls, .lab h2, .lab h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.controls a { margin-inline-start: auto; }
+.lab h2 { font-size: 1rem; margin: .25rem 0 1rem; justify-content: space-between; }
+.lab h3 { font-size: .88rem; }
+.steps, .logs { list-style: none; margin: 0; padding: 0; }
+.steps button {
+  width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left;
+  padding: .8rem .5rem; color: var(--text); background: transparent; cursor: pointer;
+  border: 1px solid transparent; border-radius: var(--radius); font: inherit;
+}
+.steps button:hover { border-color: var(--border-strong); }
+.steps code { margin-inline-start: auto; color: var(--text-2); }
+.detail h2 { font-size: 1.15rem; line-height: 1.5; margin: .7rem 0 1.3rem; }
+.logs { background: var(--bg-2); padding: .4rem .8rem; border-radius: var(--radius); }
+.logs li { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .6rem 0; }
+.logs li + li { border-top: 1px solid var(--border); }
+.logs code { font: .8rem/1.5 var(--mono); }
+.logs code:first-child { color: var(--text-2); min-width: 10rem; }
+.logs li:first-child code:first-child { color: var(--accent); }
+@media (max-width: 1000px) {
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .detail { grid-row: 1; }
+  .choices button { padding: .65rem; }
+  .controls a { margin-inline-start: 0; }
+}

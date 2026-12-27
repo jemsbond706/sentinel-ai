@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { watchdogLabel, watchdogTone } from "../app/intel/schedule-watchdog.ts";
 import { COMMANDS, SECTIONS, commandsFor, complete, consoleCopy, findTarget, format, helpLines, parseCommand, priority, threatLevel } from "../app/ops-console.ts";
 
 const t = consoleCopy.en;
@@ -78,4 +79,18 @@ test("targets: worst finding first, then never or longest-ago tested; every answ
 test("text from the API is printed as text", () => {
   const lines = format.hunt(t, { lines: [{ received_at: "2026-12-16T10:00:00Z", sender: "10.0.0.1", message: "<img src=x onerror=alert(1)>", source: null }], truncated: false }, "img", 24);
   assert.ok(lines.some((l) => l.text.includes("<img src=x onerror=alert(1)>")));
+});
+
+// Autonomous Operations Center: schedule snapshot is not a live worker health claim.
+test("watchdog labels and warning tones remain explicit in all locales", () => {
+  const states = ["no_history", "unknown", "claimed", "review_needed", "retry_wait", "retry_due", "retry_not_current", "retry_exhausted", "done", "failed", "cancelled"];
+  for (const locale of ["uz", "ru", "en"]) {
+    assert.equal(new Set(states.map((state) => watchdogLabel(locale, state))).size, states.length);
+    assert.equal(watchdogLabel(locale, "future_state"), watchdogLabel(locale, "unknown"));
+    assert.notEqual(watchdogLabel(locale, "claimed"), watchdogLabel(locale, "done"));
+  }
+  assert.equal(watchdogTone("review_needed"), "warn");
+  assert.equal(watchdogTone("retry_not_current"), "warn");
+  assert.equal(watchdogTone("failed"), "bad");
+  assert.equal(watchdogTone("unknown"), "");
 });

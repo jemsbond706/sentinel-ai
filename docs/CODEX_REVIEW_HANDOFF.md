@@ -65,3 +65,19 @@ Talablar, fayl, test va SHA: `MASTER_REQUIREMENTS.md`, to‘rtinchi bosqich. O�
 Band fayllar (#73) o‘zgartirilmadi. #72 avvalroq olingan, #67–#70 funksiyalari asosda bor.
 
 QA P1 topilmalariga javob (sabab, tuzatish, test, SHA): `QA_P1_RESPONSE.md`.
+
+## `feat/nazar-file-intel-ai` (asos `feat/nazar-purple-team-labs`, PR #84 ustiga)
+
+Tekshirish uchun eng muhim joylar:
+
+1. `apps/api/sentinel_api/file_ai.py` — `problem()` modeldan kelgan javobni rad etadigan barcha holatlar; `MASKS` (e-mail, uy
+   katalogidagi foydalanuvchi nomi, parol/token qiymatlari, Telegram bot tokeni, 20+ belgili qiymatlar, URL query). Fayl matni
+   `<<<DATA … DATA>>>` ichida beriladi va `>>>`/`<<<` belgilar olib tashlanadi.
+2. `file_deep.py` — barcha regexlar 10 MiB dushman kiritmada chiziqli bo‘lishi kerak; `Budget` 5 s; ichki zip 4 MiB, 2 daraja, 500 yozuv, siqish nisbati 100.
+3. `clamav.py` — manzil faqat muhit o‘zgaruvchisidan (foydalanuvchi bera olmaydi); javob bo‘lmasa “unavailable”.
+4. `ioc_catalog.own_incident` va `local_matches` — tashkilot chegarasi.
+5. `common.Text` NUL taqiqi global: boshqa modullarda ko‘p qatorli matn hali qabul qilinishini tekshiring.
+6. `rule_center.yara_regression` — korpusda TP>0 va FP=0 bo‘lmasa qoida faollashtirilmaydi.
+
+Tekshirilmagan: haqiqiy clamd, haqiqiy Ollama modeli javob sifati, lokal Docker Compose (bu kompyuterda Docker yo‘q).
+Windows’da 6 ta eski test (activity log rotation, SIGTERM, knowledge PDF subprocess) avvalgi commitda ham yiqiladi; Linux CI’da o‘tadi.

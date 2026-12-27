@@ -263,3 +263,5 @@ data/geoip/*.mmdb.gz
 data/certs/*
 !data/certs/.gitkeep
 /dump.rdb
+# Synthetic lab fixtures are test data, not private logs
+!infra/lab/fixtures/**/*.log
