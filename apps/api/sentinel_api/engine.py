@@ -855,9 +855,10 @@ def deliver(connector_id: UUID, authorization: str, body: bytes) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise fail(401, "unauthorized")
     row = database(
-        lambda c: c.execute("SELECT * FROM connectors WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone()
+        lambda c: c.execute("SELECT * FROM connectors WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone(),
+        everyone=True,
     )  # fmt: skip
-    room = None if row else database(lambda c: c.execute("SELECT org_id, enabled FROM dc_sources WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone())  # fmt: skip
+    room = None if row else database(lambda c: c.execute("SELECT org_id, enabled FROM dc_sources WHERE id = %s AND token_hash = %s", (connector_id, digest(token))).fetchone(), everyone=True)  # fmt: skip
     if not row and not room:
         raise fail(401, "unauthorized")
     narrow((row or room)["org_id"])

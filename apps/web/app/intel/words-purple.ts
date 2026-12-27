@@ -228,6 +228,8 @@ export const purpleWords = {
   why_busy: "model band|модель занята|model busy",
   why_model_missing: "model o'rnatilmagan|модель не установлена|model not installed",
   why_http_error: "model serveri xatosi|ошибка сервера модели|model server error",
+  why_blocked: "AI Firewall to'xtatdi|остановлено AI Firewall|stopped by the AI Firewall",
+  why_held: "AI Firewall ruxsat talab qiladi|AI Firewall требует разрешения|the AI Firewall asks for approval",
   why_bad_response: "javob formati noto'g'ri|неверный формат ответа|malformed answer",
   why_unknown_code: "ro'yxatda yo'q kod|код не из списка|code not on the list",
   why_unknown_evidence: "yuborilmagan dalil ID (uydirma)|ID доказательства не отправлялся (выдуман)|evidence ID not sent (invented)",

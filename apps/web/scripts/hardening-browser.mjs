@@ -45,7 +45,12 @@ test("an administrator sets up the second factor first, and nobody can keep them
     await page.goto(web + "/uz/assets");
     await page.waitForURL(/\/account\/password$/);
 
+    // The password alone is not enough to tie the account to a phone.
     await page.locator('section input[name="password"]').fill(password);
+    await page.locator('section input[name="enrollment_code"]').fill("0000-0000-0000-0000");
+    await page.getByRole("button", { name: "Yoqish" }).click();
+    await page.getByText("Ulash kodi noto‘g‘ri").waitFor();
+    await page.locator('section input[name="enrollment_code"]').fill(process.env.HARDENING_ENROLLMENT);
     await page.getByRole("button", { name: "Yoqish" }).click();
     const secret = (await page.getByTestId("mfa-secret").innerText()).replaceAll(" ", "");
     await page.fill('input[name="code"]', code(secret, -1));

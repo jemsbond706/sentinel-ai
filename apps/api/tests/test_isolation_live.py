@@ -43,6 +43,7 @@ def routes(*methods):
 
 @unittest.skipUnless(LIVE, "needs NAZAR_LIVE_TESTS=1 and a *_test database")
 class Isolation(unittest.TestCase):
+    SESSION = 3600  # the sweep over every route takes longer than ten minutes on a small computer
     person = classmethod(test_live.Live.person.__func__)
     call = test_live.Live.call
 

@@ -25,9 +25,9 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 
-from . import ai
+from . import ai, ai_firewall
 from .activity import write_event
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .dashboard_api import security as dashboard_security
 from .inventory import Admin, Member
 from .storage import connect_postgres
@@ -42,7 +42,10 @@ except Exception:  # pragma: no cover - defensive
 
 
 router = APIRouter(
-    prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(no_cache)]
+    prefix="/dashboard",
+    tags=["dashboard"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 Locale = Literal["uz", "en", "ru"]
@@ -343,7 +346,12 @@ def refresh_brief(member: Admin, locale: Locale = "en") -> dict:
     provider = ai.provider()
     with connect_postgres() as connection:
         model = ai.org_models(connection, member.org_id).chat
-    text, error = narrate(facts, locale, provider, model)
+    text, error = narrate(
+        facts,
+        locale,
+        ai_firewall.guard(provider, member.org_id, member.actor_id, member.username),
+        model,
+    )
     ai_used = text is not None
     brief = text or fallback(facts, locale)
     if ai_used:

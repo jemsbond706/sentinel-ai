@@ -8,12 +8,13 @@ import { Submit } from "./submit";
 
 function OneTimePassword({ locale, state }: { locale: Locale; state: OtpState }) {
   const t = platformCopy[locale];
-  if (state.password && state.username) {
+  if ((state.password || state.enrollment) && state.username) {
     return (
       <div className="panel otp-panel" role="status">
-        <h3>{t.account.otpTitle.replace("{user}", state.username)}</h3>
-        <p><code className="otp">{state.password}</code></p>
-        <p className="muted small">{t.account.otpBody}</p>
+        {state.password && <><h3>{t.account.otpTitle.replace("{user}", state.username)}</h3>
+          <p><code className="otp">{state.password}</code></p>
+          <p className="muted small">{t.account.otpBody}</p></>}
+        {state.enrollment && <><p>{t.account.mfaOnce.replace("{user}", state.username)}</p><p><code className="otp">{state.enrollment}</code></p></>}
       </div>
     );
   }
@@ -48,12 +49,12 @@ export function CreateAccountForm({ locale, orgs, action }: {
   );
 }
 
-export function ResetPasswordButton({ locale, action }: { locale: Locale; action: (state: OtpState) => Promise<OtpState> }) {
+export function ResetPasswordButton({ locale, action, label }: { locale: Locale; label?: string; action: (state: OtpState) => Promise<OtpState> }) {
   const t = platformCopy[locale];
   const [state, run] = useActionState(action, {});
   return (
     <div className="reset-otp">
-      <form action={run}><Submit label={t.account.reset} pending="…" className="btn small" /></form>
+      <form action={run}><Submit label={label ?? t.account.reset} pending="…" className="btn small" /></form>
       <OneTimePassword locale={locale} state={state} />
     </div>
   );

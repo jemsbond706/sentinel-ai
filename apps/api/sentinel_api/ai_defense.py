@@ -140,6 +140,42 @@ def put_policy(payload: PolicyInput, member: Admin):
 # ---------------------------------------------------------------- AI Firewall
 
 
+def store_event(connection, org_id, actor_id, text, direction, findings, verdict, asset_id=None) -> UUID:  # fmt: skip
+    """The text itself is never stored: a finding keeps its SHA-256, its length and a masked excerpt."""
+    top, event_id = findings[0], uuid4()
+    evidence = [
+        {
+            "category": f.category,
+            "severity": f.severity,
+            "confidence": f.confidence,
+            "label": f.label,
+        }
+        for f in findings
+    ]
+    connection.execute(
+        """INSERT INTO ai_events (org_id, id, category, severity, source, title, action, direction,
+               confidence, evidence, excerpt, content_sha256, content_length, ai_asset_id, created_by)
+           VALUES (%s, %s, %s, %s, 'ai_firewall', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+        (
+            org_id,
+            event_id,
+            top.category,
+            verdict.severity,
+            TITLES[top.category],
+            verdict.action,
+            direction,
+            max(f.confidence for f in findings),
+            Jsonb(evidence),
+            ai_guard.excerpt(text, top),
+            ai_guard.digest(text),
+            len(text),
+            asset_id,
+            actor_id,
+        ),
+    )
+    return event_id
+
+
 class InspectInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=ai_guard.MAX_TEXT)
@@ -184,39 +220,10 @@ def inspect(payload: InspectInput, member: Admin):
         )
         event_id = None
         if findings:
-            top = findings[0]
-            event_id = uuid4()
-            connection.execute(
-                """INSERT INTO ai_events (org_id, id, category, severity, source, title, action, direction,
-                       confidence, evidence, excerpt, content_sha256, content_length, ai_asset_id, created_by)
-                   VALUES (%s, %s, %s, %s, 'ai_firewall', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                (
-                    member.org_id,
-                    event_id,
-                    top.category,
-                    verdict.severity,
-                    TITLES[top.category],
-                    verdict.action,
-                    payload.direction,
-                    max(f.confidence for f in findings),
-                    Jsonb(
-                        [
-                            {
-                                "category": f.category,
-                                "severity": f.severity,
-                                "confidence": f.confidence,
-                                "label": f.label,
-                            }
-                            for f in findings
-                        ]
-                    ),
-                    ai_guard.excerpt(payload.text, top),
-                    ai_guard.digest(payload.text),
-                    len(payload.text),
-                    payload.ai_asset_id,
-                    member.actor_id,
-                ),
-            )
+            event_id = store_event(
+                connection, member.org_id, member.actor_id, payload.text, payload.direction,
+                findings, verdict, payload.ai_asset_id,
+            )  # fmt: skip
     if findings:
         write_event(
             member.org_id,

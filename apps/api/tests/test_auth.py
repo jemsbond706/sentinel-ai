@@ -65,7 +65,7 @@ class AuthTests(unittest.TestCase):
             TestClient(app) as client,
             patch("sentinel_api.auth.connect_redis"),
             patch("sentinel_api.auth.increment_attempts", return_value=31) as increment,
-            patch("sentinel_api.auth.connect_postgres") as connect,
+            patch("sentinel_api.auth.connect_everyone") as connect,
         ):
             response = client.post(
                 "/auth/login", json={"username": "demo", "password": "synthetic"}

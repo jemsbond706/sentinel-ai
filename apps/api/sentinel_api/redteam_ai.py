@@ -27,8 +27,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import ai, mitre
-from .auth import no_cache
+from . import ai, ai_firewall, mitre
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
@@ -39,7 +39,10 @@ except ImportError:  # pragma: no cover - gateway always present at runtime
     ProviderError = Exception  # type: ignore[assignment,misc]
 
 router = APIRouter(
-    prefix="/redteam-ai", tags=["redteam-ai"], dependencies=[Depends(no_cache)]
+    prefix="/redteam-ai",
+    tags=["redteam-ai"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 TargetKind = Literal[
@@ -381,7 +384,9 @@ def ai_summary(
     connection, member, kind: str, target: str
 ) -> tuple[str, bool, str | None]:
     """Ask the local model for a short prose priority note. Returns (summary, used, model). Never raises."""
-    provider = ai.provider()
+    provider = ai_firewall.guard(
+        ai.provider(), member.org_id, member.actor_id, member.username
+    )
     if provider is None or ChatMessage is None:
         return ("", False, None)
     model = ai.org_models(connection, member.org_id).chat

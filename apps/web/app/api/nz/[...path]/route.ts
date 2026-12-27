@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBody } from "../../../body";
 import { inventoryRequest, requestOrigin, sessionScope } from "../../../session";
 
 // Same-origin bridge to the API for the interactive pages (dashboards, discover, connections, access). The
@@ -25,12 +26,12 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   if (write && !(await requestOrigin())) {
     return NextResponse.json({ detail: { code: "bad_origin" } }, { status: 403, headers: NO_STORE });
   }
-  const body = write ? await request.text() : undefined;
-  if (body && body.length > (BODY_LIMIT[path[0]] ?? 300_000)) return NextResponse.json({ detail: { code: "too_large" } }, { status: 413, headers: NO_STORE });
+  const body = write ? await readBody(request, BODY_LIMIT[path[0]] ?? 300_000) : undefined;
+  if (body === null) return NextResponse.json({ detail: { code: "too_large" } }, { status: 413, headers: NO_STORE });
   const url = `/${path.map(encodeURIComponent).join("/").replaceAll("%3A", ":")}${new URL(request.url).search}`;
   const response = await inventoryRequest(url, {
-    method: request.method, body: body || undefined,
-    ...(body ? { headers: { "Content-Type": "application/json" } } : {}),
+    method: request.method, body: body?.byteLength ? body : undefined,
+    ...(body?.byteLength ? { headers: { "Content-Type": "application/json" } } : {}),
   // A language model on an ordinary processor may think for two minutes.
   }, (path[0] === "insight" || path[2] === "look") && write ? 150_000 : 35_000);
   if (!response) return NextResponse.json({ detail: { code: "offline" } }, { status: 503, headers: NO_STORE });

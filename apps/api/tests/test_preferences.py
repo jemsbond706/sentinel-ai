@@ -136,7 +136,7 @@ class LoginTests(unittest.TestCase):
             # This account has no second factor (test_intelligence_live covers accounts that do).
             mock.patch.object(mfa, "required", return_value=False),
             mock.patch.object(auth, "check_password", return_value=True),
-            mock.patch.object(auth, "connect_postgres", return_value=connection),
+            mock.patch.object(auth, "connect_everyone", return_value=connection),
             mock.patch.object(auth, "connect_redis"),
             mock.patch.object(auth, "log_sign_in"),
         ):

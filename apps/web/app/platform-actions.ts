@@ -43,7 +43,7 @@ export async function renameOrg(locale: Locale, id: string, form: FormData) {
   }));
 }
 
-export type OtpState = { code?: PlatformCode; username?: string; password?: string };
+export type OtpState = { code?: PlatformCode; username?: string; password?: string; enrollment?: string };
 
 /** Creates an account and returns its one-time password to the client form once. It never travels in a URL or cookie. */
 export async function createAccount(locale: Locale, _state: OtpState, form: FormData): Promise<OtpState> {
@@ -61,7 +61,7 @@ export async function createAccount(locale: Locale, _state: OtpState, form: Form
   if (!response?.ok) return { code: await codeOf(response) };
   const body = await response.json();
   revalidatePath(`/${locale}/platform`);
-  return { code: "saved", username: body.username, password: body.one_time_password };
+  return { code: "saved", username: body.username, password: body.one_time_password, enrollment: body.enrollment_code ?? undefined };
 }
 
 export async function resetPassword(locale: Locale, id: string): Promise<OtpState> {
@@ -71,6 +71,14 @@ export async function resetPassword(locale: Locale, id: string): Promise<OtpStat
   const body = await response.json();
   revalidatePath(`/${locale}/platform`);
   return { code: "saved", username: body.username, password: body.one_time_password };
+}
+
+export async function issueEnrollmentCode(locale: Locale, id: string): Promise<OtpState> {
+  if (!(await requestOrigin()) || !UUID.test(id)) return { code: "error" };
+  const response = await inventoryRequest(`/platform/accounts/${id}/enrollment-code`, { method: "POST" });
+  if (!response?.ok) return { code: await codeOf(response) };
+  const body = await response.json();
+  return { code: "saved", username: body.username, enrollment: body.enrollment_code };
 }
 
 export async function updateAccount(locale: Locale, id: string, hadOrg: boolean, form: FormData) {

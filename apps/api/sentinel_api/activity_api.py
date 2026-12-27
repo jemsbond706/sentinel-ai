@@ -45,6 +45,14 @@ def list_events(
     }
 
 
+@router.get("/integrity")
+def integrity(member: Admin) -> dict:
+    """Whether the log is still exactly what was written."""
+    with connect_postgres() as connection:
+        anchors = {r[0] for r in connection.execute("SELECT head FROM activity_anchors WHERE org_id = %s ORDER BY id DESC LIMIT 1", (member.org_id,)).fetchall()}  # fmt: skip
+    return activity.verify(member.org_id, anchors)
+
+
 @router.get("/resets")
 def resets(member: Admin):
     with (

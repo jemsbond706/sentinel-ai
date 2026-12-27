@@ -17,16 +17,17 @@ from urllib.parse import quote
 import psycopg
 from redis.exceptions import RedisError
 from fastapi import APIRouter, Depends
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
 from . import vault
-from .auth import Account, Bearer, account, mfa_policy, password_ok, limit_attempts, no_cache, revoke_sessions, session_key, unavailable  # fmt: skip
+from .auth import BoundedBodyRoute, MFA_MISSING, Account, Bearer, account, mfa_policy, password_ok, limit_attempts, no_cache, revoke_sessions, session_key, unavailable  # fmt: skip
 from .common import Strict, fail
 from .credentials import digest
-from .storage import connect_postgres
+from .storage import connect_everyone
 
-router = APIRouter(prefix="/auth/mfa", tags=["authentication"], dependencies=[Depends(no_cache)])  # fmt: skip
+router = APIRouter(prefix="/auth/mfa", tags=["authentication"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
 STEP = 30
+ENROLLMENT_HOURS = 72
 
 
 def code_at(secret: bytes, step: int) -> str:
@@ -81,7 +82,7 @@ User = Annotated[Account, Depends(account)]
 @router.get("")
 def status(user: User) -> dict:
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute("SELECT confirmed_at, cardinality(recovery) FROM account_mfa WHERE account_id = %s", (user.id,)).fetchone()  # fmt: skip
     except psycopg.Error as error:
         raise unavailable() from error
@@ -93,7 +94,7 @@ def demanded(user: Account) -> bool:
     policy = mfa_policy()
     if policy != "admins":
         return policy == "everyone"
-    with connect_postgres() as connection:
+    with connect_everyone() as connection:
         return user.platform_operator or bool(connection.execute("SELECT 1 FROM memberships WHERE account_id = %s AND role = 'admin'", (user.id,)).fetchone())  # fmt: skip
 
 
@@ -106,8 +107,41 @@ def confirm_password(connection, user: Account, password: SecretStr) -> None:
         raise fail(403, "wrong_password")
 
 
+def issue(connection, account_id) -> str:
+    """A new enrollment code; an earlier one stops working. It is shown once and stored only as a hash."""
+    code = "-".join(secrets.token_hex(2) for _ in range(4))
+    connection.execute(
+        """INSERT INTO account_mfa_codes (account_id, code_hash, expires_at) VALUES (%s, %s, now() + make_interval(hours => %s))
+           ON CONFLICT (account_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, issued_at = now(), expires_at = EXCLUDED.expires_at""",
+        (account_id, digest(plain(code)), ENROLLMENT_HOURS),
+    )
+    return code
+
+
+def issue_if_due(cursor, account_id) -> str | None:
+    """For a person who will have to set up the second factor at the next sign-in. `cursor` returns dictionaries."""
+    row = cursor.execute("SELECT " + MFA_MISSING + " AS due FROM local_accounts a WHERE a.id = %(id)s", {"id": account_id, "mfa": mfa_policy()}).fetchone()  # fmt: skip
+    return issue(cursor, account_id) if row and row["due"] else None
+
+
+def plain(code: str) -> str:
+    return code.replace(" ", "").replace("-", "").lower()
+
+
+def check_enrollment(connection, user: Account, code: SecretStr | None) -> None:
+    """The password alone may not bind an administrator's account to somebody's phone."""
+    if not demanded(user):
+        return
+    if code is None or not code.get_secret_value().strip():
+        raise fail(403, "enrollment_code_required")
+    row = connection.execute("SELECT code_hash FROM account_mfa_codes WHERE account_id = %s AND expires_at > now()", (user.id,)).fetchone()  # fmt: skip
+    if not row or not hmac.compare_digest(row[0], digest(plain(code.get_secret_value()))):  # fmt: skip
+        raise fail(403, "wrong_enrollment_code")
+
+
 class PasswordOnly(Strict):
     password: SecretStr
+    enrollment_code: SecretStr | None = Field(None, max_length=40)
 
 
 @router.post("/setup")
@@ -115,10 +149,11 @@ def setup(payload: PasswordOnly, user: User) -> dict:
     """A new secret, not active until a code from the app has been typed."""
     secret = base64.b32encode(secrets.token_bytes(20)).decode()
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             confirm_password(connection, user, payload.password)
             if required(connection, user.id):
                 raise fail(409, "already_enabled")
+            check_enrollment(connection, user, payload.enrollment_code)
             try:
                 sealed = vault.seal(secret, bound(user.id))
             except vault.VaultError as error:
@@ -134,7 +169,7 @@ def setup(payload: PasswordOnly, user: User) -> dict:
 
 
 class Code(Strict):
-    code: str
+    code: str = Field(max_length=20)
 
 
 @router.post("/confirm")
@@ -142,12 +177,13 @@ def confirm(payload: Code, user: User, credentials: Bearer) -> dict:
     codes = [secrets.token_hex(5) for _ in range(8)]
     try:
         limit_attempts(user.username)
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             if required(connection, user.id):
                 raise fail(409, "already_enabled")
             if not verify(connection, user.id, payload.code[:20]):
                 raise fail(403, "wrong_code")
             connection.execute("UPDATE account_mfa SET confirmed_at = now(), recovery = %s WHERE account_id = %s", ([digest(x) for x in codes], user.id))  # fmt: skip
+            connection.execute("DELETE FROM account_mfa_codes WHERE account_id = %s", (user.id,))  # fmt: skip
         revoke_sessions(user.id, keep=session_key(credentials))
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
@@ -164,7 +200,7 @@ def disable(payload: Disable, user: User) -> None:
     try:
         if demanded(user):
             raise fail(409, "mfa_policy")
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             confirm_password(connection, user, payload.password)
             if not verify(connection, user.id, payload.code[:20]):
                 raise fail(403, "wrong_code")

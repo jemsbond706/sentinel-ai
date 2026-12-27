@@ -68,6 +68,22 @@ def reset_mfa(username: str) -> None:
         raise ValueError("This account has no second factor.")
 
 
+def enrollment_code(username: str) -> str:
+    """What an administrator types, besides the password, to set up two-step sign-in for the first time."""
+    from . import mfa
+
+    with connect_owner() as connection:
+        row = connection.execute(
+            "SELECT id FROM local_accounts WHERE username = %s",
+            (normalize_username(username),),
+        ).fetchone()
+        if not row:
+            raise ValueError("Account does not exist.")
+        if mfa.required(connection, row[0]):
+            raise ValueError("This account already has a second factor.")
+        return mfa.issue(connection, row[0])
+
+
 def set_mode(username: str, mode: str) -> None:
     if mode not in MODES:
         raise ValueError("Mode must be easy, professional or expert.")
@@ -139,6 +155,10 @@ def main() -> None:
         "reset-mfa", help="Turn off two-step sign-in for a person who lost the phone."
     )
     mfa.add_argument("username")
+    commands.add_parser(
+        "enrollment-code",
+        help="A code for the first set-up of two-step sign-in. Hand it over apart from the password.",
+    ).add_argument("username")
     mode = commands.add_parser("set-mode")
     mode.add_argument("username")
     mode.add_argument("mode", choices=MODES)
@@ -172,6 +192,13 @@ def main() -> None:
     if args.command == "reset-mfa":
         try:
             reset_mfa(args.username)
+        except ValueError as error:
+            parser.error(str(error))
+        return
+
+    if args.command == "enrollment-code":
+        try:
+            print(enrollment_code(args.username))
         except ValueError as error:
             parser.error(str(error))
         return

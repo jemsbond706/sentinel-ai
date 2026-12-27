@@ -22,7 +22,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 from redis.exceptions import RedisError
 
 from .board_templates import WORKSPACES
-from . import approvals, directory, permissions
+from . import approvals, directory, mfa, permissions
 from .activity import write_event
 from .auth import BoundedBodyRoute, Mode, no_cache, revoke_sessions, session_index
 from .credentials import derive_password, normalize_username, valid_username
@@ -556,9 +556,9 @@ def create_person(payload: NewPerson, member: Member) -> dict:
             role=key or str(payload.custom_role_id),
             scope=payload.scope,
         )
-        return waiting
+        return waiting, mfa.issue_if_due(c, new)
 
-    waiting = database(work)
+    waiting, code = database(work)
     write_event(
         member.org_id,
         "auth",
@@ -572,6 +572,7 @@ def create_person(payload: NewPerson, member: Member) -> dict:
         "id": new,
         "username": payload.username,
         "one_time_password": password if payload.auth_source == "local" else None,
+        "enrollment_code": code,
         "approval": waiting,
     }
 
@@ -748,6 +749,25 @@ def reset_password(account_id: UUID, member: Member) -> dict:
         "one_time_password": password,
         "sessions_ended": end_sessions(account_id),
     }
+
+
+@router.post("/users/{account_id}/enrollment-code")
+def enrollment_code(account_id: UUID, member: Member) -> dict:
+    """For an administrator who has to set up the second factor. Nobody can issue their own."""
+    if account_id == member.actor_id:
+        raise fail(409, "own_enrollment")
+
+    def work(c):
+        row = subject(c, member, account_id)
+        code = mfa.issue_if_due(c, account_id)
+        if not code:
+            raise fail(409, "enrollment_not_needed")
+        audit(c, member, "user.enrollment_code", row["username"])
+        return row["username"], code
+
+    name, code = database(work)
+    write_event(member.org_id, "auth", "account.enrollment_code", f"Enrollment code for two-step sign-in issued for {name}", level="security", actor=member.username)  # fmt: skip
+    return {"username": name, "enrollment_code": code}
 
 
 @router.post("/users/{account_id}/end-sessions")

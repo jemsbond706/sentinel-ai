@@ -10,12 +10,17 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from . import coverage, detections, passport
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .cache import cached
 from .common import RANK, database, now
 from .inventory import Member
 
-router = APIRouter(prefix="/purple", tags=["purple"], dependencies=[Depends(no_cache)])
+router = APIRouter(
+    prefix="/purple",
+    tags=["purple"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
 OPEN = ("open", "in_progress")
 WEIGHT = {"critical": 10, "high": 6, "medium": 3, "low": 1, "information": 0}
 

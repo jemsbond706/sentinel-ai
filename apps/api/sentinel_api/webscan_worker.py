@@ -17,8 +17,18 @@ from urllib.request import Request, urlopen
 import psycopg
 
 from .activity import write_event
+from .egress import Gate
 from .storage import connect_postgres
-from .webscan import Refused, claim, fail, finish, group_alerts, recheck, target_of
+from .webscan import (
+    Refused,
+    claim,
+    fail,
+    finish,
+    group_alerts,
+    recheck,
+    still_allowed,
+    target_of,
+)
 
 SPIDER_MINUTES = 2
 WAIT_SECONDS = 240
@@ -68,10 +78,35 @@ def host_regex(url: str) -> str:
     return f"^{scheme}://{escaped}(/.*)?$"
 
 
+def through(zap: Zap, gate: Gate | None) -> None:
+    """All requests of the scanner go through the gate; without one it has no way out at all."""
+    if gate is None:
+        zap.call("network/action/setHttpProxyEnabled", enabled="false")
+        return
+    for exclusion in zap.call("network/view/getHttpProxyExclusions").get("getHttpProxyExclusions", []):  # fmt: skip
+        zap.call("network/action/removeHttpProxyExclusion", host=exclusion["host"])
+    zap.call(
+        "network/action/setHttpProxy",
+        host=os.getenv("WEBSCAN_GATE_HOST", "webscan"),
+        port=str(gate.address[1]),
+        realm="",
+        username=gate.user,
+        password=gate.password,
+    )
+    zap.call("network/action/setHttpProxyAuthEnabled", enabled="true")
+    zap.call("network/action/setHttpProxyEnabled", enabled="true")
+
+
 def run(
-    zap: Zap, url: str, rps: int, sleep=time.sleep, clock=time.monotonic
+    zap: Zap,
+    url: str,
+    rps: int,
+    sleep=time.sleep,
+    clock=time.monotonic,
+    gate: Gate | None = None,
+    guard=lambda: None,
 ) -> tuple[list[dict], int]:
-    """One passive check. Returns (alerts, pages crawled)."""
+    """One passive check. Returns (alerts, pages crawled). `guard` raises Refused when the authorization has ended."""
     zap.call("core/action/setMode", mode="protect")
     zap.call("core/action/newSession", overwrite="true")
     context = "nazar"
@@ -94,6 +129,8 @@ def run(
         requestsPerSecond=str(rps),
         groupBy="rule",
     )
+    if gate is not None:
+        through(zap, gate)
     zap.call("spider/action/setOptionMaxDuration", Integer=str(SPIDER_MINUTES))
     zap.call("spider/action/setOptionThreadCount", Integer="1")
     zap.call("spider/action/setOptionMaxDepth", Integer=str(MAX_DEPTH))
@@ -114,6 +151,13 @@ def run(
         if clock() > deadline:
             zap.call("spider/action/stop", scanId=scan_id)
             break
+        try:
+            guard()
+        except Refused:
+            if gate is not None:
+                gate.close()  # first the way out, then the scanner: it may be slow to answer
+            zap.call("spider/action/stop", scanId=scan_id)
+            raise
         sleep(3)
     pages = len(zap.call("spider/view/results", scanId=scan_id).get("results", []))
     deadline = clock() + WAIT_SECONDS
@@ -174,7 +218,7 @@ def process(zap: Zap) -> bool:
     name = scan["system_name"]
     try:
         with connect_postgres() as connection:
-            rps = recheck(connection, scan)
+            rps, addresses = recheck(connection, scan)
     except Refused as refused:
         with connect_postgres() as connection:
             fail(connection, scan, "refused", refused.code)
@@ -188,8 +232,31 @@ def process(zap: Zap) -> bool:
         log(f"refused ({refused.code})")
         return True
     log("check started")
+    url = target_of(scan["target_url"])[0]
+
+    def guard() -> None:
+        # Not being able to ask is not a permission to go on.
+        try:
+            with connect_postgres() as connection:
+                still_allowed(connection, scan)
+        except psycopg.Error as error:
+            raise Refused("unavailable") from error
+
     try:
-        alerts, pages = run(zap, target_of(scan["target_url"])[0], rps)
+        with Gate(url, addresses) as gate:
+            alerts, pages = run(zap, url, rps, gate=gate, guard=guard)
+    except Refused as refused:
+        with connect_postgres() as connection:
+            fail(connection, scan, "stopped", refused.code)
+        write_event(
+            scan["org_id"],
+            "scope",
+            "webscan.stopped",
+            f"Web check of {name} stopped while running: {refused.code}",
+            level="security",
+        )
+        log(f"stopped ({refused.code})")
+        return True
     except ZapError as error:
         with connect_postgres() as connection:
             fail(connection, scan, "failed", str(error))

@@ -11,6 +11,8 @@ from redis.retry import Retry
 
 
 EVERY = "*"
+# A request that has not said whose it is. Row security then shows nothing (see TENANT in roles.py).
+NOBODY = ""
 # None outside a request: background work of this process, which serves all organizations.
 tenant: ContextVar[dict | None] = ContextVar("tenant", default=None)
 
@@ -48,7 +50,18 @@ def connect_owner():
 
 
 def connect_postgres():
-    org = (tenant.get() or {}).get("org", EVERY)
+    """One organization in the request of its member, none before it is known who asks, all in background work."""
+    holder = tenant.get()
+    return _connect(EVERY if holder is None else holder.get("org", NOBODY))
+
+
+def connect_everyone():
+    """For the few questions that come before the organization is known (who is signing in, whose token is this) and for
+    platform operators. tests/test_rc_security.py lists the modules that may call it."""
+    return _connect(EVERY)
+
+
+def _connect(org: str):
     return psycopg.connect(
         host=os.getenv("POSTGRES_HOST", "postgres"),
         dbname=os.getenv("POSTGRES_DB", "sentinel"),

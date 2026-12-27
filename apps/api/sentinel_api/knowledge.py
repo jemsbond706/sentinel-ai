@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
 from sentinel_ai_gateway import ChatMessage, ProviderError
 
-from . import ai, rag
+from . import ai, ai_firewall, rag
 from .auth import BoundedBodyRoute, increment_attempts, no_cache
 from .inventory import Admin, Member
 from .activity import write_event
@@ -136,7 +136,7 @@ def vector_literal(values: list[float]) -> str:
 
 def embed_document(org_id: UUID, actor_id: UUID | None, document_id: UUID) -> None:
     """Embed chunks that lack an embedding from the organization's current model."""
-    provider = ai.provider()
+    provider = ai_firewall.guard(ai.provider(), org_id, actor_id)
     with connect_postgres() as connection:
         model = ai.org_models(connection, org_id).embedding
         rows = connection.execute(
@@ -468,7 +468,9 @@ def retrieve(
                 {**params, "terms": rag.tsquery(terms)},
             ).fetchall()
             keyword = [rag.Candidate(*row) for row in rows]
-        provider = ai.provider()
+        provider = ai_firewall.guard(
+            ai.provider(), member.org_id, member.actor_id, member.username
+        )
         model = ai.org_models(connection, member.org_id).embedding
     if provider is not None:
         try:
@@ -593,7 +595,9 @@ def ask(payload: SearchInput, member: Member):
             "confidence": "none",
             "grounded": False,
         }
-    provider = ai.provider()
+    provider = ai_firewall.guard(
+        ai.provider(), member.org_id, member.actor_id, member.username
+    )
     if provider is None or ai_error in {"unreachable", "timeout", "busy"}:
         return {
             **base,

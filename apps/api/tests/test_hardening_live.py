@@ -344,7 +344,8 @@ class SignIn(Base):
             for method, path, body in (("GET", "/assets", None), ("GET", "/iam/users", None), ("GET", "/preferences", None), ("POST", "/assets", {"name": "x", "address": "192.0.2.9", "kind": "server"})):  # fmt: skip
                 self.assertEqual(self.call(me, method, path, body, 403).json()["detail"]["code"], "mfa_setup_required", path)  # fmt: skip
             self.assertTrue(self.call(me, "GET", "/auth/mfa", expect=200).json()["required"])  # fmt: skip
-            secret = self.call(me, "POST", "/auth/mfa/setup", {"password": self.PASSWORD}, 200).json()["secret"]  # fmt: skip
+            given = accounts.enrollment_code(self.boss)
+            secret = self.call(me, "POST", "/auth/mfa/setup", {"password": self.PASSWORD, "enrollment_code": given}, 200).json()["secret"]  # fmt: skip
             code = lambda shift=0: mfa.code_at(base64.b32decode(secret), int(time.time() // 30) + shift)  # noqa: E731  # fmt: skip
             self.call(me, "GET", "/assets", expect=403)  # started is not finished
             self.call(me, "POST", "/auth/mfa/confirm", {"code": code(-1)}, 200)

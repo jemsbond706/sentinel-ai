@@ -23,6 +23,16 @@ jobs:
           --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed
           --skip-dirs apps/web/node_modules --skip-dirs apps/web/.next
           --exit-code 1 /src
+      - name: SBOM of the dependencies (CycloneDX)
+        run: >
+          docker run --rm -v "$PWD":/src:ro -v "$RUNNER_TEMP":/out aquasec/trivy:0.77.0 fs
+          --format cyclonedx --output /out/nazar-sbom.cdx.json
+          --skip-dirs apps/web/node_modules --skip-dirs apps/web/.next /src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nazar-sbom
+          path: ${{ runner.temp }}/nazar-sbom.cdx.json
+          if-no-files-found: error
 
   api:
     runs-on: ubuntu-latest
@@ -53,7 +63,7 @@ jobs:
           docker run -d --name pg -e POSTGRES_DB=nazar_test -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=ci-only -p 127.0.0.1:5432:5432 sentinel-postgres-local
           docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7.4.12-alpine
           for i in $(seq 60); do docker exec pg pg_isready -h 127.0.0.1 -U sentinel -d nazar_test && break; sleep 1; done
-      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live tests.test_origin_live tests.test_hardening_live tests.test_purple_lab_live 2>&1 | tee /tmp/live.txt; grep -qx OK /tmp/live.txt  # not "OK (skipped=1)"
+      - run: python -m unittest tests.test_live tests.test_intelligence_live tests.test_assistant_live tests.test_isolation_live tests.test_datacenter_live tests.test_autopilot_live tests.test_assurance_live tests.test_hostile_input_live tests.test_origin_live tests.test_hardening_live tests.test_purple_lab_live tests.test_rc_live 2>&1 | tee /tmp/live.txt; grep -qx OK /tmp/live.txt  # not "OK (skipped=1)"
         working-directory: apps/api
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
@@ -124,6 +134,13 @@ jobs:
           printf 'MFA_REQUIRED=off\nAPI_DOCS=true\n' >> .env
           bash scripts/init-env.sh
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
+      - name: Known vulnerabilities inside the images that were just built
+        run: |
+          for image in sentinel-api-local sentinel-postgres-local; do
+            docker image inspect "$image" > /dev/null
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
+              --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
       - name: Check storage network isolation from web
         run: |
           for service in web api postgres redis collector syslog; do
@@ -235,7 +252,7 @@ jobs:
           HARDENING="$(openssl rand -hex 24)"
           printf '%s\n' "$HARDENING" | $C exec -T migrate python -m sentinel_api.accounts create-user smoke-hardening --password-stdin
           $C exec -T migrate python -m sentinel_api.accounts assign-membership lab-one smoke-hardening admin
-          HARDENING_USER=smoke-hardening HARDENING_PASSWORD="$HARDENING" BROWSER_BIN="$(command -v google-chrome)" UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" node --test apps/web/scripts/hardening-browser.mjs
+          HARDENING_USER=smoke-hardening HARDENING_PASSWORD="$HARDENING" HARDENING_ENROLLMENT="$($C exec -T migrate python -m sentinel_api.accounts enrollment-code smoke-hardening)" BROWSER_BIN="$(command -v google-chrome)" UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" node --test apps/web/scripts/hardening-browser.mjs
           # Through the encrypted way in: its own certificate, HSTS, and plain HTTP is only a redirect.
           curl -sk --retry 5 --retry-all-errors --resolve nazar.test:443:127.0.0.1 -D /tmp/headers -o /dev/null https://nazar.test/uz/sign-in
           grep -i '^strict-transport-security:' /tmp/headers

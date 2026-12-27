@@ -30,7 +30,7 @@ from .inventory import Admin, Member
 from .monitoring_worker import observe
 from .scope import load as load_scope
 from .scope import policy_view
-from .storage import connect_postgres, narrow
+from .storage import connect_everyone, connect_postgres, narrow
 
 ENROLLMENT_PREFIX = "nze_"
 SECRET_PREFIX = "nzc_"
@@ -459,7 +459,7 @@ def current_agent(
 ) -> Agent:
     secret = agent_secret(authorization)
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """UPDATE collector_agents SET last_seen_at = clock_timestamp()
                    WHERE secret_hash = %s AND state = 'active'
@@ -483,7 +483,7 @@ def enroll(payload: EnrollInput):
         raise HTTPException(401, "Enrollment token is not valid")
     secret = new_token(SECRET_PREFIX)
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """UPDATE collector_agents
                    SET state = 'active', enrollment_hash = NULL, secret_hash = %s,

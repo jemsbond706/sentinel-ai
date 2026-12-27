@@ -34,7 +34,7 @@ if LIVE:
 
 @unittest.skipUnless(LIVE, "needs NAZAR_LIVE_TESTS=1 and a *_test database")
 class Live(unittest.TestCase):
-    SESSION = 600
+    SESSION = 3600
 
     @classmethod
     def setUpClass(cls):
@@ -298,7 +298,7 @@ class Live(unittest.TestCase):
             r.set(
                 "sentinel:session:" + digest(token),
                 made["id"],
-                ex=600,
+                ex=self.SESSION,
             )
         him = {"h": {"Authorization": "Bearer " + token}}
         target = self.people["guest"]["id"]

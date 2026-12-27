@@ -266,6 +266,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     (".*", r"/ai-defense/.*", "ai_defense", "configure"),
     # Platform
     ("GET", r"/activity/resets", "audit", "view"),
+    ("GET", r"/activity/integrity", "audit", "view"),
     ("GET", r"/activity", "logs", "view"),
     ("DELETE", r"/activity", "audit", "delete"),
     (".*", r"/features/.*", "settings", "configure"),

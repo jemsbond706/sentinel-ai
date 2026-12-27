@@ -461,7 +461,8 @@ services:
     logging: *logging
     restart: unless-stopped
     profiles: [webscan]
-    networks: [webscan]
+    # No way out of its own: everything it asks for passes the gate of the webscan service (egress.py).
+    networks: [zap]
     image: ghcr.io/zaproxy/zaproxy:2.16.1
     # Without a real key anything on this network could drive it, so then it does not start at all.
     entrypoint: [sh, -c]
@@ -487,12 +488,13 @@ services:
     logging: *logging
     restart: unless-stopped
     profiles: [webscan]
-    networks: [data, webscan]
+    networks: [data, zap, webscan]
     image: sentinel-api-local
     pull_policy: never
     command: [python, -m, sentinel_api.webscan_worker]
     environment:
       ZAP_URL: http://zap:8090
+      WEBSCAN_GATE_HOST: webscan
       ZAP_API_KEY: ${ZAP_API_KEY:-}
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       ACTIVITY_LOG_DIR: /var/log/sentinel
@@ -720,7 +722,10 @@ networks:
   # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
   # scrape servers on your LAN; nothing on it publishes a host port.
   metrics:
-  # ZAP and the web check worker. Not internal: ZAP must reach the web systems on your LAN.
+  # ZAP and the web check worker only.
+  zap:
+    internal: true
+  # The way of the web check worker to the web systems on your LAN. ZAP is not on it.
   webscan:
 
 volumes:

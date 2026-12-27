@@ -25,7 +25,7 @@ from .credentials import (
     verify_password,
 )
 from .activity import write_event
-from .storage import connect_postgres, connect_redis
+from .storage import connect_everyone, connect_redis
 
 JSON_BODY_BYTES = 8192
 LOGIN_WINDOW_SECONDS = 60
@@ -286,7 +286,7 @@ def login(payload: LoginInput, request: Request) -> Session:
     given = payload.device.get_secret_value() if payload.device else None
     try:
         known = limit_attempts(username, address, given)
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """SELECT a.id, a.password_salt, a.password_hash,
                           a.experience_mode,
@@ -323,7 +323,7 @@ def login(payload: LoginInput, request: Request) -> Session:
             raise unauthorized()
 
         # The password was right, so saying that a code is needed tells nothing to a stranger.
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             if mfa.required(connection, row[0]):
                 if not payload.code:
                     raise HTTPException(
@@ -393,7 +393,7 @@ def revoke_sessions(account_id, keep: str | None = None) -> None:
 def log_sign_in(account_id, username: str, ok: bool, disabled: bool = False, address: str | None = None, known: bool = False) -> None:  # fmt: skip
     """Record sign-ins in the account's organization log. Never logs the password."""
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             org = connection.execute(
                 "SELECT org_id FROM memberships WHERE account_id = %s", (account_id,)
             ).fetchone()
@@ -424,7 +424,7 @@ def account(credentials: Bearer) -> Account:
         if not account_id:
             raise unauthorized()
 
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """SELECT id, username, experience_mode, platform_operator,
                           must_change_password AND auth_source = 'local',
@@ -484,7 +484,7 @@ def change_password(
         )
     try:
         limit_attempts(user.username)
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 "SELECT password_salt, password_hash, auth_source FROM local_accounts WHERE id = %s",
                 (user.id,),
@@ -496,7 +496,7 @@ def change_password(
                 403, {"code": "wrong_password"}, headers={"Cache-Control": "no-store"}
             )
         salt = secrets.token_bytes(16)
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             connection.execute(
                 """UPDATE local_accounts SET password_salt = %s, password_hash = %s,
                           must_change_password = false WHERE id = %s""",
@@ -507,7 +507,7 @@ def change_password(
         raise unavailable() from error
     org = None
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             org = connection.execute(
                 "SELECT org_id FROM memberships WHERE account_id = %s", (user.id,)
             ).fetchone()

@@ -1,0 +1,9 @@
+# Weekly proposals only; every one goes through the same required checks and a review.
+version: 2
+updates:
+  - {package-ecosystem: pip, directory: /apps/api, schedule: {interval: weekly}, open-pull-requests-limit: 3}
+  - {package-ecosystem: npm, directory: /apps/web, schedule: {interval: weekly}, open-pull-requests-limit: 3}
+  - {package-ecosystem: docker, directory: /apps/api, schedule: {interval: weekly}, open-pull-requests-limit: 2}
+  - {package-ecosystem: docker, directory: /apps/web, schedule: {interval: weekly}, open-pull-requests-limit: 2}
+  - {package-ecosystem: docker, directory: /infra/docker/postgres, schedule: {interval: weekly}, open-pull-requests-limit: 2}
+  - {package-ecosystem: github-actions, directory: /, schedule: {interval: weekly}, open-pull-requests-limit: 2}

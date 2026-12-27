@@ -27,12 +27,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import playbooks, threat_intel
 from .activity import write_event
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
 router = APIRouter(
-    prefix="/automation", tags=["automation"], dependencies=[Depends(no_cache)]
+    prefix="/automation",
+    tags=["automation"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 WINDOW_MINUTES = 15

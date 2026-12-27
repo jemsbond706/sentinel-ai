@@ -11,12 +11,15 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from .activity import write_event
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
 router = APIRouter(
-    prefix="/features", tags=["features"], dependencies=[Depends(no_cache)]
+    prefix="/features",
+    tags=["features"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 # feature key -> zone. Keys match the web navigation ids (NavId), so the shell can hide a disabled

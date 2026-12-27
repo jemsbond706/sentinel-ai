@@ -17,7 +17,7 @@ from urllib.request import urlopen
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres
 
@@ -44,7 +44,10 @@ QUERIES = {
 State = Literal["healthy", "warning", "critical", "down"]
 
 router = APIRouter(
-    prefix="/metrics", tags=["metrics"], dependencies=[Depends(no_cache)]
+    prefix="/metrics",
+    tags=["metrics"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 

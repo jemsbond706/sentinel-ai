@@ -14,7 +14,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import attacks, system_events
+from . import activity, attacks, system_events
 from .storage import connect_postgres
 
 BATCH = 2000
@@ -221,6 +221,12 @@ def main() -> None:
             heartbeat(processed, prune=rounds % 120 == 0)
         except psycopg.Error as error:
             log(f"heartbeat failed: {type(error).__name__}")
+        if rounds % 6 == 0:
+            try:
+                with connect_postgres() as connection:
+                    activity.anchor(connection)
+            except (psycopg.Error, OSError) as error:
+                log(f"activity anchor failed: {type(error).__name__}")
         rounds += 1
         if processed < BATCH:
             for _ in range(INTERVAL):

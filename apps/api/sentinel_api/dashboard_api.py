@@ -14,12 +14,15 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres
 
 router = APIRouter(
-    prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(no_cache)]
+    prefix="/dashboard",
+    tags=["dashboard"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 # (factor, points per item, cap). Order is the order shown.

@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends
 from pydantic import ValidationError
 from sentinel_ai_gateway import ChatMessage, ProviderError
 
-from . import ai, ai_guard, boards, insight, knowledge
+from . import ai, ai_firewall, ai_guard, boards, insight, knowledge
 from .activity import write_event
 from .auth import BoundedBodyRoute, no_cache
 from .common import Strict, Text
@@ -76,7 +76,9 @@ def model_name(member) -> str | None:
 
 def consult(member, purpose: str, system: str, user: str, schema: dict, tokens: int) -> dict:  # fmt: skip
     """One structured answer of the local model. Who asked and how long it took is recorded; what was asked is not."""
-    provider = ai.provider()
+    provider = ai_firewall.guard(
+        ai.provider(), member.org_id, member.actor_id, member.username
+    )
     if provider is None:
         raise ProviderError("disabled")
     name = model_name(member)

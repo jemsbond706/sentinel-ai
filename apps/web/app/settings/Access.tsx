@@ -28,6 +28,7 @@ type Approvals = { approvals: { id: string; kind: string; summary: string; reque
 type Event = { id: number; at: string; actor: string; action: string; target: string; details: Record<string, unknown> };
 const TABS = ["people", "roles", "structure", "approvals", "audit"] as const;
 type Tab = (typeof TABS)[number];
+type Secret = { name: string; password?: string | null; code?: string | null };
 
 export function Access({ locale, rights }: { locale: Locale; rights: Matrix }) {
   const t = settingsCopy[locale].access;
@@ -40,7 +41,7 @@ export function Access({ locale, rights }: { locale: Locale; rights: Matrix }) {
   const [approvals, setApprovals] = useState<Approvals | null>(null);
   const [events, setEvents] = useState<Event[] | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [secret, setSecret] = useState<{ name: string; password: string } | null>(null);
+  const [secret, setSecret] = useState<Secret | null>(null);
   const problem = useCallback((code: string) => t.problems[code] ?? errorText(locale, code), [t, locale]);
   const load = useCallback(async (which: Tab) => {
     try {
@@ -59,7 +60,7 @@ export function Access({ locale, rights }: { locale: Locale; rights: Matrix }) {
     <div className="nz-bar"><h1 className="nz-title">{t.title}</h1></div>
     <nav className="nz-tabs" aria-label={t.title}>{tabs.map((x) => <button key={x} type="button" aria-current={tab === x ? "page" : undefined} onClick={() => { setNote(null); setTab(x); }}>{t.tabs[x]}</button>)}</nav>
     {note && <p className={note.bad ? "error" : "panel"} role={note.bad ? "alert" : "status"}>{note.text}</p>}
-    {secret && <div className="nz-secret" role="status"><p>{fill(t.oneTime, { name: secret.name })}</p><p><code data-testid="one-time-password">{secret.password}</code></p><button type="button" className="btn small" onClick={() => setSecret(null)}>{t.close}</button></div>}
+    {secret && <div className="nz-secret" role="status">{secret.password && <><p>{fill(t.oneTime, { name: secret.name })}</p><p><code data-testid="one-time-password">{secret.password}</code></p></>}{secret.code && <><p>{fill(t.mfaOnce, { name: secret.name })}</p><p><code data-testid="enrollment-code">{secret.code}</code></p></>}<button type="button" className="btn small" onClick={() => setSecret(null)}>{t.close}</button></div>}
     {tab === "people" && users && roles && units && <People locale={locale} users={users} roles={roles} units={units.units} act={act} onSecret={setSecret} />}
     {tab === "roles" && roles && <RoleEditor locale={locale} roles={roles} act={act} />}
     {tab === "structure" && units && <Structure locale={locale} data={units} manage={users?.can_manage ?? false} act={act} />}
@@ -74,7 +75,7 @@ export function Access({ locale, rights }: { locale: Locale; rights: Matrix }) {
 
 type Act = (work: () => Promise<string | void>) => Promise<boolean>;
 
-function People({ locale, users, roles, units, act, onSecret }: { locale: Locale; users: Users; roles: Roles; units: Unit[]; act: Act; onSecret: (s: { name: string; password: string }) => void }) {
+function People({ locale, users, roles, units, act, onSecret }: { locale: Locale; users: Users; roles: Roles; units: Unit[]; act: Act; onSecret: (s: Secret) => void }) {
   const t = settingsCopy[locale].access, m = copy[locale].modes;
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<User | "new" | null>(null);
@@ -85,8 +86,8 @@ function People({ locale, users, roles, units, act, onSecret }: { locale: Locale
     <div className="nz-bar"><label className="nz-find"><span className="sr-only">{t.search}</span><input type="search" placeholder={t.search} value={q} onChange={(e) => setQ(e.target.value)} /></label><span className="nz-gap" />{users.can_manage && <button type="button" className="btn small primary" onClick={() => setOpen("new")}>+ {t.add}</button>}</div>
     {open && <PersonForm key={open === "new" ? "new" : open.id} locale={locale} user={open === "new" ? null : open} self={open !== "new" && open.id === users.me} roles={roles} units={units} onClose={() => setOpen(null)} onSave={(body) => act(async () => {
       if (open === "new") {
-        const made = await nz<{ username: string; one_time_password: string; approval: string | null }>("/iam/users", { body });
-        if (made.one_time_password) onSecret({ name: made.username, password: made.one_time_password }); setOpen(null);
+        const made = await nz<{ username: string; one_time_password: string | null; enrollment_code: string | null; approval: string | null }>("/iam/users", { body });
+        if (made.one_time_password || made.enrollment_code) onSecret({ name: made.username, password: made.one_time_password, code: made.enrollment_code }); setOpen(null);
         return made.approval ? t.asked : undefined;
       }
       const got = await nz<{ approval: string | null }>(`/iam/users/${open.id}`, { method: "PUT", body }); setOpen(null);
@@ -98,6 +99,7 @@ function People({ locale, users, roles, units, act, onSecret }: { locale: Locale
         <td>{u.scope === "organization" ? t.scopeAll : u.units.map((id) => units.find((x) => x.id === id)?.name).filter(Boolean).join(", ") || "—"}</td><td>{u.sessions ?? t.unknown}</td>
         <td><span className={`nz-status v-${u.disabled || expired ? "offline" : u.must_change_password ? "medium" : "online"}`}><i aria-hidden="true" />{u.disabled ? t.off : expired ? t.expired : u.must_change_password ? t.mustChange : t.active}</span></td>
         <td>{users.can_manage && (!u.platform_operator || u.id === users.me) && <span className="nz-bar" style={{ margin: 0, flexWrap: "nowrap" }}><button type="button" className="btn small" onClick={() => setOpen(u)}>{t.edit}</button>{u.id !== users.me && <><button type="button" className="btn small" disabled={u.auth_source === "ldap"} onClick={() => void act(async () => { const got = await nz<{ username: string; one_time_password: string }>(`/iam/users/${u.id}/reset-password`, { method: "POST" }); onSecret({ name: got.username, password: got.one_time_password }); })}>{t.reset}</button>
+          <button type="button" className="btn small" onClick={() => void act(async () => { const got = await nz<{ username: string; enrollment_code: string }>(`/iam/users/${u.id}/enrollment-code`, { method: "POST" }); onSecret({ name: got.username, code: got.enrollment_code }); })}>{t.mfaCode}</button>
           <button type="button" className="btn small" disabled={u.sessions === 0} onClick={() => void act(async () => { await nz(`/iam/users/${u.id}/end-sessions`, { method: "POST" }); })}>{t.end}</button></>}</span>}</td></tr>;
     })}</tbody></table></div></>;
 }

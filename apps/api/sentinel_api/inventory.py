@@ -16,7 +16,7 @@ from . import cache, permissions
 from .collector import SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
 from .activity import write_event
-from .storage import connect_postgres, connect_redis, narrow
+from .storage import connect_everyone, connect_postgres, connect_redis, narrow
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
 router = APIRouter(route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])
@@ -56,7 +56,7 @@ def membership(
     # A one-time password only opens the password-change form, never organization data; so does a missing second factor.
     open_to(user)
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(MEMBERSHIP_SQL, (user.id,)).fetchone()
             units = None
             if row and row[4] == "units":

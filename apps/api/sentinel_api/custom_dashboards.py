@@ -19,14 +19,20 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from .activity import write_event
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .dashboard_api import security as dashboard_security
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
+
+class LayoutRoute(BoundedBodyRoute):
+    limit = 64 * 1024  # a layout with every widget it may have
+
+
 router = APIRouter(
     prefix="/custom-dashboards",
     tags=["custom-dashboards"],
+    route_class=LayoutRoute,
     dependencies=[Depends(no_cache)],
 )
 

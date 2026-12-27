@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from .activity import write_event
-from .storage import connect_postgres
+from .storage import connect_everyone, connect_postgres
 
 SEVERITIES = ("critical", "high", "medium", "low", "information")
 RANK = {name: 4 - i for i, name in enumerate(SEVERITIES)}
@@ -36,11 +36,11 @@ def fail(status: int, code: str, **detail) -> HTTPException:
     )
 
 
-def database(work):
-    """Run `work(cursor)` in one transaction. A database failure never shows its own text."""
+def database(work, everyone: bool = False):
+    """Run `work(cursor)` in one transaction. A database failure never shows its own text. `everyone`: see storage."""
     try:
         with (
-            connect_postgres() as connection,
+            (connect_everyone if everyone else connect_postgres)() as connection,
             connection.cursor(row_factory=dict_row) as cursor,
         ):
             return work(cursor)

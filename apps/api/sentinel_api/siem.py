@@ -10,11 +10,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.rows import dict_row
 
 from . import threat_intel
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres
 
-router = APIRouter(prefix="/siem", tags=["siem"], dependencies=[Depends(no_cache)])
+router = APIRouter(
+    prefix="/siem",
+    tags=["siem"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
 
 ANALYZER_STALE_SECONDS = 60
 Severity = Literal["critical", "high", "medium", "low", "information"]

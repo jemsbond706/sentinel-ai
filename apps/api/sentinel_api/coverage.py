@@ -14,13 +14,16 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from . import passport
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .cache import cached
 from .common import Strict, database, fail, log, now
 from .inventory import Member
 
 router = APIRouter(
-    prefix="/coverage", tags=["coverage"], dependencies=[Depends(no_cache)]
+    prefix="/coverage",
+    tags=["coverage"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 BACKUP_DAYS = 7
 ENDPOINT_KINDS = ("server", "vm")

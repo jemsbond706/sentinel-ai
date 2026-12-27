@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "../../../messages";
-import { createAccount, createOrg, createPlatformSystem, deletePlatformSystem, renameOrg, resetPassword, setDisabled, updateAccount } from "../../../platform-actions";
+import { createAccount, createOrg, createPlatformSystem, deletePlatformSystem, issueEnrollmentCode, renameOrg, resetPassword, setDisabled, updateAccount } from "../../../platform-actions";
 import { environments, isPlatformCode, platformCopy, systemKinds, type Overview } from "../../../platform-copy";
 import { CreateAccountForm, ResetPasswordButton } from "../../../platform-forms";
 import { CreatePanel, Kpis, formatWhen } from "../../../secops-ui";
@@ -113,7 +113,7 @@ export default async function Platform({ params, searchParams }: {
                         <button className="btn small">{t.account.move}</button>
                       </form>
                     </td>
-                    <td>{!me && <ResetPasswordButton locale={locale} action={resetPassword.bind(null, locale, a.id)} />}</td>
+                    <td>{!me && <><ResetPasswordButton locale={locale} action={resetPassword.bind(null, locale, a.id)} /><ResetPasswordButton locale={locale} label={t.account.mfaCode} action={issueEnrollmentCode.bind(null, locale, a.id)} /></>}</td>
                   </tr>;
                 })}</tbody>
               </table></div>}
