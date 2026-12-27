@@ -23,8 +23,10 @@ flock -n 9 || fail 'An update is already running in this checkout.'
 [[ -z $(git status --porcelain --untracked-files=all) ]] || fail 'Commit or move local changes before updating.'
 [[ -f .env && -r .env ]] || fail 'Existing readable .env required. See docs/DEPLOYMENT.md.'
 case $(git remote get-url origin) in
+  https://github.com/jemsbond706/sentinel-ai|https://github.com/jemsbond706/sentinel-ai.git|git@github.com:jemsbond706/sentinel-ai.git) ;;
+  # The name of the repository before it moved.
   https://github.com/jemsbondd/sentinel-ai|https://github.com/jemsbondd/sentinel-ai.git|git@github.com:jemsbondd/sentinel-ai.git) ;;
-  *) fail 'origin must point to GitHub jemsbondd/sentinel-ai.' ;;
+  *) fail 'origin must point to GitHub jemsbond706/sentinel-ai.' ;;
 esac
 
 compose=(docker compose --env-file .env -f infra/docker/compose.yaml)
@@ -38,6 +40,9 @@ git merge-base --is-ancestor "$previous" "$target" || fail 'Approved commit must
 stage='Git fast-forward'
 trap 'code=$?; printf "Update failed during %s (exit %s). Previous commit: %s. See docs/DEPLOYMENT.md for recovery.\n" "$stage" "$code" "$previous" >&2; exit "$code"' ERR
 git merge --ff-only --no-overwrite-ignore "$target"
+stage='Missing secrets in .env'
+# A release may need new ones; what is already set stays.
+bash scripts/init-env.sh
 stage='Compose configuration'
 "${compose[@]}" config --quiet
 stage='Docker image build'

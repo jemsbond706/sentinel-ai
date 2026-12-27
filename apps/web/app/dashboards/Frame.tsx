@@ -12,7 +12,6 @@ export function Frame({ locale, mode, title, intro, synthetic, help, children, i
     <div className={`dash dash-${mode}`}>
       <header className="page-head dash-head" id={id}>
         <div>
-          <p className="eyebrow">{t.modes[mode].name}</p>
           <h2 className="dash-title">{title}</h2>
           <p className="muted">{intro}</p>
         </div>

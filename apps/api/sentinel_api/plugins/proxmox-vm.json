@@ -1,0 +1,74 @@
+{
+ "id": "nazar.proxmox-vm",
+ "name": "Proxmox VE",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "virtualization",
+ "docs": "Virtual machines of the cluster, matched to known devices by identifier or name. Token: PVEAPIToken=user@realm!name=uuid.",
+ "mode": "pull",
+ "format": "json",
+ "items": "data[]",
+ "target": "assets",
+ "permissions": [
+  "assets.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/api2/json/cluster/resources",
+  "auth": "header:Authorization",
+  "params": {
+   "type": "vm"
+  }
+ },
+ "map": {
+  "name": {
+   "path": "name"
+  },
+  "hostname": {
+   "path": "name"
+  },
+  "cloud_id": {
+   "path": "id"
+  },
+  "kind": {
+   "value": "vm"
+  }
+ },
+ "test": {
+  "sample": {
+   "data": [
+    {
+     "id": "qemu/100",
+     "name": "vm-ad-01"
+    }
+   ]
+  },
+  "expect": {
+   "cloud_id": "qemu/100",
+   "kind": "vm"
+  }
+ }
+}

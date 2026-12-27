@@ -1,0 +1,92 @@
+{
+ "id": "nazar.opencanary",
+ "name": "OpenCanary honeypot",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "ids",
+ "docs": "OpenCanary webhook or log lines. Anyone who touches a honeypot is worth a look. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "utc_time"
+  },
+  "severity": {
+   "value": "high"
+  },
+  "name": {
+   "path": "logtype",
+   "map": {
+    "2000": "FTP sign-in to a honeypot",
+    "3000": "HTTP page of a honeypot opened",
+    "3001": "HTTP sign-in to a honeypot",
+    "4000": "SSH connection to a honeypot",
+    "4001": "SSH version sent to a honeypot",
+    "4002": "SSH sign-in to a honeypot",
+    "5000": "File share of a honeypot opened",
+    "5001": "Port scan of a honeypot",
+    "5002": "NMAP OS scan of a honeypot",
+    "6001": "Telnet sign-in to a honeypot",
+    "8001": "MySQL sign-in to a honeypot",
+    "9001": "MSSQL sign-in to a honeypot",
+    "14001": "RDP sign-in to a honeypot"
+   },
+   "default": "Honeypot touched"
+  },
+  "category": {
+   "value": "honeypot"
+  },
+  "device": {
+   "path": "node_id"
+  },
+  "src_ip": {
+   "path": "src_host"
+  },
+  "dst_ip": {
+   "path": "dst_host"
+  },
+  "src_port": {
+   "path": "src_port"
+  },
+  "dst_port": {
+   "path": "dst_port"
+  },
+  "subject": {
+   "path": "logdata.USERNAME"
+  },
+  "vendor": {
+   "value": "OpenCanary"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "dst_host": "192.0.2.10",
+   "dst_port": 22,
+   "utc_time": "2026-01-02 03:04:05.000000",
+   "logdata": {
+    "USERNAME": "root"
+   },
+   "logtype": 4002,
+   "node_id": "canary-1",
+   "src_host": "203.0.113.9",
+   "src_port": 4000
+  },
+  "expect": {
+   "severity": "high",
+   "name": "SSH sign-in to a honeypot",
+   "subject": "root",
+   "device": "canary-1"
+  }
+ }
+}

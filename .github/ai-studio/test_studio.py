@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -22,6 +23,31 @@ def jobs(name):
 
 
 class WorkflowTests(TestCase):
+    def test_model_selection_for_each_pass(self):
+        for workflow, codex, claude in (
+            ("plan", ("propose", "revise"), ("review", "review_again")),
+            ("build", ("audit", "audit_again"), ("implement", "repair")),
+        ):
+            stages = jobs(workflow)
+            for name in (*codex, *claude):
+                with self.subTest(stage=name):
+                    inputs = [step.get("with", {}) for step in stages[name]["steps"]]
+                    if name in codex:
+                        self.assertEqual(
+                            [v["model"] for v in inputs if "model" in v],
+                            ["gpt-6.3-astra"],
+                        )
+                    else:
+                        (args,) = [
+                            shlex.split(v["claude_args"])
+                            for v in inputs
+                            if "claude_args" in v
+                        ]
+                        self.assertEqual(args.count("--model"), 1)
+                        self.assertEqual(
+                            args[args.index("--model") + 1], "claude-fable-5-2"
+                        )
+
     def test_roles_and_handoff(self):
         plan, build = jobs("plan"), jobs("build")
         for stage in ("propose", "revise"):

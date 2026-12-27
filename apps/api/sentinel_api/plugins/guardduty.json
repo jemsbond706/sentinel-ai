@@ -1,0 +1,107 @@
+{
+ "id": "nazar.guardduty",
+ "name": "Amazon GuardDuty",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "cloud",
+ "docs": "EventBridge event of a GuardDuty finding (detail-type 'GuardDuty Finding'), delivered over HTTPS. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "detail.id"
+  },
+  "time": {
+   "path": "time"
+  },
+  "severity": {
+   "path": "detail.severity",
+   "ranges": [
+    [
+     9,
+     "critical"
+    ],
+    [
+     7,
+     "high"
+    ],
+    [
+     4,
+     "medium"
+    ],
+    [
+     1,
+     "low"
+    ],
+    [
+     0,
+     "information"
+    ]
+   ]
+  },
+  "name": {
+   "path": "detail.title"
+  },
+  "category": {
+   "path": "detail.type"
+  },
+  "device": {
+   "path": "detail.resource.instanceDetails.instanceId"
+  },
+  "src_ip": {
+   "first": [
+    "detail.service.action.networkConnectionAction.remoteIpDetails.ipAddressV4",
+    "detail.service.action.awsApiCallAction.remoteIpDetails.ipAddressV4"
+   ]
+  },
+  "message": {
+   "path": "detail.description"
+  },
+  "vendor": {
+   "value": "Amazon GuardDuty"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "detail-type": "GuardDuty Finding",
+   "time": "2026-01-02T03:04:05Z",
+   "detail": {
+    "id": "g-1",
+    "severity": 8,
+    "type": "UnauthorizedAccess:EC2/SSHBruteForce",
+    "title": "SSH brute force",
+    "description": "test",
+    "resource": {
+     "instanceDetails": {
+      "instanceId": "i-1"
+     }
+    },
+    "service": {
+     "action": {
+      "networkConnectionAction": {
+       "remoteIpDetails": {
+        "ipAddressV4": "203.0.113.9"
+       }
+      }
+     }
+    }
+   }
+  },
+  "expect": {
+   "severity": "high",
+   "src_ip": "203.0.113.9",
+   "device": "i-1"
+  }
+ }
+}

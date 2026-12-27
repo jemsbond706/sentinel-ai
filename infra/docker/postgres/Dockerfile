@@ -14,3 +14,10 @@ RUN curl -fsSL -o /tmp/pgvector.tar.gz \
 
 FROM postgres:17.12-alpine
 COPY --from=build /out/usr/local/ /usr/local/
+# Encryption of the backups (backup.sh); the server itself does not use it.
+# su-exec takes the place of gosu, which carries an outdated Go runtime (CVE-2025-68121). The entrypoint uses it only to
+# leave root behind, with the same arguments.
+RUN apk add --no-cache openssl su-exec \
+    && rm /usr/local/bin/gosu \
+    && ln -s /sbin/su-exec /usr/bin/gosu
+COPY backup.sh /usr/local/bin/nazar-backup

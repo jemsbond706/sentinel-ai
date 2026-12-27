@@ -1,4 +1,8 @@
-# Implementation status
+# Holat
+
+**2026-12-27, Release Candidate 1** (`release/nazar-rc1`, draft PR [#89](https://github.com/jemsbond706/sentinel-ai/pull/89)). Holatlar: `RELEASE_READINESS.md`, testlar: `QA_TEST_RESULTS.md`, qolgani: `REMAINING_ISSUES.md`. Quyidagisi dastlabki bosqich yozuvi.
+
+## Implementation status (Sprint 4)
 
 Baseline GitHub main at `020ede14838ed27b35066a37b3779b8d78e927b3` includes Sprint 4.
 

@@ -93,7 +93,7 @@ jobs:
       with:
         anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        claude_args: --model sonnet --permission-mode acceptEdits --tools Read,Glob,Grep,Edit,Write --strict-mcp-config --max-turns 12
+        claude_args: --model claude-fable-5-2 --permission-mode acceptEdits --tools Read,Glob,Grep,Edit,Write --strict-mcp-config --max-turns 12
         show_full_output: 'false'
         prompt: |-
           Implement the owner's approved Codex specification in the checkout. Inspect relevant source and tests.
@@ -138,7 +138,7 @@ jobs:
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-        model: gpt-6-luna
+        model: gpt-6.3-astra
         effort: medium
         sandbox: read-only
         prompt: |-
@@ -192,7 +192,7 @@ jobs:
       with:
         anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        claude_args: --model sonnet --permission-mode acceptEdits --tools Read,Glob,Grep,Edit,Write --strict-mcp-config --max-turns 12
+        claude_args: --model claude-fable-5-2 --permission-mode acceptEdits --tools Read,Glob,Grep,Edit,Write --strict-mcp-config --max-turns 12
         show_full_output: 'false'
         prompt: |-
           Implement the owner's approved Codex specification in the checkout. Inspect relevant source and tests.

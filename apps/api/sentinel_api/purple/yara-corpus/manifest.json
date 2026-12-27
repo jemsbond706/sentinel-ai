@@ -1,0 +1,18 @@
+{
+  "id": "yara-corpus",
+  "version": 1,
+  "synthetic": true,
+  "note": "Inert synthetic text samples for offline YARA regression. None of them is malware or contains working malicious code.",
+  "samples": [
+    {"file": "a-webshell.txt", "label": "attack", "technique": "T1505.003"},
+    {"file": "a-encps.txt", "label": "attack", "technique": "T1059.001"},
+    {"file": "a-upload.txt", "label": "attack", "technique": "T1041"},
+    {"file": "a-cron.txt", "label": "attack", "technique": "T1053.003"},
+    {"file": "b-backup.txt", "label": "benign"},
+    {"file": "b-hello.txt", "label": "benign"},
+    {"file": "b-adminps.txt", "label": "benign"},
+    {"file": "b-dpkg.txt", "label": "benign"},
+    {"file": "b-config.txt", "label": "benign"},
+    {"file": "b-readme.txt", "label": "benign"}
+  ]
+}

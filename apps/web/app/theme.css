@@ -1,5 +1,21 @@
 /* Nazar design tokens. Components only read semantic tokens; themes only define them. */
+/* "nazar" is the default: the owner's approved palette for round-the-clock work. Every pair used for text is checked in
+   docs/VISUAL_QA_REPORT.md. The accent changes with the workspace (boards.css). */
 :root,
+html[data-theme="nazar"] {
+  --bg: #080e17; --bg-2: #0b121c; --surface: #111b27; --surface-2: #15212e; --hover: #1c2a39;
+  --border: #304153; --border-strong: #4a6078; --text: #e2e8f0; --text-2: #a8b5c5;
+  --accent: #599bcb; --accent-2: #a58ad8; --accent-contrast: #080e17;
+  --c-critical: #d96b6b; --c-high: #d2a653; --c-medium: #d2a653; --c-healthy: #59b88e; --c-info: #679dcb; --c-muted: #8494a8;
+  --sev-critical: #d96b6b; --sev-high: #d2a653; --sev-medium: #679dcb; --sev-low: #59b88e; --sev-information: #8291a4;
+  --focus: #9dbde0; --shadow: none; --radius: 6px;
+  --font: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  /* Chart series: fixed order, checked for colour-blind separation on --surface. State colours are never series. */
+  --s1: #5290d4; --s2: #36a181; --s3: #bd8430; --s4: #9f78d8; --s5: #8a9a35; --s-other: #64748a;
+  --ramp-0: #1a2a3a; --ramp-1: #33557c; --ramp-2: #5290d4;
+}
+html:not([data-theme="nazar"]) { --sev-critical: var(--c-critical); --sev-high: var(--c-high); --sev-medium: var(--c-medium); --sev-low: var(--c-info); --sev-information: var(--c-muted); }
+html[data-theme="enterprise-light"] { --hover: #e4eaf2; --s1: #2a6fb8; --s2: #14805f; --s3: #a86a10; --s4: #9249a8; --s5: #6b7a16; --s-other: #7b899b; --ramp-0: #e3ebf5; --ramp-1: #a3c1e2; --ramp-2: #5b93cf; }
 html[data-theme="cyber-dark"] {
   --bg: #080d16; --bg-2: #0d1624; --surface: #111c2d; --surface-2: #17243a;
   --border: #243247; --border-strong: #38506f;

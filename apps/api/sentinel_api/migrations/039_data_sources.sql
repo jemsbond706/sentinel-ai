@@ -1,0 +1,30 @@
+-- External data sources. The password or token is stored only encrypted (AES-GCM, key in NAZAR_SECRET_KEY).
+CREATE TABLE IF NOT EXISTS data_sources (
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    id uuid NOT NULL,
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
+    kind text NOT NULL CHECK (char_length(kind) <= 40),
+    host text NOT NULL CHECK (char_length(host) BETWEEN 1 AND 253),
+    port integer NOT NULL CHECK (port BETWEEN 1 AND 65535),
+    database text NOT NULL DEFAULT '' CHECK (char_length(database) <= 120),
+    username text NOT NULL DEFAULT '' CHECK (char_length(username) <= 120),
+    secret bytea,
+    tls text NOT NULL DEFAULT 'verify' CHECK (tls IN ('verify', 'off')),
+    ca_cert text NOT NULL DEFAULT '' CHECK (char_length(ca_cert) <= 20000),
+    connect_timeout smallint NOT NULL DEFAULT 5 CHECK (connect_timeout BETWEEN 1 AND 15),
+    query_timeout smallint NOT NULL DEFAULT 5 CHECK (query_timeout BETWEEN 1 AND 30),
+    tags text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tags) <= 12),
+    enabled boolean NOT NULL DEFAULT true,
+    -- untested until a real check has run; a row is never "connected" by default.
+    status text NOT NULL DEFAULT 'untested' CHECK (status IN ('untested', 'connected', 'degraded', 'auth_failed', 'disconnected')),
+    checked_at timestamptz,
+    last_ok_at timestamptz,
+    latency_ms integer,
+    server_version text CHECK (char_length(server_version) <= 200),
+    last_error text CHECK (char_length(last_error) <= 60),
+    errors integer NOT NULL DEFAULT 0,
+    created_by uuid REFERENCES local_accounts(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, id),
+    UNIQUE (org_id, name)
+);

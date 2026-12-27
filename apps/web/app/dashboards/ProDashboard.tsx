@@ -1,3 +1,4 @@
+import { AlertLink } from "../monitoring/AlertLink";
 import Link from "next/link";
 import { isOk } from "../api";
 import { formatDuration } from "../metrics";
@@ -105,7 +106,7 @@ export function ProDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
             {openAlerts.slice(0, 5).map((alert) => (
               <li key={alert.id}>
                 <span className={`pill ${alert.acknowledged_at ? "ack" : "open"}`}>{alert.acknowledged_at ? p.ack : p.open}</span>
-                <Link href={`/${locale}/monitoring?alert=${alert.id}`}>{alert.device_name}</Link>
+                <AlertLink locale={locale} row={{ id: alert.id, asset_id: null }}>{alert.device_name}</AlertLink>
                 <span className="muted small">{age(alert.opened_at)}</span>
               </li>
             ))}

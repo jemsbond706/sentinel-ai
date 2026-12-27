@@ -60,6 +60,9 @@ test("activity log records actions, isolates organizations, hides secrets and ca
   assert.equal((await call("/activity", admin, { method: "DELETE" })).status, 204);
   const cleared = await events(viewer);
   assert.ok(!cleared.events.some((e) => e.message.includes(`log-${run}`)));
+  // Cleared is not gone: the traces stay readable in the archive.
+  const kept = await events(viewer, `&archived=true&q=log-${run}`);
+  assert.equal(kept.events.length, 2);
   const resets = (await call("/activity/resets", admin)).json;
   assert.ok(resets[0].bytes_removed > 0);
   assert.equal(resets[0].actor, "smoke-user");

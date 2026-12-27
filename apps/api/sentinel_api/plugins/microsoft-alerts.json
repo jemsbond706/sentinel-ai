@@ -1,0 +1,85 @@
+{
+ "id": "nazar.microsoft-alerts",
+ "name": "Microsoft Defender and Sentinel alerts",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "edr",
+ "docs": "Alert objects of Microsoft Graph security (alerts_v2), one page as JSON. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "value[]",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "id"
+  },
+  "time": {
+   "path": "createdDateTime"
+  },
+  "severity": {
+   "path": "severity",
+   "map": {
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low",
+    "informational": "information",
+    "info": "information"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "title"
+  },
+  "category": {
+   "path": "category"
+  },
+  "device": {
+   "path": "evidence[0].deviceDnsName"
+  },
+  "message": {
+   "path": "description"
+  },
+  "vendor": {
+   "path": "serviceSource"
+  },
+  "action": {
+   "path": "status"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "value": [
+    {
+     "id": "m1",
+     "createdDateTime": "2026-01-02T03:04:05Z",
+     "severity": "high",
+     "title": "Suspicious process",
+     "category": "Execution",
+     "description": "test",
+     "serviceSource": "microsoftDefenderForEndpoint",
+     "status": "new",
+     "evidence": [
+      {
+       "deviceDnsName": "pc-1.example"
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "severity": "high",
+   "name": "Suspicious process",
+   "device": "pc-1.example"
+  }
+ }
+}

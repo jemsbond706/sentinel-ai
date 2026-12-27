@@ -1,7 +1,8 @@
 """Per-account interface preferences (experience mode and theme).
 
 The web app used to keep these only in browser cookies; now the account carries them, so they follow
-the person to every browser. A mode the person picks overrides the one assigned with the account.
+the person to every browser. The interface mode is assigned by an administrator (Settings, Users) and cannot be
+changed here.
 """
 
 from typing import Annotated, get_args
@@ -17,6 +18,7 @@ from .auth import (
     Theme,
     account,
     no_cache,
+    open_to,
     unavailable,
 )
 from .storage import connect_postgres
@@ -59,10 +61,7 @@ def effective(assigned: Mode, mode: Mode | None, theme: Theme | None) -> Prefere
 
 
 def signed_in(user: Annotated[Account, Depends(account)]) -> Account:
-    if user.password_change_required:
-        # A one-time password only opens the password-change form.
-        raise HTTPException(403, {"code": "password_change_required"})
-    return user
+    return open_to(user)
 
 
 User = Annotated[Account, Depends(signed_in)]
@@ -85,6 +84,8 @@ def read(user: User) -> Preferences:
 def save(payload: PreferencesInput, user: User) -> Preferences:
     """Store the fields given; a field left out keeps its stored value, an explicit null clears it."""
     sent = payload.model_fields_set
+    if "mode" in sent:
+        raise HTTPException(403, {"code": "mode_assigned"})
     try:
         with connect_postgres() as connection:
             row = connection.execute(

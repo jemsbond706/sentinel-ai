@@ -1,0 +1,21 @@
+<group name="local,nazar_lab,audit,">
+  <!-- Nazar lab rules. Fixture keys come from the audit rules in infra/lab/auditd/nazar-lab.rules. -->
+  <rule id="100201" level="10">
+    <decoded_as>auditd</decoded_as>
+    <field name="audit.key">^nazar_web_exec$</field>
+    <field name="audit.euid">^33$</field>
+    <description>Nazar lab: shell started by the web server account</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+  </rule>
+  <rule id="100202" level="12">
+    <decoded_as>auditd</decoded_as>
+    <field name="audit.key">^nazar_cron$</field>
+    <field name="audit.euid">^33$</field>
+    <description>Nazar lab: scheduled task written by the web server account</description>
+    <mitre>
+      <id>T1053.003</id>
+    </mitre>
+  </rule>
+</group>

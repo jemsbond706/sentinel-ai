@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import assessment, automation, mitre, threat_intel
 from .activity import write_event
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
@@ -394,7 +394,12 @@ def vendor_first(commands: dict[str, str], vendor: str | None) -> list[dict]:
 
 # ---------- API ----------
 
-router = APIRouter(prefix="/agent", tags=["agent"], dependencies=[Depends(no_cache)])
+router = APIRouter(
+    prefix="/agent",
+    tags=["agent"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
 
 
 class Decision(BaseModel):

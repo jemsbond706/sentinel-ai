@@ -1,0 +1,114 @@
+{
+ "id": "nazar.wazuh-alerts",
+ "name": "Wazuh alerts",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "Wazuh integrator: send alerts as JSON to the ingest address.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "id"
+  },
+  "time": {
+   "path": "timestamp"
+  },
+  "severity": {
+   "path": "rule.level",
+   "ranges": [
+    [
+     12,
+     "critical"
+    ],
+    [
+     8,
+     "high"
+    ],
+    [
+     5,
+     "medium"
+    ],
+    [
+     3,
+     "low"
+    ],
+    [
+     0,
+     "information"
+    ]
+   ]
+  },
+  "name": {
+   "path": "rule.description"
+  },
+  "category": {
+   "first": [
+    "rule.groups[0]"
+   ],
+   "default": "wazuh"
+  },
+  "device": {
+   "path": "agent.name"
+  },
+  "src_ip": {
+   "first": [
+    "data.srcip",
+    "data.src_ip"
+   ]
+  },
+  "dst_ip": {
+   "path": "data.dstip"
+  },
+  "subject": {
+   "first": [
+    "data.dstuser",
+    "data.srcuser"
+   ]
+  },
+  "message": {
+   "path": "full_log"
+  },
+  "vendor": {
+   "value": "Wazuh"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "id": "1.1",
+   "timestamp": "2026-01-02T03:04:05.000+0000",
+   "rule": {
+    "level": 10,
+    "description": "sshd: brute force",
+    "groups": [
+     "authentication_failures"
+    ]
+   },
+   "agent": {
+    "name": "srv-1"
+   },
+   "data": {
+    "srcip": "203.0.113.9",
+    "dstuser": "root"
+   },
+   "full_log": "Failed password"
+  },
+  "expect": {
+   "severity": "high",
+   "src_ip": "203.0.113.9",
+   "device": "srv-1",
+   "subject": "root"
+  }
+ }
+}

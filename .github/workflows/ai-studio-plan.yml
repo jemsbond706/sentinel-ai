@@ -28,11 +28,13 @@ jobs:
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-        model: gpt-6-luna
+        model: gpt-6.3-astra
         effort: low
         sandbox: read-only
         prompt: |-
           Plan a single implementation for Claude Code. Inspect relevant source, tests and project constraints read-only.
+          Focus on relevant paths. Read short excerpts, limit command output and avoid broad directory dumps.
+          Never wait for interactive input. If a decision is essential, include it in questions and finish.
           Return JSON only, under 12000 characters. Write summary in Uzbek Latin for the owner, covering the goal,
           visible behavior and limits. Write spec as a complete standalone implementation prompt for Claude:
           - Restate the request faithfully. Distinguish current behavior from the required change and exclusions.
@@ -75,7 +77,7 @@ jobs:
           ${{ inputs.task }}
           Plan JSON:
           ${{ needs.propose.outputs.plan }}
-        claude_args: --model haiku --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
+        claude_args: --model claude-fable-5-2 --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
         show_full_output: 'false'
     - run: python3 .github/ai-studio/guard.py review
       env:
@@ -101,11 +103,13 @@ jobs:
       uses: openai/codex-action@v1
       with:
         openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-        model: gpt-6-luna
+        model: gpt-6.3-astra
         effort: low
         sandbox: read-only
         prompt: |-
           Plan a single implementation for Claude Code. Inspect relevant source, tests and project constraints read-only.
+          Focus on relevant paths. Read short excerpts, limit command output and avoid broad directory dumps.
+          Never wait for interactive input. If a decision is essential, include it in questions and finish.
           Return JSON only, under 12000 characters. Write summary in Uzbek Latin for the owner, covering the goal,
           visible behavior and limits. Write spec as a complete standalone implementation prompt for Claude:
           - Restate the request faithfully. Distinguish current behavior from the required change and exclusions.
@@ -156,7 +160,7 @@ jobs:
           ${{ inputs.task }}
           Revised plan:
           ${{ needs.revise.outputs.plan }}
-        claude_args: --model haiku --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
+        claude_args: --model claude-fable-5-2 --permission-mode plan --tools 'Read,Glob,Grep' --max-turns 12 --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"feedback":{"type":"string"}},"required":["approved","feedback"],"additionalProperties":false}'
         show_full_output: 'false'
     - run: python3 .github/ai-studio/guard.py review
       env:

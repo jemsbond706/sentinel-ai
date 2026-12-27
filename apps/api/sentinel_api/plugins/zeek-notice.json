@@ -1,0 +1,75 @@
+{
+ "id": "nazar.zeek-notice",
+ "name": "Zeek notice.log",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "ndr",
+ "docs": "Zeek logs in JSON, notice stream.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "path": "uid"
+  },
+  "time": {
+   "path": "ts"
+  },
+  "severity": {
+   "value": "medium"
+  },
+  "name": {
+   "path": "note"
+  },
+  "category": {
+   "value": "ndr"
+  },
+  "src_ip": {
+   "first": [
+    "src",
+    "id\\.orig_h"
+   ]
+  },
+  "dst_ip": {
+   "first": [
+    "dst",
+    "id\\.resp_h"
+   ]
+  },
+  "dst_port": {
+   "first": [
+    "p",
+    "id\\.resp_p"
+   ]
+  },
+  "message": {
+   "path": "msg"
+  },
+  "vendor": {
+   "value": "Zeek"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "ts": 1767323045.5,
+   "uid": "C1",
+   "note": "Scan::Port_Scan",
+   "id.orig_h": "203.0.113.9",
+   "msg": "scanned"
+  },
+  "expect": {
+   "name": "Scan::Port_Scan",
+   "src_ip": "203.0.113.9"
+  }
+ }
+}

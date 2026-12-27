@@ -19,10 +19,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 
 from .activity import write_event
-from .auth import Account, BoundedBodyRoute, account, no_cache, revoke_sessions
+from .auth import Account, BoundedBodyRoute, account, no_cache, open_to, revoke_sessions
 from .credentials import derive_password, normalize_username, valid_username
 from .inventory import Admin, Member
-from .storage import connect_postgres
+from .storage import connect_everyone, connect_postgres, narrow
 
 router = APIRouter(
     prefix="/platform", route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)]
@@ -54,8 +54,7 @@ def unavailable() -> HTTPException:
 
 
 def operator(user: Annotated[Account, Depends(account)]) -> Account:
-    if user.password_change_required:
-        raise fail(403, "password_change_required")
+    open_to(user)
     if not user.platform_operator:
         raise HTTPException(403, "Platform operator required")
     return user
@@ -74,6 +73,12 @@ def plain(value: str) -> str:
 def one_time_password() -> str:
     """20 random letters and digits (~119 bits). Shown once; the person must replace it at sign-in."""
     return "".join(secrets.choice(ALPHABET) for _ in range(20))
+
+
+def issue_code(connection, account_id) -> str | None:
+    from . import mfa
+
+    return mfa.issue_if_due(connection.cursor(row_factory=dict_row), account_id)
 
 
 def audit(connection, actor: str, action: str, target: str, details: dict) -> None:
@@ -106,7 +111,7 @@ class OrgPatch(BaseModel):
 @router.get("/overview")
 def overview(user: Operator):
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             connection.row_factory = dict_row
             orgs = connection.execute(
                 """SELECT o.id, o.slug, COALESCE(o.display_name, o.slug) AS display_name, o.created_at,
@@ -150,7 +155,7 @@ def overview(user: Operator):
 def create_org(payload: OrgInput, user: Operator):
     org_id = uuid4()
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             if (
                 connection.execute("SELECT count(*) FROM organizations").fetchone()[0]
                 >= MAX_ORGS
@@ -185,7 +190,7 @@ def create_org(payload: OrgInput, user: Operator):
 @router.patch("/organizations/{org_id}", status_code=204)
 def rename_org(org_id: UUID, payload: OrgPatch, user: Operator):
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 "UPDATE organizations SET display_name = %s WHERE id = %s RETURNING slug",
                 (payload.display_name, org_id),
@@ -250,7 +255,7 @@ def create_account(payload: AccountInput, user: Operator):
     salt = secrets.token_bytes(16)
     account_id = uuid4()
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             if (
                 connection.execute("SELECT count(*) FROM local_accounts").fetchone()[0]
                 >= MAX_ACCOUNTS
@@ -275,6 +280,7 @@ def create_account(payload: AccountInput, user: Operator):
                     "INSERT INTO memberships VALUES (%s, %s, %s)",
                     (account_id, payload.org_id, payload.role),
                 )
+            code = issue_code(connection, account_id)
             audit(
                 connection,
                 user.username,
@@ -304,6 +310,7 @@ def create_account(payload: AccountInput, user: Operator):
         "id": account_id,
         "username": payload.username,
         "one_time_password": password,
+        "enrollment_code": code,
     }
 
 
@@ -315,7 +322,7 @@ def update_account(account_id: UUID, payload: AccountPatch, user: Operator):
     changes: dict = {}
     end_sessions = False
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """SELECT a.username, m.org_id FROM local_accounts a
                    LEFT JOIN memberships m ON m.account_id = a.id WHERE a.id = %s""",
@@ -398,10 +405,10 @@ def reset_password(account_id: UUID, user: Operator):
     password = one_time_password()
     salt = secrets.token_bytes(16)
     try:
-        with connect_postgres() as connection:
+        with connect_everyone() as connection:
             row = connection.execute(
                 """UPDATE local_accounts SET password_salt = %s, password_hash = %s, must_change_password = true
-                   WHERE id = %s RETURNING username""",
+                   WHERE id = %s AND auth_source = 'local' RETURNING username""",
                 (salt, derive_password(password, salt), account_id),
             ).fetchone()
             if not row:
@@ -425,6 +432,27 @@ def reset_password(account_id: UUID, user: Operator):
             actor=user.username,
         )
     return {"username": row[0], "one_time_password": password}
+
+
+@router.post("/accounts/{account_id}/enrollment-code")
+def enrollment_code(account_id: UUID, user: Operator):
+    """For an administrator who has to set up the second factor. An operator's own comes from the server only."""
+    if account_id == user.id:
+        raise fail(409, "self_change")
+    try:
+        with connect_everyone() as connection:
+            row = connection.execute(
+                "SELECT username FROM local_accounts WHERE id = %s", (account_id,)
+            ).fetchone()
+            if not row:
+                raise fail(404, "not_found")
+            code = issue_code(connection, account_id)
+            if not code:
+                raise fail(409, "enrollment_not_needed")
+            audit(connection, user.username, "account.enrollment_code", row[0], {})
+    except psycopg.Error as error:
+        raise unavailable() from error
+    return {"username": row[0], "enrollment_code": code}
 
 
 # ---------- systems ----------
@@ -522,11 +550,13 @@ def remove_system(org_id: UUID, system_id: UUID, actor: str) -> None:
 
 @router.post("/systems", status_code=201)
 def platform_create_system(payload: PlatformSystemInput, user: Operator):
+    narrow(payload.org_id)
     return {"id": insert_system(payload.org_id, payload, user.username)}
 
 
 @router.delete("/organizations/{org_id}/systems/{system_id}", status_code=204)
 def platform_delete_system(org_id: UUID, system_id: UUID, user: Operator):
+    narrow(org_id)
     remove_system(org_id, system_id, user.username)
     return Response(status_code=204)
 

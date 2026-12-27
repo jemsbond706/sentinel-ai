@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { alertRows, type AlertRow } from "./alert-rows";
 import { hasSessionCookie, inventoryRequest } from "./session";
 
 /** Every widget renders from one of these. Nothing is ever substituted with invented values. */
@@ -51,10 +52,7 @@ export type Monitoring = {
   schedule: { enabled: boolean; interval_seconds: number; last_run: string | null; next_run: string } | null;
   assets: MonitoringAsset[];
 };
-export type AlertRow = {
-  id: string; asset_id: string; device_name: string;
-  opened_at: string; acknowledged_at: string | null; resolved_at: string | null;
-};
+export type { AlertRow } from "./alert-rows";
 export type Sample = { observed_at: string; reachable: boolean; latency_ms: number | null; scheduled: boolean };
 export type CollectorStatus = {
   mode: "mock"; role: "admin" | "viewer"; enabled: boolean;
@@ -66,7 +64,15 @@ export type Access = { role: "admin" | "viewer" };
 
 export const loadAssets = () => load<Asset[]>("/assets?limit=100");
 export const loadMonitoring = () => load<Monitoring>("/monitoring");
-export const loadAlerts = () => load<AlertRow[]>("/monitoring/alerts?limit=100");
+/** The alert list is read by the shell of every page, so its shape is checked here once: a 200 answer that is
+ * not a list of alerts (not a list, or a list with a row that is not an alert) is an error of this source. It
+ * is never turned into a shorter or an empty list. Same single request (`load` is deduplicated per path). */
+export const loadAlerts = cache(async (): Promise<Loaded<AlertRow[]>> => {
+  const loaded = await load<unknown>("/monitoring/alerts?limit=100");
+  if (loaded.state !== "ok") return loaded;
+  const rows = alertRows(loaded.data);
+  return rows ? { state: "ok", data: rows, at: loaded.at } : { state: "error", at: loaded.at };
+});
 export const loadCollector = () => load<CollectorStatus>("/collector");
 export const loadTopology = () => load<Topology>("/topology");
 export const loadAccess = () => load<Access>("/inventory/access");

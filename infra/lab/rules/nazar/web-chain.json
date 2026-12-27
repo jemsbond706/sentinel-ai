@@ -1,0 +1,24 @@
+{
+ "id": "nazar-lab-web-chain",
+ "title": "Scan, shell and cron from the web server in one hour",
+ "level": "critical",
+ "within_seconds": 3600,
+ "techniques": [
+  "T1595.002",
+  "T1059.004",
+  "T1053.003"
+ ],
+ "steps": [
+  {
+   "http.user_agent|contains": "Nazar-Lab-Scanner"
+  },
+  {
+   "audit.key": "nazar_web_exec",
+   "audit.euid": "33"
+  },
+  {
+   "audit.key": "nazar_cron",
+   "audit.euid": "33"
+  }
+ ]
+}

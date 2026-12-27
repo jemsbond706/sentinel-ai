@@ -26,12 +26,15 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.rows import dict_row
 
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres
 
 router = APIRouter(
-    prefix="/defense", tags=["defense"], dependencies=[Depends(no_cache)]
+    prefix="/defense",
+    tags=["defense"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 

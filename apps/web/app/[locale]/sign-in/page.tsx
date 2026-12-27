@@ -1,3 +1,4 @@
+import { say } from "../../intel/words";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Brand, LanguageSwitch } from "../../chrome";
@@ -19,6 +20,7 @@ export default async function SignIn({
   const t = messages[locale];
   const { error } = await searchParams;
   const notice = error === "invalid" || error === "limited" || error === "unavailable" ? t[error] : null;
+  const second = error === "mfa_required" || error === "mfa_wrong";
   return (
     <main className="sign-in">
       <header className="sign-chrome">
@@ -29,10 +31,12 @@ export default async function SignIn({
         <h1 id="login-title">{t.signInTitle}</h1>
         <p>{t.signInDetail}</p>
         {notice && <p className="error" role="alert">{notice}</p>}
+        {second && <p className={error === "mfa_wrong" ? "error" : undefined} role="alert">{say(locale, error === "mfa_wrong" ? "mfa_again" : "mfa_ask")}</p>}
         <form action={signIn.bind(null, locale)}>
           <label>{t.username}<input name="username" autoComplete="username" maxLength={64} required autoCapitalize="none" spellCheck={false} /></label>
           <label>{t.password}<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
-          <Submit label={t.signIn} pending={t.pending} />
+          {second && <label>{say(locale, "mfa_code")}<input name="code" autoComplete="one-time-code" maxLength={20} required autoCapitalize="none" spellCheck={false} /></label>}
+          <Submit label={t.signIn} pending={t.pending} className="btn primary" />
         </form>
         <Link href={`/${locale}`} className="back">{t.back}</Link>
       </section>

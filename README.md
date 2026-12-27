@@ -7,13 +7,16 @@ Nazar infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 ta
 WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va OpenSSL kerak. Buyruqlarni repozitoriy ildizidan bajaring.
 
 ```sh
-umask 077
-if [ ! -e .env ] && [ ! -L .env ]; then
-  generated_password=$(openssl rand -hex 24) &&
-    sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$generated_password/" .env.example > .env
-  unset generated_password
-fi
+bash scripts/init-env.sh
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
+```
+
+**Windows 11:** WSL2 Ubuntu va Docker Desktop (WSL2 integratsiyasi yoqilgan) kerak. Buyruqlarni Ubuntu oynasida, loyihani `/mnt/c` da emas, `~/` ichida saqlab ishlating. GPU shart emas.
+
+`init-env.sh` sirlarni o‘zi yaratadi. HTTPS, zaxira, email va LDAP: [docs/HARDENING.md](docs/HARDENING.md). Tashqi tizimlarni ulash uchun `.env` ga qo‘shing:
+
+```sh
+DATASOURCE_ALLOWED_CIDRS=...    # masalan 192.168.1.0/24; bo‘sh bo‘lsa tashqi ulanish yo‘q
 ```
 
 | Manzil | Vazifasi |
@@ -22,7 +25,7 @@ docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 | http://127.0.0.1:3000/health | Web jarayoni holati |
 | http://127.0.0.1:8000/health | API jarayoni holati |
 | http://127.0.0.1:8000/health/ready | PostgreSQL va Redis tayyorligi. Bog‘liqlik ishlamasa, HTTP 503 qaytadi. |
-| http://127.0.0.1:8000/docs | OpenAPI interfeysi |
+| http://127.0.0.1:8000/docs | OpenAPI interfeysi, faqat `.env` da `API_DOCS=true` bo‘lsa |
 
 PostgreSQL va Redis faqat API bilan bo‘lishilgan ichki Compose tarmog‘ida ishlaydi. API va web portlari faqat loopback manzilida ochiladi. Portlar band bo‘lsa, `.env` ichida `API_PORT` va `WEB_PORT` qiymatlarini o‘zgartiring.
 
@@ -30,14 +33,14 @@ PostgreSQL va Redis faqat API bilan bo‘lishilgan ichki Compose tarmog‘ida is
 docker compose --env-file .env -f infra/docker/compose.yaml down
 ```
 
-Bu buyruq PostgreSQL va Redis ma’lumotlarini Docker volume’larida saqlaydi. PostgreSQL paroli volume birinchi marta ishga tushganda o‘rnatiladi. API konteyneri ishga tushganda `apps/api/sentinel_api/migrations/001_accounts.sql` migratsiyasini qo‘llaydi. Migratsiya mavjud hisoblarni saqlagan holda qayta bajarilishi mumkin.
+Bu buyruq PostgreSQL va Redis ma’lumotlarini Docker volume’larida saqlaydi. PostgreSQL paroli volume birinchi marta ishga tushganda o‘rnatiladi. Jadvallarni `migrate` xizmati yaratadi va yangilaydi. Bazaning egasi faqat shu xizmat, qolganlari o‘zining cheklangan hisobi bilan ulanadi ([docs/HARDENING.md](docs/HARDENING.md)).
 
 ## Mahalliy hisob
 
 Dashboard demo rejimida ochiq. Kirish va chiqishni sinash uchun stek ishga tushgach, mahalliy sinov hisobini yarating.
 
 ```sh
-docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m sentinel_api.accounts create-user demo-user
+docker compose --env-file .env -f infra/docker/compose.yaml exec migrate python -m sentinel_api.accounts create-user demo-user
 ```
 
 Hisobga tajriba rejimini ham biriktirish mumkin: `--mode easy`, `--mode professional` (standart) yoki `--mode expert`. Foydalanuvchi tizimga kirganda shu rejim ochiladi. Keyinroq o‘zgartirish uchun: `python -m sentinel_api.accounts set-mode demo-user expert`. Rejim faqat ko‘rinish darajasi; nima qilish mumkinligini serverdagi rol (admin yoki viewer) belgilaydi.
@@ -50,7 +53,7 @@ So‘rov chiqqanda kamida 12 belgili sinov parolini kiriting. Dashboard tepasida
 
 Parol PostgreSQL’da tasodifiy salt bilan scrypt xeshi sifatida saqlanadi. Redis sessiya tokenining SHA-256 xeshini 8 soat saqlaydi va foydalanuvchi nomi va butun stek bo‘yicha kirish urinishlarini cheklaydi. API bir vaqtda ko‘pi bilan to‘rtta parol xeshini hisoblaydi. Brauzer sessiya tokenini HttpOnly, SameSite=Lax cookie orqali uzatadi. HTTPS orqali cookie avtomatik Secure bo‘ladi. HTTP orqali kirish faqat loopback manzillarida ishlaydi. HTTPS ortida reverse proxy ishlatilsa, brauzer yuborgan Host saqlanishi kerak. `SESSION_COOKIE_SECURE=true` HTTP orqali kirishni loopbackda ham o‘chiradi.
 
-Sprint 1 autentifikatsiyasi mahalliy hisoblar uchun. Tashkilot a’zoligi, RBAC, audit, MFA va parolni tiklash keyingi bosqichda.
+Sprint 1 autentifikatsiyasi mahalliy hisoblar uchun. Administrator va operator birinchi kirishda ikki bosqichli kirishni yoqadi, bunsiz boshqa sahifa ochilmaydi. Telefon yo‘qolsa: `exec migrate python -m sentinel_api.accounts reset-mfa <nom>`.
 
 ## Tekshiruvlar
 
@@ -113,7 +116,7 @@ Scheduler faqat dasturdagi aniq fixture’lar bilan mos keladigan, simulyatsiya 
 
 API manzillari `GET /monitoring`, `PUT /monitoring/schedule`, `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}/events` va `POST /monitoring/alerts/{id}/acknowledge`. Qurilma tarixi `GET /assets/{id}/history` orqali olinadi. `scheduled` maydoni rejalashtirilgan namunani discovery namunasidan ajratadi.
 
-Cloud’da mobil ko‘rish uchun [Actions](https://github.com/jemsbondd/sentinel-ai/actions/workflows/ci.yml) dagi muvaffaqiyatli run ichidan `synthetic-monitoring-mobile` artifactini yuklab oling. ZIP ichidagi o‘zbekcha va inglizcha PNG’lar internetga ulanmasdan ochiladi. Ular 320 px ekrandagi sintetik monitoringni ko‘rsatadi. Interaktiv oqimni Compose bilan mahalliy sinovda yoki GitHub’dagi brauzer testi orqali tekshiring.
+Cloud’da mobil ko‘rish uchun [Actions](https://github.com/jemsbond706/sentinel-ai/actions/workflows/ci.yml) dagi muvaffaqiyatli run ichidan `synthetic-monitoring-mobile` artifactini yuklab oling. ZIP ichidagi o‘zbekcha va inglizcha PNG’lar internetga ulanmasdan ochiladi. Ular 320 px ekrandagi sintetik monitoringni ko‘rsatadi. Interaktiv oqimni Compose bilan mahalliy sinovda yoki GitHub’dagi brauzer testi orqali tekshiring.
 
 Kelajakdagi opt-in collector uchun [arxitektura qarorlari](docs/COLLECTOR_DESIGN.md).
 

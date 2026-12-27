@@ -1,11 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { ScopedLink } from "./monitoring/ScopedLink";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Locale } from "./messages";
 import { addLink, removeLink, resetLayout, restoreLinks, saveLayout } from "./topology-actions";
 import { topologyCopy } from "./topology-copy";
+import { TOPO_ICONS } from "./topology-visual";
+import { network } from "./viz/scenes";
+import type { Tone3 } from "./viz/space";
+
+const Space = dynamic(() => import("./viz/space").then((m) => m.Space), { ssr: false });
+const TONE3: Record<string, Tone3> = { ok: "good", warning: "warn", critical: "bad", down: "bad", unknown: "mute" };
 
 export type Health = "ok" | "warning" | "critical" | "down" | "unknown";
 type Kind = "server" | "router" | "switch" | "firewall" | "vm" | "other";
@@ -76,16 +84,7 @@ function autoLayout(nodes: MapNode[], links: MapLink[]): Record<string, Point> {
   return pos;
 }
 
-const ICONS: Record<Kind | "internet" | "red", string> = {
-  firewall: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
-  router: "M4 14h16v5H4z M8 16.5h.01 M12 16.5h.01 M7 10a7 7 0 0 1 10 0 M9.5 12a3.5 3.5 0 0 1 5 0",
-  switch: "M3 8h18v8H3z M7 12h.01 M11 12h.01 M15 12h.01 M19 12h.01",
-  server: "M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01",
-  vm: "M3 5h18v11H3z M8 20h8 M12 16v4",
-  other: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M12 9v3l2 2",
-  internet: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18",
-  red: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10 M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
-};
+const ICONS = TOPO_ICONS;
 
 type Step = { stage: 0 | 1 | 2 | 3 | 4; text: string; probe?: string; finding?: string; scope?: boolean };
 
@@ -108,7 +107,7 @@ function timeline(e: Engagement, names: Map<string, string>, t: (typeof topology
   return steps;
 }
 
-export function TopologyMap({ locale, data }: { locale: Locale; data: MapData }) {
+export function TopologyMap({ locale, data, alertRefs }: { locale: Locale; data: MapData; alertRefs: Record<string, string> }) {
   const t = topologyCopy[locale];
   const router = useRouter();
   const admin = data.role === "admin";
@@ -152,6 +151,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
   const worstNode = useMemo(() => [...data.nodes].sort((a, b) => rank(a.health) - rank(b.health))[0], [data.nodes]);
   const [selected, setSelected] = useState<string | null>(worstNode && worstNode.health !== "ok" && worstNode.health !== "unknown" ? worstNode.id : null);
   const [editing, setEditing] = useState(false);
+  const [solid, setSolid] = useState(false);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [filter, setFilter] = useState<Health | null>(null);
@@ -337,6 +337,12 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
 
+  // The same devices, links, filter and choice as the flat map, on storeys by role.
+  const scene = solid && !editing ? network(
+    data.nodes.map((n) => ({ id: n.id, label: n.name, kind: n.kind, tone: TONE3[n.health], quiet: !layers.labels || (data.nodes.length > 60 && (n.health === "ok" || n.health === "unknown")), note: `${n.address} · ${t.health[n.health]}${n.problems.length ? ` · ${n.problems.length}` : ""}` })).filter((n) => { const node = byId.get(n.id); return node && visible(node); }),
+    data.links.map((l) => ({ from: l.source, to: l.target, soft: l.kind === "inferred", tone: byId.get(l.source)?.reachable === false || byId.get(l.target)?.reachable === false ? "bad" as const : undefined })),
+    new Map(data.nodes.map((n) => [n.id, pos(n)])), locale === "uz" ? 0 : locale === "ru" ? 1 : 2) : null;
+
   if (!data.nodes.length) {
     return <div className="topo-empty panel"><p>{t.empty}</p><Link className="btn primary" href={`/${locale}/assets`}>{t.addDevices}</Link></div>;
   }
@@ -384,8 +390,9 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
           <button type="button" className="icon-btn" onClick={() => zoom(1 / 1.25)} aria-label={t.tools.zoomIn} title={t.tools.zoomIn}>+</button>
           <button type="button" className="icon-btn" onClick={() => zoom(1.25)} aria-label={t.tools.zoomOut} title={t.tools.zoomOut}>−</button>
           <button type="button" className="btn small" onClick={fit}>{t.tools.fit}</button>
+          <button type="button" className="btn small" aria-pressed={solid} onClick={() => { setSolid(!solid); setEditing(false); }}>{solid ? "2D" : "3D"}</button>
           {admin ? <>
-            <button type="button" className={`btn small${editing ? " primary" : ""}`} aria-pressed={editing} onClick={() => { if (!editing) setCollapsed(new Set()); setEditing(!editing); setLinkFrom(null); }}>{editing ? t.tools.done : t.tools.edit}</button>
+            <button type="button" className={`btn small${editing ? " primary" : ""}`} aria-pressed={editing} onClick={() => { if (!editing) setCollapsed(new Set()); setEditing(!editing); setSolid(false); setLinkFrom(null); }}>{editing ? t.tools.done : t.tools.edit}</button>
             {editing && <><button type="button" className="btn small" onClick={arrange}>{t.tools.autoLayout}</button>
               <button type="button" className="btn small" onClick={restore}>{t.tools.restoreLinks}</button></>}
           </> : <span className="muted small">{t.tools.viewer}</span>}
@@ -399,6 +406,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
         </div>
         {editing && <p className="topo-hint" role="note">{linkFrom ? fill(t.tools.linkFrom, { name: names.get(linkFrom) ?? "" }) : t.tools.editHint}</p>}
         {data.simulated && <p className="topo-hint synthetic" role="note">{t.simulated}</p>}
+        {scene ? <Space bodies={scene.bodies} wires={scene.wires} floors={scene.floors} locale={locale} label={t.title} chosen={selected} onChoose={setSelected} /> :
         <svg ref={svg} className="topo-svg" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet"
           onPointerDown={onBackgroundDown} onPointerMove={onMove} onPointerUp={onUp} role="img" aria-label={t.title}>
           <defs>
@@ -494,7 +502,7 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
               </g>
             );
           })}
-        </svg>
+        </svg>}
 
         {/* Pentest: stages, caption and controls under the map */}
         <div className="topo-pentest-bar">
@@ -554,7 +562,9 @@ export function TopologyMap({ locale, data }: { locale: Locale; data: MapData })
                   <span className="kind">{p.kind === "alert" ? t.problem.alertKind : t.problem[p.kind]}{p.ref ? ` · ${p.ref}` : ""}{p.overdue ? ` · ${t.problem.overdue}` : ""}</span>
                   <b>{p.kind === "alert" ? t.problem.alert : p.kind === "attack" ? fill(t.problem.attackLine, { count: p.count ?? 0, source: p.source ?? "—" }) : p.title}</b>
                   {p.kind === "attack" && p.title && <small>{p.title}</small>}
-                  <Link href={`/${locale}${p.kind === "incident" ? `/incidents/${p.id}` : p.kind === "vulnerability" ? `/vulnerabilities?open=${p.id}` : p.kind === "alert" ? `/monitoring?alert=${p.id}` : `/siem`}`}>{t.open} →</Link>
+                  {p.kind === "alert"
+                    ? <ScopedLink locale={locale} target="monitoring" reference={p.id ? alertRefs[p.id] : undefined}>{t.open} →</ScopedLink>
+                    : <Link href={"/" + locale + (p.kind === "incident" ? "/incidents/" + p.id : p.kind === "vulnerability" ? "/vulnerabilities?open=" + p.id : "/siem")}>{t.open} →</Link>}
                 </li>
               ))}</ul>
             )}

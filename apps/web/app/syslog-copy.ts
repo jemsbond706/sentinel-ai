@@ -2,14 +2,14 @@ import type { Locale } from "./messages";
 
 export type SyslogSource = {
   id: string; name: string; network: string; asset_id: string | null; asset_name: string | null; enabled: boolean;
-  received: number; dropped: number; last_seen: string | null; last_sender: string | null; created_at: string; created_by: string | null;
+  transport: "any" | "tcp" | "tls"; refused: number; trimmed_at: string | null; received: number; dropped: number; last_seen: string | null; last_sender: string | null; created_at: string; created_by: string | null;
 };
 export type Receiver = {
   online: boolean; heartbeat_at: string | null; port?: number; retention_days?: number; rate_per_source?: number;
   burst_per_source?: number; max_per_org?: number;
 };
 export type SyslogMessage = {
-  id: number; received_at: string; sender: string; transport: "udp" | "tcp"; format: "rfc5424" | "rfc3164" | "raw";
+  id: number; received_at: string; sender: string; transport: "udp" | "tcp" | "tls"; format: "rfc5424" | "rfc3164" | "raw";
   facility: number; severity: number; event_time: string | null; hostname: string | null; app: string | null;
   procid: string | null; msgid: string | null; message: string; source_id: string | null; source_name: string | null; asset_name: string | null;
 };
@@ -34,7 +34,7 @@ type Copy = {
   title: string; intro: string; receiver: string; online: string; offline: string; offlineHint: string; neverSeen: string;
   heartbeat: string; port: string; retention: string; days: string; rate: string; perSecond: string; burst: string;
   howTo: string; howToText: string; kpi: { errors: string; warnings: string; info: string; debug: string; sources: string; capped: string };
-  sources: string; sourcesIntro: string; noSources: string; name: string; network: string; networkHint: string; asset: string; noAsset: string;
+  sources: string; sourcesIntro: string; noSources: string; name: string; network: string; networkHint: string; channel: string; channels: Record<"any" | "tcp" | "tls", string>; channelHint: string; refused: string; trimmed: string; asset: string; noAsset: string;
   received: string; dropped: string; lastSeen: string; lastSender: string; enabled: string; disabledLabel: string;
   enable: string; disable: string; remove: string; removeConfirm: string; removeHint: string; add: string; saving: string; viewer: string;
   messages: string; empty: string; emptyFiltered: string; severityCeiling: string; all: string; source: string; search: string;
@@ -57,6 +57,7 @@ export const syslogCopy: Record<Locale, Copy> = {
     kpi: { errors: "Ошибки и выше · 24 ч", warnings: "Предупреждения · 24 ч", info: "Notice и info · 24 ч", debug: "Отладка · 24 ч", sources: "Активные источники", capped: "100 000+ (счёт ограничен)" },
     sources: "Источники", sourcesIntro: "Отправитель принимается только из включённой сети-источника. Сети не могут пересекаться и не могут быть больше /16 (IPv4) или /48 (IPv6).",
     noSources: "Источников пока нет. Пока вы не зарегистрируете источник, ничего не принимается.",
+    channel: "Канал", channels: { any: "UDP, TCP или TLS", tcp: "TCP или TLS", tls: "Только TLS" }, channelHint: "По UDP любой в сети может писать от чужого имени. TLS проверяет сертификат устройства.", refused: "Отклонено (слабый канал)", trimmed: "Достигнут лимит сообщений: старые удалены раньше срока. Увеличьте SYSLOG_MAX_MESSAGES_PER_ORG.",
     name: "Название", network: "Сеть или адрес", networkHint: "например, 192.0.2.10/32 для одного устройства, 192.0.2.0/24 для сегмента",
     asset: "Устройство", noAsset: "Без устройства",
     received: "Получено", dropped: "Отброшено (лимит)", lastSeen: "Последнее сообщение", lastSender: "Последний отправитель",
@@ -92,6 +93,7 @@ export const syslogCopy: Record<Locale, Copy> = {
     kpi: { errors: "Errors and worse · 24 h", warnings: "Warnings · 24 h", info: "Notice and info · 24 h", debug: "Debug · 24 h", sources: "Active sources", capped: "100 000+ (count capped)" },
     sources: "Sources", sourcesIntro: "A sender is accepted only from an enabled source network. Networks cannot overlap, and none may be larger than /16 (IPv4) or /48 (IPv6).",
     noSources: "No sources yet. Nothing is accepted until you register one.",
+    channel: "Channel", channels: { any: "UDP, TCP or TLS", tcp: "TCP or TLS", tls: "TLS only" }, channelHint: "Over UDP anyone in the network can write in another device’s name. TLS checks the device’s certificate.", refused: "Refused (weaker channel)", trimmed: "The message limit was reached: older messages were removed early. Raise SYSLOG_MAX_MESSAGES_PER_ORG.",
     name: "Name", network: "Network or address", networkHint: "e.g. 192.0.2.10/32 for one device, 192.0.2.0/24 for a segment",
     asset: "Asset", noAsset: "No asset",
     received: "Received", dropped: "Dropped (rate limit)", lastSeen: "Last message", lastSender: "Last sender",
@@ -127,6 +129,7 @@ export const syslogCopy: Record<Locale, Copy> = {
     kpi: { errors: "Xato va jiddiyroq · 24 soat", warnings: "Ogohlantirish · 24 soat", info: "Notice va info · 24 soat", debug: "Debug · 24 soat", sources: "Faol manbalar", capped: "100 000+ (hisob cheklangan)" },
     sources: "Manbalar", sourcesIntro: "Xabar faqat yoqilgan manba tarmog‘idan qabul qilinadi. Tarmoqlar bir-birini qoplamaydi va hech biri /16 (IPv4) yoki /48 (IPv6) dan katta bo‘lolmaydi.",
     noSources: "Hali manba yo‘q. Manba qo‘shilmaguncha hech narsa qabul qilinmaydi.",
+    channel: "Kanal", channels: { any: "UDP, TCP yoki TLS", tcp: "TCP yoki TLS", tls: "Faqat TLS" }, channelHint: "UDP orqali tarmoqdagi istalgan kishi boshqa qurilma nomidan yozishi mumkin. TLS qurilma sertifikatini tekshiradi.", refused: "Rad etildi (zaif kanal)", trimmed: "Xabarlar chegarasiga yetildi: eskilari muddatidan oldin o‘chirildi. SYSLOG_MAX_MESSAGES_PER_ORG ni oshiring.",
     name: "Nomi", network: "Tarmoq yoki manzil", networkHint: "masalan, bitta qurilma uchun 192.0.2.10/32, segment uchun 192.0.2.0/24",
     asset: "Aktiv", noAsset: "Aktivsiz",
     received: "Qabul qilindi", dropped: "Tashlandi (tezlik chegarasi)", lastSeen: "Oxirgi xabar", lastSender: "Oxirgi yuboruvchi",

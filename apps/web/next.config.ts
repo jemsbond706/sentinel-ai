@@ -1,20 +1,8 @@
 import type { NextConfig } from "next";
 
-// Next.js streams React Server Component payloads through inline <script> tags, so script-src needs
-// 'unsafe-inline' until nonce-based CSP is adopted (tracked in docs/KNOWN_LIMITATIONS.md). Everything
-// else is locked to this origin, and framing is forbidden to stop clickjacking of admin actions.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+// Pages get their script policy, with a fresh nonce, from proxy.ts. This is the policy of everything else (files, API
+// answers, the static error page): nothing there runs a script.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
@@ -30,11 +18,14 @@ const config: NextConfig = {
     return [{ source: "/", destination: "/uz", permanent: false }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const [policy, ...rest] = securityHeaders;
+    return [{ source: "/:path*", headers: rest }, { source: "/(api|_next)/:path*", headers: [policy] }];
   },
   output: "standalone",
   // Knowledge uploads are forwarded by a server action; the API enforces its own 10 MB limit.
-  experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  // A page visited in the last 20 seconds opens from the browser's memory at once; dashboards then refresh their
+  // figures in the background. Signing in or out and every saved change empty that memory.
+  experimental: { serverActions: { bodySizeLimit: "11mb" }, staleTimes: { dynamic: 20 } },
   poweredByHeader: false,
 };
 

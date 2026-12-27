@@ -1,0 +1,66 @@
+{
+ "id": "nazar.falco",
+ "name": "Falco",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "endpoint",
+ "docs": "Falco http_output with json_output enabled.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "time"
+  },
+  "severity": {
+   "path": "priority",
+   "map": {
+    "Emergency": "critical",
+    "Alert": "critical",
+    "Critical": "critical",
+    "Error": "high",
+    "Warning": "medium",
+    "Notice": "low"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "rule"
+  },
+  "category": {
+   "value": "endpoint"
+  },
+  "device": {
+   "path": "hostname"
+  },
+  "message": {
+   "path": "output"
+  },
+  "vendor": {
+   "value": "Falco"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "time": "2026-01-02T03:04:05Z",
+   "priority": "Warning",
+   "rule": "Shell in container",
+   "hostname": "node-1",
+   "output": "shell"
+  },
+  "expect": {
+   "severity": "medium",
+   "device": "node-1"
+  }
+ }
+}

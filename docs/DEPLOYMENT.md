@@ -7,7 +7,7 @@ The reference environment is Windows 11 with WSL2 Ubuntu 24.04 LTS, an Intel Cor
 ## Apply an approved update
 
 1. Record the running commit, Docker context, Compose project name, mounted volume names and current configuration. Run from the existing checkout using the same Docker context, Compose project name and environment overrides.
-2. Before updating, take a PostgreSQL dump, a consistent Redis backup, and copies of configuration, credentials and any uploaded files or bind-mounted data. Quiesce application writes if consistency across components is required. Store backups privately outside Git and verify recovery on an isolated stack.
+2. Before updating, run `nazar-backup now` and `bash scripts/restore.sh --check` ([HARDENING.md](HARDENING.md)), and copy `.env` and any bind-mounted data. Quiesce application writes if consistency across components is required. Store backups privately outside Git and verify recovery on an isolated stack.
 3. Check out clean local `main`. Run the release update script with the full SHA that was reviewed and approved.
 
    ```sh

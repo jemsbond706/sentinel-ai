@@ -1,0 +1,1 @@
+{"service": "web", "listen": "0.0.0.0:8080", "log_level": "info", "upload_url": "https://intranet.example.org/files"}

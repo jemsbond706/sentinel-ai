@@ -213,6 +213,20 @@ def topology(member: Member):
             else []
         )
 
+    # The map shows that something is wrong with a device to everyone who may see the map. What exactly it is belongs
+    # to the workspace that owns the record: without its right only the number and the severity remain.
+    if not member.can("incidents", "view"):
+        for row in incidents:
+            row["title"] = incident_ref(row["seq"])
+    if not member.can("vulnerabilities", "view"):
+        for row in vulns:
+            row["title"] = f"VULN-{row['seq']:04d}"
+    if not member.can("siem", "view"):
+        for row in attacks:
+            row["last_name"] = row["last_source"] = None
+    if not member.can("redteam", "view"):
+        engagements, scope, findings, events = [], [], [], []
+
     by_id = {n["id"]: n for n in nodes}
     by_address = {n["address"]: n for n in nodes}
     for node in nodes:

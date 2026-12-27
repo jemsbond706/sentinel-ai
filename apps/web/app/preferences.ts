@@ -3,13 +3,13 @@ export const modes = ["easy", "professional", "expert"] as const;
 export type Mode = (typeof modes)[number];
 
 export const themes = [
-  "cyber-dark", "cyber-blue", "cyber-green", "cyber-purple",
+  "nazar", "cyber-dark", "cyber-blue", "cyber-green", "cyber-purple",
   "graphite", "enterprise-light", "oled-black", "command-center", "cyberpunk",
 ] as const;
 export type Theme = (typeof themes)[number];
 
 export const defaultMode: Mode = "professional";
-export const defaultTheme: Theme = "cyberpunk";
+export const defaultTheme: Theme = "nazar";
 export const modeCookie = "sentinel_mode";
 export const themeCookie = "sentinel_theme";
 export const preferenceMaxAge = 60 * 60 * 24 * 365;
@@ -36,7 +36,7 @@ export function colorScheme(theme: Theme): "light" | "dark" {
 }
 
 /** Browser-side write of a (non-secret) preference cookie. Synchronous, so rapid changes can never be reordered. */
-export function rememberPreference(name: typeof modeCookie | typeof themeCookie, value: Mode | Theme) {
+export function rememberPreference(name: typeof modeCookie | typeof themeCookie | "nazar_ws", value: string) {
   if (typeof document === "undefined") return;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${name}=${value}; Path=/; Max-Age=${preferenceMaxAge}; SameSite=Lax${secure}`;

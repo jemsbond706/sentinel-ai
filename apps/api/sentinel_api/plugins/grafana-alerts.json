@@ -1,0 +1,100 @@
+{
+ "id": "nazar.grafana-alerts",
+ "name": "Grafana / Alertmanager",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "monitoring",
+ "docs": "Contact point of type webhook; Prometheus Alertmanager sends the same shape.",
+ "mode": "webhook",
+ "format": "json",
+ "items": "alerts[]",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "id": {
+   "join": [
+    "fingerprint",
+    "startsAt",
+    "status"
+   ]
+  },
+  "time": {
+   "path": "startsAt"
+  },
+  "severity": {
+   "path": "labels.severity",
+   "map": {
+    "critical": "critical",
+    "error": "high",
+    "high": "high",
+    "warning": "medium",
+    "info": "information"
+   },
+   "default": "medium"
+  },
+  "name": {
+   "path": "labels.alertname"
+  },
+  "category": {
+   "value": "monitoring"
+  },
+  "state": {
+   "path": "status",
+   "map": {
+    "firing": "problem",
+    "resolved": "recovered"
+   },
+   "default": "info"
+  },
+  "device": {
+   "first": [
+    "labels.instance",
+    "labels.host"
+   ]
+  },
+  "subject": {
+   "path": "labels.alertname"
+  },
+  "message": {
+   "first": [
+    "annotations.summary",
+    "annotations.description"
+   ]
+  },
+  "vendor": {
+   "value": "Grafana"
+  },
+  "family": {
+   "value": "system"
+  }
+ },
+ "test": {
+  "sample": {
+   "alerts": [
+    {
+     "status": "firing",
+     "fingerprint": "a1",
+     "startsAt": "2026-01-02T03:04:05Z",
+     "labels": {
+      "alertname": "DiskFull",
+      "severity": "warning",
+      "instance": "srv-1"
+     },
+     "annotations": {
+      "summary": "90%"
+     }
+    }
+   ]
+  },
+  "expect": {
+   "state": "problem",
+   "severity": "medium",
+   "name": "DiskFull"
+  }
+ }
+}

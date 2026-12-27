@@ -14,6 +14,9 @@ ErrorCode = Literal[
     "bad_response",
     "http_error",
     "busy",
+    # Refused by the AI Firewall of the organization, not by a model server.
+    "blocked",
+    "held",
 ]
 
 

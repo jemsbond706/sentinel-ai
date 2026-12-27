@@ -37,6 +37,7 @@ test("operator issues an account; the person must replace the one-time password"
   let otp;
   try {
     await page.waitForURL(web + "/en");
+    await page.getByRole("button", { name: /^Profile:/ }).click();
     await page.getByRole("link", { name: "Platform administration" }).first().click();
     await page.getByRole("heading", { level: 1, name: "Platform administration" }).waitFor();
     await page.goto(web + "/en/platform?tab=accounts&new=1");

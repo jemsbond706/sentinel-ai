@@ -1,6 +1,6 @@
 """Syslog receiver: a separate process (its own container) so that a message flood can never slow the API.
 
-UDP and TCP on one unprivileged port. A message is accepted only from a sender inside an enabled, registered
+UDP and TCP on one unprivileged port, and TLS with client certificates on another when it is configured. A message is accepted only from a sender inside an enabled, registered
 source network; each source has a token-bucket rate limit, the in-memory queue is bounded, and storage is
 bounded by age and by a per-organization row cap. Nothing in a message is executed or interpreted."""
 
@@ -8,6 +8,7 @@ import asyncio
 import logging
 import os
 import signal
+import ssl
 import time
 from collections import Counter, deque
 from datetime import UTC, datetime
@@ -40,9 +41,10 @@ PORT = env_int("SYSLOG_PORT", 5514, 1024, 65535)
 RATE = env_int("SYSLOG_RATE_PER_SOURCE", 50, 1, 5000)
 BURST = env_int("SYSLOG_BURST_PER_SOURCE", 500, 1, 50000)
 MAX_PENDING = env_int("SYSLOG_MAX_PENDING", 20000, 100, 500000)
+TLS_PORT = env_int("SYSLOG_TLS_PORT", 6514, 1024, 65535)
 BATCH = 1000
-RETENTION_DAYS = env_int("SYSLOG_RETENTION_DAYS", 30, 1, 365)
-MAX_PER_ORG = env_int("SYSLOG_MAX_MESSAGES_PER_ORG", 500000, 1000, 50_000_000)
+RETENTION_DAYS = env_int("SYSLOG_RETENTION_DAYS", 90, 1, 1095)
+MAX_PER_ORG = env_int("SYSLOG_MAX_MESSAGES_PER_ORG", 1000000, 1000, 50_000_000)
 MAX_TCP = env_int("SYSLOG_MAX_TCP_CONNECTIONS", 200, 1, 5000)
 TCP_IDLE_SECONDS = 120
 REFRESH_SECONDS = 5
@@ -54,6 +56,9 @@ class Receiver:
         self.sources = SourceMap([])
         self.buckets: dict = {}
         self.pending: deque = deque()
+        self.refused: Counter = (
+            Counter()
+        )  # source id, of messages over a weaker channel than it must use
         self.stats: dict = {}  # source id -> [received, dropped, last_seen, last_sender]
         self.unknown: Counter = Counter()
         self.tcp_connections = 0
@@ -77,6 +82,9 @@ class Receiver:
         if source is None:
             self.note_unknown(sender)
             return False
+        if not source.takes(transport):
+            self.refused[(source.org_id, source.id)] += 1
+            return True
         now = time.monotonic()
         bucket = self.buckets.get(source.id)
         if bucket is None:
@@ -95,12 +103,14 @@ class Receiver:
     def load_sources(self) -> None:
         with connect_postgres() as connection:
             rows = connection.execute(
-                "SELECT org_id, id, network::text FROM syslog_sources WHERE enabled"
+                "SELECT org_id, id, network::text, transport FROM syslog_sources WHERE enabled"
             ).fetchall()
         sources = []
-        for org_id, source_id, network in rows:
+        for org_id, source_id, network, transport in rows:
             try:
-                sources.append(Source(org_id, source_id, validate_network(network)))
+                sources.append(
+                    Source(org_id, source_id, validate_network(network), transport)
+                )
             except ValueError:
                 logger.warning("Ignoring invalid syslog source network %s", network)
         self.sources = SourceMap(sources)
@@ -112,7 +122,8 @@ class Receiver:
     def flush(self) -> int:
         batch = [self.pending.popleft() for _ in range(min(BATCH, len(self.pending)))]
         stats, self.stats = self.stats, {}
-        if not batch and not stats:
+        refused, self.refused = self.refused, Counter()
+        if not batch and not stats and not refused:
             return 0
         columns: list[list] = [[] for _ in range(14)]
         for source, sender, transport, received, p in batch:
@@ -171,7 +182,13 @@ class Receiver:
                            WHERE org_id = %s AND id = %s""",
                         (received, dropped, seen, sender, org_id, source_id),
                     )
+                for (org_id, source_id), n in refused.items():
+                    connection.execute(
+                        "UPDATE syslog_sources SET refused = refused + %s WHERE org_id = %s AND id = %s",
+                        (n, org_id, source_id),
+                    )
         except psycopg.Error:
+            self.refused.update(refused)
             # Put the batch and the counters back so the next flush retries them. Whatever no longer fits in
             # the bounded queue is lost; it is logged, never silently ignored.
             room = MAX_PENDING - len(self.pending)
@@ -230,6 +247,17 @@ class Receiver:
                        ORDER BY id DESC OFFSET %s LIMIT 1""",
                     (org_id, MAX_PER_ORG),
                 ).fetchone()
+            if boundary:
+                logger.warning(
+                    "An organization reached %d syslog messages before they were %d days old",
+                    MAX_PER_ORG,
+                    RETENTION_DAYS,
+                )
+                with connect_postgres() as connection:
+                    connection.execute(
+                        "UPDATE syslog_sources SET trimmed_at = now() WHERE org_id = %s",
+                        (org_id,),
+                    )
             while boundary:
                 with connect_postgres() as connection:
                     count = connection.execute(
@@ -272,8 +300,24 @@ class UdpProtocol(asyncio.DatagramProtocol):
         self.receiver.accept(data, addr[0], "udp")
 
 
+def tls_context() -> ssl.SSLContext | None:
+    """TLS is on when a certificate is given. Senders must always show one signed by SYSLOG_TLS_CA."""
+    certificate = os.getenv("SYSLOG_TLS_CERT", "")
+    if not certificate:
+        return None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certificate, os.environ["SYSLOG_TLS_KEY"])
+    context.load_verify_locations(os.environ["SYSLOG_TLS_CA"])
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
+
 async def handle_tcp(
-    receiver: Receiver, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    receiver: Receiver,
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    transport: str = "tcp",
 ) -> None:
     sender = writer.get_extra_info("peername")[0]
     # Unregistered senders and connections over the limit are closed before anything is read.
@@ -295,7 +339,7 @@ async def handle_tcp(
             if not data:
                 break
             for frame in framer.feed(data):
-                if not receiver.accept(frame, sender, "tcp"):
+                if not receiver.accept(frame, sender, transport):
                     return  # the source was disabled or deleted while connected
     except (TimeoutError, FrameError, ConnectionError):
         pass
@@ -325,6 +369,17 @@ async def run(stop: asyncio.Event) -> None:
     server = await asyncio.start_server(
         lambda r, w: handle_tcp(receiver, r, w), "0.0.0.0", PORT, limit=65536
     )
+    context, secure = tls_context(), None
+    if context:
+        secure = await asyncio.start_server(
+            lambda r, w: handle_tcp(receiver, r, w, "tls"),
+            "0.0.0.0",
+            TLS_PORT,
+            limit=65536,
+            ssl=context,
+            ssl_handshake_timeout=10,
+        )
+        logger.info("Syslog over TLS listening on %d/tcp", TLS_PORT)
     logger.info(
         "Syslog receiver listening on %d/udp and %d/tcp (%d sources, %d msg/s per source)",
         PORT,
@@ -370,6 +425,8 @@ async def run(stop: asyncio.Event) -> None:
     finally:
         transport.close()
         server.close()
+        if secure:
+            secure.close()
         try:
             await asyncio.to_thread(receiver.flush)
         except psycopg.Error:

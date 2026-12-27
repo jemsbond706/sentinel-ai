@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "./local-time";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logCategories, logLevels, logsCopy, type LogEvent, type LogLevel, type LogStats } from "./logs-copy";
@@ -27,7 +28,6 @@ export function LiveLog({ locale, initial, initialStats }: { locale: Locale; ini
   const [failed, setFailed] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef(new Set(initial.map((e) => e.id)));
-  const format = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "medium" });
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +100,7 @@ export function LiveLog({ locale, initial, initialStats }: { locale: Locale; ini
         <ol className="log-stream">
           {events.map((event) => (
             <li key={event.id} className={`log-row level-${event.level}${fresh.has(event.id) ? " fresh" : ""}`}>
-              <time dateTime={event.ts}>{format.format(new Date(event.ts))}</time>
+              <LocalTime value={event.ts} />
               <span className={`log-level level-${event.level}`}>{t.levels[event.level] ?? event.level}</span>
               <span className="log-cat">{t.categories[event.category as keyof typeof t.categories] ?? event.category}</span>
               <span className="log-msg">{event.message}</span>

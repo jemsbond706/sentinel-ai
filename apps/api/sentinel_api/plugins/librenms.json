@@ -1,0 +1,90 @@
+{
+ "id": "nazar.librenms",
+ "name": "LibreNMS",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "monitoring",
+ "docs": "Device list. Token of a read-only user.",
+ "mode": "pull",
+ "format": "json",
+ "items": "devices[]",
+ "target": "assets",
+ "permissions": [
+  "assets.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/api/v0/devices",
+  "auth": "header:X-Auth-Token",
+  "params": {}
+ },
+ "map": {
+  "name": {
+   "first": [
+    "sysName",
+    "hostname"
+   ]
+  },
+  "ip": {
+   "path": "ip"
+  },
+  "kind": {
+   "path": "type",
+   "map": {
+    "network": "switch",
+    "firewall": "firewall",
+    "server": "server"
+   },
+   "default": "other"
+  },
+  "serial": {
+   "path": "serial"
+  },
+  "model": {
+   "path": "hardware"
+  },
+  "location": {
+   "path": "location"
+  }
+ },
+ "test": {
+  "sample": {
+   "devices": [
+    {
+     "sysName": "r1",
+     "ip": "192.0.2.78",
+     "type": "network",
+     "serial": "X1",
+     "hardware": "MX"
+    }
+   ]
+  },
+  "expect": {
+   "name": "r1",
+   "kind": "switch"
+  }
+ }
+}

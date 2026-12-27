@@ -1,5 +1,11 @@
+# Container output is kept, but never more than 50 MB of it per service.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: "5"}
+
 services:
   postgres:
+    logging: *logging
     restart: unless-stopped
     networks: [data]
     image: sentinel-postgres-local
@@ -15,33 +21,95 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    # The entry point starts as root to hand the files to the postgres user; it needs these rights and no others.
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+
+  # The only service that owns the schema. It creates and updates the tables and the accounts of the other services,
+  # then waits; nothing connects to it. The administrator's commands run here:
+  #   docker compose --env-file .env -f infra/docker/compose.yaml exec migrate python -m sentinel_api.accounts ...
+  migrate:
+    logging: *logging
+    restart: unless-stopped
+    networks: [data]
+    image: sentinel-api-local
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    command: [python, -m, sentinel_api.accounts, migrate, --stay]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_OWNER_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      NAZAR_API_PASSWORD: ${NAZAR_API_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_WORKER_PASSWORD: ${NAZAR_WORKER_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_SYSLOG_PASSWORD: ${NAZAR_SYSLOG_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_INTEL_PASSWORD: ${NAZAR_INTEL_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_TELEGRAM_PASSWORD: ${NAZAR_TELEGRAM_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_WEBSCAN_PASSWORD: ${NAZAR_WEBSCAN_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_MAIL_PASSWORD: ${NAZAR_MAIL_PASSWORD:?Run bash scripts/init-env.sh}
+      NAZAR_BACKUP_PASSWORD: ${NAZAR_BACKUP_PASSWORD:?Run bash scripts/init-env.sh}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, test, -f, /tmp/migrated]
+      interval: 3s
+      timeout: 3s
+      start_period: 300s
+      retries: 20
 
   redis:
+    logging: *logging
     restart: unless-stopped
     networks: [data]
     image: redis:7.4.12-alpine
-    command: [redis-server, --appendonly, "yes"]
+    # Three accounts, each with its own keys: only the API can reach sessions. Nobody can sign in without a password.
+    command: [
+      redis-server, --appendonly, "yes", --maxmemory, "${REDIS_MAXMEMORY:-128mb}", --maxmemory-policy, noeviction,
+      --user, default, "off",
+      --user, health, "on", nopass, "-@all", "+ping",
+      --user, api, "on", ">${REDIS_API_PASSWORD:?Run bash scripts/init-env.sh}", "~sentinel:*", "~nazar:*", "&*", "+@all", "-@dangerous", "-@admin",
+      --user, telegram, "on", ">${REDIS_TELEGRAM_PASSWORD:?Run bash scripts/init-env.sh}", "~nazar:tg-*", "~nazar:intel:*", "~nazar:iphub:*", "~nazar:changed:*", "+@all", "-@dangerous", "-@admin",
+      --user, intel, "on", ">${REDIS_INTEL_PASSWORD:?Run bash scripts/init-env.sh}", "~nazar:intel:*", "+@all", "-@dangerous", "-@admin",
+    ]
     volumes:
       - redis-data:/data
+    user: "999:1000"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     healthcheck:
-      test: [CMD, redis-cli, ping]
+      test: [CMD-SHELL, 'redis-cli --user health --pass x --no-auth-warning ping | grep -q PONG']
       interval: 5s
       timeout: 3s
       retries: 12
 
   api:
+    logging: *logging
     restart: unless-stopped
     networks: [frontend, data, ai, metrics]
     image: sentinel-api-local
     build:
       context: ../..
       dockerfile: apps/api/Dockerfile
+    command: [uvicorn, "sentinel_api.main:app", --host, 0.0.0.0, --port, "8000"]
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      REDIS_URL: redis://redis:6379/0
+      POSTGRES_USER: nazar_api
+      # Connections kept open for people's requests; more are opened on their own when all are busy.
+      POSTGRES_POOL: ${POSTGRES_POOL:-20}
+      POSTGRES_PASSWORD: ${NAZAR_API_PASSWORD:?Run bash scripts/init-env.sh}
+      REDIS_URL: redis://api:${REDIS_API_PASSWORD:?Run bash scripts/init-env.sh}@redis:6379/0
       MONITORING_WORKER_ENABLED: "false"
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
       # AI is off unless configured: disabled | mock | ollama. External APIs are not supported yet.
@@ -54,8 +122,21 @@ services:
       AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-2}
       AI_CONTEXT_TOKENS: ${AI_CONTEXT_TOKENS:-8192}
       KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-10}
+      # admins (administrators and platform operators) | everyone | off
+      MFA_REQUIRED: ${MFA_REQUIRED:-admins}
+      # Only the web server knows it; with it the API believes what the web server says about the visitor's address.
+      WEB_PROXY_KEY: ${WEB_PROXY_KEY:?Run bash scripts/init-env.sh}
+      API_DOCS: ${API_DOCS:-false}
+      # Passwords of the company directory (optional): ldaps://dc1.example.uz and {username}@example.uz
+      LDAP_URL: ${LDAP_URL:-}
+      LDAP_USER: ${LDAP_USER:-}
+      LDAP_CA_FILE: ${LDAP_CA_FILE:-}
       ACTIVITY_LOG_DIR: /var/log/sentinel
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      # Outside data sources: the key that encrypts their passwords, and the only networks they may be in.
+      AI_ASSISTANT_TEXT: ${AI_ASSISTANT_TEXT:-false}
+      NAZAR_SECRET_KEY: ${NAZAR_SECRET_KEY:?Run bash scripts/init-env.sh}
+      DATASOURCE_ALLOWED_CIDRS: ${DATASOURCE_ALLOWED_CIDRS:-}
       # Real metrics (optional): empty means "not connected". Only members of the listed organizations see them.
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
@@ -65,10 +146,11 @@ services:
     volumes:
       - activity-logs:/var/log/sentinel
       - ../../data/geoip:/data/geoip:ro
+      - ${CERTS_DIR:-../../data/certs}:/certs:ro
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
-      postgres:
+      migrate:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -86,7 +168,46 @@ services:
       timeout: 6s
       retries: 12
 
+  # An encrypted copy of the database and the activity log every night, read back after it is written. Point BACKUP_DIR
+  # at another disk or a network share: a copy on the same disk does not survive that disk (docs/DEPLOYMENT.md).
+  backup:
+    logging: *logging
+    restart: unless-stopped
+    networks: [data]
+    image: sentinel-postgres-local
+    pull_policy: never
+    entrypoint: [sh, /usr/local/bin/nazar-backup]
+    command: [loop]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-sentinel}
+      PGUSER: nazar_backup
+      PGPASSWORD: ${NAZAR_BACKUP_PASSWORD:?Run bash scripts/init-env.sh}
+      BACKUP_KEY: ${BACKUP_KEY:?Run bash scripts/init-env.sh}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      TZ: ${BACKUP_TIMEZONE:-Asia/Tashkent}
+    volumes:
+      - ${BACKUP_DIR:-backups}:/backups
+      - activity-logs:/var/log/sentinel:ro
+    depends_on:
+      migrate:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    # Read other services' files and write to the folder whoever owns it.
+    cap_add: [DAC_OVERRIDE]
+    healthcheck:
+      test: [CMD, sh, /usr/local/bin/nazar-backup, healthy]
+      interval: 30s
+      timeout: 10s
+      start_period: 600s
+      retries: 3
+
   collector:
+    logging: *logging
     restart: unless-stopped
     networks: [data]
     image: sentinel-api-local
@@ -98,8 +219,8 @@ services:
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: nazar_worker
+      POSTGRES_PASSWORD: ${NAZAR_WORKER_PASSWORD:?Run bash scripts/init-env.sh}
     volumes:
       - activity-logs:/var/log/sentinel
     depends_on:
@@ -125,6 +246,7 @@ services:
   # source networks registered in the web UI. The host port binds to 127.0.0.1 by default; set SYSLOG_BIND
   # to a LAN address (and open the firewall) only when real devices should send to this host.
   syslog:
+    logging: *logging
     restart: unless-stopped
     networks: [data, ingest]
     image: sentinel-api-local
@@ -134,16 +256,23 @@ services:
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: nazar_syslog
+      POSTGRES_PASSWORD: ${NAZAR_SYSLOG_PASSWORD:?Run bash scripts/init-env.sh}
       SYSLOG_PORT: "5514"
-      SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-30}
+      # Syslog over TLS (optional): the files are in data/certs. Senders must show a certificate signed by the CA.
+      SYSLOG_TLS_CERT: ${SYSLOG_TLS_CERT:-}
+      SYSLOG_TLS_KEY: ${SYSLOG_TLS_KEY:-}
+      SYSLOG_TLS_CA: ${SYSLOG_TLS_CA:-}
+      SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-90}
       SYSLOG_RATE_PER_SOURCE: ${SYSLOG_RATE_PER_SOURCE:-50}
       SYSLOG_BURST_PER_SOURCE: ${SYSLOG_BURST_PER_SOURCE:-500}
-      SYSLOG_MAX_MESSAGES_PER_ORG: ${SYSLOG_MAX_MESSAGES_PER_ORG:-500000}
+      SYSLOG_MAX_MESSAGES_PER_ORG: ${SYSLOG_MAX_MESSAGES_PER_ORG:-1000000}
     ports:
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/udp"
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/tcp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_TLS_HOST_PORT:-6514}:6514/tcp"
+    volumes:
+      - ${CERTS_DIR:-../../data/certs}:/certs:ro
     depends_on:
       api:
         condition: service_healthy
@@ -165,6 +294,7 @@ services:
   # Optional local model server: `--profile ollama`. No host port is published; only the API
   # shares its network. The network is not internal so `ollama pull` can download models.
   ollama:
+    logging: *logging
     restart: unless-stopped
     profiles: [ollama]
     networks: [ai]
@@ -186,6 +316,7 @@ services:
   # Optional Telegram bot: `--profile telegram`. Read-only; long polling, so no inbound port and no webhook.
   # It needs TELEGRAM_BOT_TOKEN in .env and outbound HTTPS to api.telegram.org (the `telegram` network).
   telegram:
+    logging: *logging
     restart: unless-stopped
     profiles: [telegram]
     networks: [data, telegram, metrics]
@@ -212,9 +343,9 @@ services:
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      REDIS_URL: redis://redis:6379/0
+      POSTGRES_USER: nazar_telegram
+      POSTGRES_PASSWORD: ${NAZAR_TELEGRAM_PASSWORD:?Run bash scripts/init-env.sh}
+      REDIS_URL: redis://telegram:${REDIS_TELEGRAM_PASSWORD:?Run bash scripts/init-env.sh}@redis:6379/0
     volumes:
       - activity-logs:/var/log/sentinel
     depends_on:
@@ -239,6 +370,7 @@ services:
   # Optional threat intelligence: `--profile intel`. Downloads public blocklists, CISA KEV and EPSS, and asks
   # the reputation services whose keys are set about public attacker addresses. Outbound HTTPS only.
   intel:
+    logging: *logging
     restart: unless-stopped
     profiles: [intel]
     networks: [data, intel]
@@ -259,9 +391,9 @@ services:
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      REDIS_URL: redis://redis:6379/0
+      POSTGRES_USER: nazar_intel
+      POSTGRES_PASSWORD: ${NAZAR_INTEL_PASSWORD:?Run bash scripts/init-env.sh}
+      REDIS_URL: redis://intel:${REDIS_INTEL_PASSWORD:?Run bash scripts/init-env.sh}@redis:6379/0
     depends_on:
       api:
         condition: service_healthy
@@ -284,6 +416,7 @@ services:
   # Optional real metrics: `--profile metrics`. Prometheus scrapes node_exporter (this host) and any servers
   # listed in infra/prometheus/prometheus.yml. No host ports; only the API reads Prometheus.
   prometheus:
+    logging: *logging
     restart: unless-stopped
     profiles: [metrics]
     networks: [metrics]
@@ -306,6 +439,7 @@ services:
 
   # Host metrics for Prometheus. Reads /proc, /sys and the root filesystem read-only (disk usage).
   node-exporter:
+    logging: *logging
     restart: unless-stopped
     profiles: [metrics]
     networks: [metrics]
@@ -326,27 +460,22 @@ services:
   # Optional passive web checks: `--profile webscan`. OWASP ZAP daemon in protected mode (no active attacks),
   # driven only by the webscan worker; no host port. Targets must be inside an approved scope authorization.
   zap:
+    logging: *logging
     restart: unless-stopped
     profiles: [webscan]
-    networks: [webscan]
+    # No way out of its own: everything it asks for passes the gate of the webscan service (egress.py).
+    networks: [zap]
     image: ghcr.io/zaproxy/zaproxy:2.16.1
+    # Without a real key anything on this network could drive it, so then it does not start at all.
+    entrypoint: [sh, -c]
+    environment:
+      ZAP_API_KEY: ${ZAP_API_KEY:-}
     command:
-      - zap.sh
-      - -daemon
-      - -host
-      - 0.0.0.0
-      - -port
-      - "8090"
-      - -config
-      - api.key=${ZAP_API_KEY:-}
-      - -config
-      - api.addrs.addr.name=.*
-      - -config
-      - api.addrs.addr.regex=true
-      - -config
-      - start.checkForUpdates=false
-      - -config
-      - start.dayLastChecked=never
+      - >-
+        [ "$${#ZAP_API_KEY}" -ge 24 ] || { echo "Set ZAP_API_KEY (bash scripts/init-env.sh)"; exit 1; };
+        exec zap.sh -daemon -host 0.0.0.0 -port 8090 -config "api.key=$$ZAP_API_KEY"
+        -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true
+        -config start.checkForUpdates=false -config start.dayLastChecked=never
     mem_limit: 2g
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -358,22 +487,24 @@ services:
       retries: 10
 
   webscan:
+    logging: *logging
     restart: unless-stopped
     profiles: [webscan]
-    networks: [data, webscan]
+    networks: [data, zap, webscan]
     image: sentinel-api-local
     pull_policy: never
     command: [python, -m, sentinel_api.webscan_worker]
     environment:
       ZAP_URL: http://zap:8090
+      WEBSCAN_GATE_HOST: webscan
       ZAP_API_KEY: ${ZAP_API_KEY:-}
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       ACTIVITY_LOG_DIR: /var/log/sentinel
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: nazar_webscan
+      POSTGRES_PASSWORD: ${NAZAR_WEBSCAN_PASSWORD:?Run bash scripts/init-env.sh}
     volumes:
       - activity-logs:/var/log/sentinel
     depends_on:
@@ -397,6 +528,7 @@ services:
       retries: 3
 
   analyzer:
+    logging: *logging
     restart: unless-stopped
     networks: [data]
     image: sentinel-api-local
@@ -408,8 +540,8 @@ services:
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
-      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: nazar_worker
+      POSTGRES_PASSWORD: ${NAZAR_WORKER_PASSWORD:?Run bash scripts/init-env.sh}
     volumes:
       - activity-logs:/var/log/sentinel
     depends_on:
@@ -430,15 +562,105 @@ services:
       start_period: 30s
       retries: 3
 
+  # Scheduled connector reads, daily score snapshots and controlled self-healing. It reaches only the networks in
+  # DATASOURCE_ALLOWED_CIDRS, and nothing at all while that is empty.
+  intelligence:
+    logging: *logging
+    restart: unless-stopped
+    networks: [data, frontend]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.intelligence_worker]
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      NAZAR_SECRET_KEY: ${NAZAR_SECRET_KEY:?Run bash scripts/init-env.sh}
+      DATASOURCE_ALLOWED_CIDRS: ${DATASOURCE_ALLOWED_CIDRS:-}
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: nazar_worker
+      POSTGRES_PASSWORD: ${NAZAR_WORKER_PASSWORD:?Run bash scripts/init-env.sh}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 120 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  # Optional alert mail: `--profile mail`. Set SMTP_* in .env; who gets the letters is set in the web UI.
+  mail:
+    logging: *logging
+    restart: unless-stopped
+    profiles: [mail]
+    networks: [data, mail]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.mailer]
+    environment:
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      # starttls | tls | none (a password is never sent without encryption)
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_CA_FILE: ${SMTP_CA_FILE:-}
+      NAZAR_PUBLIC_URL: ${NAZAR_PUBLIC_URL:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: nazar_mail
+      POSTGRES_PASSWORD: ${NAZAR_MAIL_PASSWORD:?Run bash scripts/init-env.sh}
+    volumes:
+      - ${CERTS_DIR:-../../data/certs}:/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: 
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 240 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
   web:
+    logging: *logging
     restart: unless-stopped
     networks: [frontend]
     build: ../../apps/web
     environment:
       SENTINEL_API_URL: http://api:8000
+      # On this computer alone plain HTTP is allowed; through any other name the pages already insist on HTTPS.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      WEB_PROXY_KEY: ${WEB_PROXY_KEY:?Run bash scripts/init-env.sh}
+      # true only behind the `https` service (or another proxy that overwrites X-Forwarded-For).
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    read_only: true
+    tmpfs: [/tmp:size=64m, /app/.next/cache:size=64m]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     healthcheck:
@@ -449,6 +671,40 @@ services:
         - "fetch('http://127.0.0.1:3000/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"
       interval: 10s
       timeout: 5s
+      retries: 12
+
+  # The way in for everybody else: `--profile https` (bash scripts/init-env.sh --https nazar.example.uz sets it up).
+  # It signs its own certificate unless NAZAR_TLS names one from data/certs.
+  https:
+    logging: *logging
+    restart: unless-stopped
+    profiles: [https]
+    networks: [frontend]
+    image: caddy:2-alpine
+    environment:
+      NAZAR_HOSTNAME: ${NAZAR_HOSTNAME:-localhost}
+      # internal | /certs/nazar.crt /certs/nazar.key
+      NAZAR_TLS: ${NAZAR_TLS:-internal}
+    ports:
+      - "${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+      - "${HTTPS_BIND:-127.0.0.1}:${HTTP_PORT:-80}:80"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CERTS_DIR:-../../data/certs}:/certs:ro
+      - caddy-data:/data
+    depends_on:
+      web:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/config, /tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
       retries: 12
 
 networks:
@@ -463,15 +719,22 @@ networks:
   telegram:
   # Only the threat intelligence worker joins this network: outbound HTTPS to the feeds and services.
   intel:
+  # Only the mail worker joins this network: outbound SMTP.
+  mail:
   # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
   # scrape servers on your LAN; nothing on it publishes a host port.
   metrics:
-  # ZAP and the web check worker. Not internal: ZAP must reach the web systems on your LAN.
+  # ZAP and the web check worker only.
+  zap:
+    internal: true
+  # The way of the web check worker to the web systems on your LAN. ZAP is not on it.
   webscan:
 
 volumes:
   activity-logs:
   postgres-data:
+  backups:
+  caddy-data:
   redis-data:
   ollama-models:
   prometheus-data:

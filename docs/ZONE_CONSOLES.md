@@ -1,14 +1,15 @@
 # Zone environments and operator consoles
 
-Entering a zone changes the whole shell, not only the page:
+Entering a zone marks the shell with one thin colour cue — a line under the top bar, the active sidebar marker
+and the bar beside each page title — and keeps the chosen theme's palette and typography. Until 2026-12-17 the
+zones restyled the whole shell (monospace text, scanlines, glow, HUD corners, a full-screen entry sequence);
+that was removed because it tired the eyes over a working day. Red is reserved for severity, so the Red Team
+cue is a muted rose (`#e0707e`), not the critical red.
 
-| Zone | Environment | Console |
+| Zone | Cue | Console |
 |---|---|---|
-| Red Team (`/red` and its sections) | Offensive operations: near-black with blood red and terminal green, monospace type, CRT scanlines, `root@nazar:~/red#` in the breadcrumbs, `$` section titles, a blinking cursor on the open section. | **Operator console** on `/red`: `status`, `scope`, `check <ip\|cidr\|host>`, `targets [n]`, `recon <ip\|name>`, `findings [n]`, `engagements`, `ttp`, `cve`, `goto`. |
-| Blue Team (`/blue` and its sections) | Security operations centre: navy grid, cyan HUD corner brackets on panels, a radar sweep along the top bar, `SOC ▸` in the breadcrumbs. | **SOC console** on `/blue` with a THREATCON gauge (5 calm … 1 critical incident open): `status`, `incidents [n]`, `attackers`, `hunt <text> [--hours N]`, `intel <ip>`, `geo`, `ttp`, `cve`, `goto`. |
-
-The first visit to a zone in a browser session plays a two-second entry sequence typed from real figures
-(active scopes and targets; THREATCON and active incidents). Any key or click skips it.
+| Red Team (`/red` and its sections) | Muted rose. | **Operator console** on `/red`: `status`, `scope`, `check <ip\|cidr\|host>`, `targets [n]`, `recon <ip\|name>`, `findings [n]`, `engagements`, `ttp`, `cve`, `goto`. |
+| Blue Team (`/blue` and its sections) | Calm blue (`#5b9cf0`). | **SOC console** on `/blue` with a THREATCON gauge (5 calm … 1 critical incident open): `status`, `incidents [n]`, `attackers`, `hunt <text> [--hours N]`, `intel <ip>`, `geo`, `ttp`, `cve`, `goto`. |
 
 ## Easy to use
 
@@ -30,10 +31,10 @@ The first visit to a zone in a browser session plays a two-second entry sequence
 
 ## Look and access
 
-- The light theme keeps its look (chosen for readability); every other theme takes the zone environment.
-- "Reduce motion" turns off the entry sequence and every animation.
+- Every theme keeps its own palette inside zones; only the zone cue colour changes.
+- "Reduce motion" turns off every console animation.
 - Works on a 375 px screen; the console can go full screen.
 
 Code: `apps/web/app/ops-console.ts` (commands, validation, formatters, copy), `ops-console-actions.ts` (server
-action), `ops-console-view.tsx` (console and entry sequence), `zones-env.css`. Tests: `scripts/ops-console.test.mjs`,
+action), `ops-console-view.tsx` (console), `zones-env.css`. Tests: `scripts/ops-console.test.mjs`,
 `scripts/secops-browser.mjs`.

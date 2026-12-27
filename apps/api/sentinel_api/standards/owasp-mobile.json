@@ -1,0 +1,24 @@
+{
+ "key": "owasp-mobile",
+ "name": "OWASP Mobile Top 10",
+ "edition": "2024",
+ "published": "2024",
+ "checked": "2026-12-25",
+ "source": "https://owasp.org/www-project-mobile-top-10/",
+ "repository": "https://github.com/OWASP/www-project-mobile-top-10",
+ "license": "CC BY-SA 4.0",
+ "holds": "names",
+ "kind": "category",
+ "controls": [
+  {"id": "M1", "name": "Improper Credential Usage"},
+  {"id": "M2", "name": "Inadequate Supply Chain Security"},
+  {"id": "M3", "name": "Insecure Authentication/Authorization"},
+  {"id": "M4", "name": "Insufficient Input/Output Validation"},
+  {"id": "M5", "name": "Insecure Communication"},
+  {"id": "M6", "name": "Inadequate Privacy Controls"},
+  {"id": "M7", "name": "Insufficient Binary Protections"},
+  {"id": "M8", "name": "Security Misconfiguration"},
+  {"id": "M9", "name": "Insecure Data Storage"},
+  {"id": "M10", "name": "Insufficient Cryptography"}
+ ]
+}

@@ -19,11 +19,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 
 from . import scope_policy, vendors
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres
 
-router = APIRouter(prefix="/live", tags=["live maps"], dependencies=[Depends(no_cache)])
+router = APIRouter(
+    prefix="/live",
+    tags=["live maps"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
 
 MAX_ASSETS = 120  # drawn on a map; every count and the coverage score use all assets (up to MAX_COUNTED)
 MAX_COUNTED = 5000

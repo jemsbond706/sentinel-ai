@@ -13,6 +13,9 @@ const en = {
   attribution: "IP geolocation by DB-IP (db-ip.com), CC BY 4.0, when that database is used.",
   open: "Open the full map", targets: "Most attacked devices", blocked: "{n} blocked",
   unknown: "Unknown", error: "The attack data could not be loaded.", hours: "Period",
+  projection: "View", style: "Style",
+  views: { natural: "Flat", globe: "Globe", mercator: "Mercator", equirect: "Equirect" },
+  themes: { midnight: "Midnight", slate: "Slate", mono: "Mono", ocean: "Ocean", neon: "Neon" },
 };
 type Copy = typeof en;
 
@@ -29,6 +32,9 @@ const uz: Copy = {
   attribution: "IP geolokatsiya: DB-IP (db-ip.com), CC BY 4.0 — shu baza ishlatilganda.",
   open: "To‘liq xaritani ochish", targets: "Eng ko‘p hujumga uchragan qurilmalar", blocked: "{n} tasi bloklangan",
   unknown: "Noma’lum", error: "Hujumlar ma’lumotini yuklab bo‘lmadi.", hours: "Davr",
+  projection: "Proyeksiya", style: "Uslub",
+  views: { natural: "Tekis", globe: "Globus", mercator: "Merkator", equirect: "Teng (equirect)" },
+  themes: { midnight: "Tun", slate: "Kulrang", mono: "Mono", ocean: "Okean", neon: "Neon" },
 };
 
 const ru: Copy = {
@@ -44,6 +50,9 @@ const ru: Copy = {
   attribution: "Геолокация IP: DB-IP (db-ip.com), CC BY 4.0, если используется эта база.",
   open: "Открыть полную карту", targets: "Самые атакуемые устройства", blocked: "заблокировано: {n}",
   unknown: "Неизвестно", error: "Не удалось загрузить данные об атаках.", hours: "Период",
+  projection: "Проекция", style: "Стиль",
+  views: { natural: "Плоская", globe: "Глобус", mercator: "Меркатор", equirect: "Равноуг." },
+  themes: { midnight: "Ночь", slate: "Серый", mono: "Моно", ocean: "Океан", neon: "Неон" },
 };
 
 export const threatMapCopy: Record<Locale, Copy> = { en, uz, ru };

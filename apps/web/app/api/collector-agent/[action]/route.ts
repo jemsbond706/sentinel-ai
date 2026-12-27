@@ -1,3 +1,5 @@
+import { readBody } from "../../../body";
+
 // Public entry for collector agents: they reach Nazar through the same HTTPS origin as people do, because the
 // API itself listens only on the internal network. Exactly three endpoints are forwarded, with the agent's own
 // Authorization header (a collector secret, never a session) and a small body limit. The API authenticates
@@ -10,10 +12,11 @@ async function forward(request: Request, action: string) {
   const method = FORWARD[action];
   const headers = { "Cache-Control": "no-store", "Content-Type": "application/json" };
   if (!method || request.method !== method) return new Response('{"detail":"Not found"}', { status: 404, headers });
-  let body: string | undefined;
+  let body: Uint8Array<ArrayBuffer> | undefined;
   if (method === "POST") {
-    body = await request.text();
-    if (body.length > (MAX_BODY[action] ?? 0)) return new Response('{"detail":"Request payload too large"}', { status: 413, headers });
+    const read = await readBody(request, MAX_BODY[action] ?? 0);
+    if (!read) return new Response('{"detail":"Request payload too large"}', { status: 413, headers });
+    body = read;
   }
   const authorization = request.headers.get("authorization") ?? "";
   const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";

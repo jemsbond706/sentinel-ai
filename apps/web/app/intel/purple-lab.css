@@ -1,0 +1,11 @@
+/* Purple Team Labs: ATT&CK heatmap, diff and code editor. Colour is never the only sign: every tile also says its state. */
+.pl-heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .75rem; }
+.pl-heat h3 { font-size: .85rem; margin: 0 0 .35rem; text-transform: capitalize; }
+.pl-cell { display: grid; gap: .1rem; padding: .45rem .6rem; margin-bottom: .35rem; border-radius: 4px; background: var(--surface-2); border-left: 4px solid var(--line, #8888); }
+.pl-cell.is-good { border-left-color: var(--c-healthy); } .pl-cell.is-warn { border-left-color: var(--c-medium); } .pl-cell.is-bad { border-left-color: var(--c-critical); }
+.pl-cell small { color: var(--muted, inherit); opacity: .8; overflow-wrap: anywhere; }
+.in-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; white-space: pre; tab-size: 2; }
+.in-diff .is-add { color: var(--c-healthy); } .in-diff .is-del { color: var(--c-critical); }
+.in-clip { display: inline-block; max-width: 42rem; overflow-wrap: anywhere; white-space: normal; }
+.in-check p { margin: .25rem 0; }
+@media (max-width: 640px) { .pl-heat { grid-template-columns: 1fr; } }

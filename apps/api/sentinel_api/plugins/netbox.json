@@ -1,0 +1,104 @@
+{
+ "id": "nazar.netbox",
+ "name": "NetBox",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "network",
+ "docs": "Devices with a primary address. Read-only token.",
+ "mode": "pull",
+ "format": "json",
+ "items": "results[]",
+ "target": "assets",
+ "permissions": [
+  "assets.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/api/dcim/devices/",
+  "auth": "token",
+  "params": {
+   "limit": "1000",
+   "has_primary_ip": "true"
+  }
+ },
+ "map": {
+  "name": {
+   "path": "name"
+  },
+  "ip": {
+   "path": "primary_ip.address",
+   "cut": "/"
+  },
+  "kind": {
+   "path": "role.slug",
+   "map": {
+    "firewall": "firewall",
+    "router": "router",
+    "switch": "switch",
+    "access-switch": "switch",
+    "core-switch": "switch",
+    "server": "server"
+   },
+   "default": "other"
+  },
+  "serial": {
+   "path": "serial"
+  },
+  "model": {
+   "path": "device_type.model"
+  },
+  "location": {
+   "path": "site.name"
+  }
+ },
+ "test": {
+  "sample": {
+   "results": [
+    {
+     "name": "sw-1",
+     "role": {
+      "slug": "switch"
+     },
+     "serial": "FOC1",
+     "device_type": {
+      "model": "C9300"
+     },
+     "site": {
+      "name": "HQ"
+     },
+     "primary_ip": {
+      "address": "192.0.2.77/24"
+     }
+    }
+   ]
+  },
+  "expect": {
+   "ip": "192.0.2.77",
+   "kind": "switch",
+   "serial": "FOC1"
+  }
+ }
+}

@@ -9,11 +9,16 @@ from redis.exceptions import RedisError
 
 from . import security_kb as kb
 from . import threat_intel as intel
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Member
 from .storage import connect_postgres, connect_redis
 
-router = APIRouter(prefix="/intel", tags=["intel"], dependencies=[Depends(no_cache)])
+router = APIRouter(
+    prefix="/intel",
+    tags=["intel"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
+)
 WORKER_STALE_SECONDS = 120
 LOOKUPS_PER_HOUR = 30
 QUEUE = "nazar:intel:queue"

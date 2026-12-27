@@ -287,6 +287,14 @@ class Source:
     org_id: UUID
     id: UUID
     network: ipaddress.IPv4Network | ipaddress.IPv6Network
+    # The least this source must use: any < tcp < tls.
+    transport: str = "any"
+
+    def takes(self, transport: str) -> bool:
+        """UDP carries whatever sender address its author likes; TCP needs an answer from it; TLS needs a certificate."""
+        order = ("udp", "tcp", "tls")
+        least = {"any": "udp"}.get(self.transport, self.transport)
+        return order.index(transport) >= order.index(least)
 
 
 def sender_address(value: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:

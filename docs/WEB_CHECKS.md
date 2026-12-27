@@ -37,9 +37,11 @@ docker compose --env-file .env -f infra/docker/compose.yaml --profile webscan up
 | The worker's ZAP client refuses the active scanner, fuzzer, brute-force and script APIs | code + unit test |
 | Admins only (viewers see results); one running check per system; 20 checks per organization per day | API |
 | Every queue, refusal, start and result goes to the activity log and the scope authorization history | API + worker |
+| Every request leaves through a gate in the worker (`egress.py`): the address is pinned when the check starts, any other host, port or address gets 403 | worker + Compose network |
+| The authorization is asked again every few seconds. Revoked, expired or not answerable: the gate closes first, then the crawl, and the check is `stopped` | worker |
 
-ZAP has no host port and its API key is known only to the worker. The ZAP container needs to reach the
-web applications on your LAN, so its network is not internal.
+ZAP has no host port and its API key is known only to the worker. Its network is internal: without the gate it
+reaches nothing. Tested with a real ZAP 2.16.1 (`tests/test_webscan_real.py`, CI job `webscan`).
 
 ## Verified (lab, 2026-12-06)
 

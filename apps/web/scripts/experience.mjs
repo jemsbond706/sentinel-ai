@@ -49,7 +49,7 @@ async function session(username, viewport = { width: 1440, height: 900 }, colorS
   page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
   // The mode-specific dashboards live on Systems status (under the zone heading, so they are level 2);
   // the home page is the same Nazar launcher in every mode.
-  await page.goto(web + "/en/status");
+  await page.goto(web + "/en/status?view=details");
   await accountButton(page).waitFor();
   return { context, page, problems };
 }
@@ -62,22 +62,22 @@ async function viaMenu(page, locator) {
 }
 const closeMenu = (page) => page.keyboard.press("Escape");
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+// The administrator assigns the mode with the account; the page reads it from the cookie set at sign-in.
 const pickMode = async (page, mode) => {
-  await (await viaMenu(page, page.getByRole("radio", { name: names[mode] }))).click();
-  await closeMenu(page);
+  await page.context().addCookies([{ name: "sentinel_mode", value: mode, url: web }]);
+  await page.goto(web + "/en/status?view=details");
   await page.getByRole("heading", { level: 2, name: titles[mode] }).waitFor();
 };
 
-test("experience modes switch instantly, persist across reloads and keep the session", { skip }, async () => {
+test("the assigned mode shapes the pages and cannot be switched from the account menu", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   try {
     for (const mode of ["easy", "expert", "professional"]) {
       await pickMode(page, mode);
       assert.equal(await page.locator("html").getAttribute("data-mode"), mode);
-      await page.reload();
-      await page.getByRole("heading", { level: 2, name: titles[mode] }).waitFor();
       await accountButton(page).click();
-      assert.equal(await page.getByRole("radio", { name: names[mode] }).getAttribute("aria-checked"), "true");
+      assert.equal(await page.locator(".account-menu").getByRole("radio").count(), 0);
+      await page.locator(".who-card").getByText(names[mode], { exact: true }).waitFor();
       await closeMenu(page);
     }
     assert.deepEqual(problems, []);
@@ -133,11 +133,10 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
   try {
     for (const mode of ["easy", "professional", "expert"]) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(web + "/en/status");
       await pickMode(page, mode);
       for (const [width, height] of [[320, 700], [375, 812], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]]) {
         await page.setViewportSize({ width, height });
-        for (const path of ["/en", "/en/status", "/en/alerts", "/en/operations", "/en/blue", "/en/red", "/en/ai", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
+        for (const path of ["/en", "/en/status", "/en/status?view=details", "/en/blue?view=details", "/en/red?view=details", "/en/ai?view=details", "/en/alerts", "/en/operations", "/en/blue", "/en/red", "/en/ai", "/en/webscan", "/en/siem", "/en/hunting?q=flood", "/en/integrations?ip=45.155.205.233", "/en/agents", "/en/configs", "/en/integrations?ip=45.155.205.233", "/en/account/telegram", "/en/assets", "/en/topology", "/en/monitoring"]) {
           await page.goto(web + path);
           await page.locator("main#main").waitFor();
           assert.ok((await overflow(page)) <= 0, `${mode} ${path} at ${width}px overflows`);
@@ -162,9 +161,9 @@ test("command palette: Ctrl+K, search, keyboard navigation, Esc", { skip }, asyn
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     await page.keyboard.press("Control+k");
-    await page.keyboard.type("monitoring");
+    await page.keyboard.type("checks");
     await page.keyboard.press("Enter");
-    await page.waitForURL(/\/en\/monitoring$/, { waitUntil: "commit" });
+    await page.waitForURL(/\/en\/monitoring/, { waitUntil: "commit" });
   } finally { await context.close(); }
 });
 
@@ -172,15 +171,25 @@ test("viewer role stays read-only in Expert mode and API proxies reject anonymou
   const { context, page } = await session("smoke-viewer");
   try {
     await pickMode(page, "expert");
-    assert.ok(await page.locator(".chip.role").filter({ hasText: "Viewer" }).isVisible());
+    assert.ok(await page.locator(".who small").filter({ hasText: "Viewer" }).isVisible());
     await page.goto(web + "/en/monitoring");
     await page.getByRole("heading", { name: "Check schedule" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Save schedule" }).count(), 0);
+    // The monitoring centre gives a viewer the same picture and no write control at all, in every mode.
+    for (const mode of ["easy", "professional", "expert"]) {
+      await pickMode(page, mode);
+      await page.goto(web + "/en/monitoring");
+      await page.getByRole("heading", { name: /^Overall status:/ }).waitFor();
+      for (const name of ["Save schedule", "Acknowledge", "Save collector settings"]) {
+        assert.equal(await page.getByRole("button", { name }).count(), 0, `${mode}: ${name}`);
+      }
+      assert.equal(await page.getByRole("link", { name: "Open incident" }).count(), 0, mode);
+    }
   } finally { await context.close(); }
   const anonymousReport = await fetch(web + "/api/report?locale=en", { redirect: "manual" });
   assert.equal(anonymousReport.status, 401);
   const anonymousSearch = await fetch(web + "/api/search?q=core");
-  assert.deepEqual(await anonymousSearch.json(), []);
+  assert.equal(anonymousSearch.status, 401, "no session is not the same as nothing found");
 });
 
 test("one-click report downloads live data for the signed-in organization only", { skip }, async () => {
@@ -200,13 +209,11 @@ test("one-click report downloads live data for the signed-in organization only",
 test("Uzbek localization of shell and dashboards", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
-    await page.goto(web + "/uz/status");
-    await (await viaMenu(page, page.getByRole("radio", { name: "Oddiy" }))).click();
-    await closeMenu(page);
-    await page.getByRole("heading", { level: 2, name: "IT holatingiz bir qarashda" }).waitFor();
-    await (await viaMenu(page, page.getByRole("radio", { name: "Ekspert" }))).click();
-    await closeMenu(page);
-    await page.getByRole("heading", { level: 2, name: "Kiber boshqaruv markazi" }).waitFor();
+    for (const [mode, title] of [["easy", "IT holatingiz bir qarashda"], ["expert", "Kiber boshqaruv markazi"]]) {
+      await context.addCookies([{ name: "sentinel_mode", value: mode, url: web }]);
+      await page.goto(web + "/uz/status?view=details");
+      await page.getByRole("heading", { level: 2, name: title }).waitFor();
+    }
   } finally { await context.close(); }
 });
 
@@ -221,11 +228,12 @@ test("screenshots", { skip: skip || !shots }, async () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: join(shots, `mode-${mode}.png`), fullPage: true });
     }
+    await page.goto(web + "/en/ai"); // the assistant belongs to the AI workspace
     await page.getByRole("button", { name: "AI Copilot", exact: true }).click();
     await page.getByRole("complementary", { name: "AI Copilot" }).waitFor();
     await page.screenshot({ path: join(shots, "copilot.png") });
     await page.getByRole("button", { name: "AI Copilot", exact: true }).click();
-    await page.getByRole("button", { name: "Search devices, pages, commands… Ctrl K" }).click();
+    await page.locator(".search-trigger").click();
     await page.keyboard.type("core");
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(shots, "command-palette.png") });
@@ -258,18 +266,11 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
     await page.getByLabel("Username").fill("smoke-easy");
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    // Sign-in lands on the Nazar home; the assigned mode shapes Systems status.
     await page.waitForURL(web + "/en");
-    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    await page.goto(web + "/en/status");
+    await page.getByRole("heading", { level: 1, name: "Choose a workspace" }).waitFor();
+    await page.goto(web + "/en/status?view=details");
     await page.getByRole("heading", { level: 2, name: titles.easy }).waitFor();
     assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode")?.value, "easy");
-    assert.equal(await accountButton(page).locator(".mode-chip").getAttribute("title"), "Easy", "mode shown on the account button");
-
-    // Switching in this browser is the person's own choice and survives a reload.
-    await pickMode(page, "expert");
-    await page.reload();
-    await page.getByRole("heading", { level: 2, name: titles.expert }).waitFor();
 
     await accountButton(page).click();
     await page.getByRole("button", { name: "Sign out" }).click();
@@ -278,46 +279,26 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
   } finally { await context.close(); }
 });
 
-test("Nazar home: four zones, each opens its sections and leads back home", { skip }, async () => {
+test("the earlier map of sections still opens every zone page and carries the situation brief", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   try {
-    await page.goto(web + "/uz");
-    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
+    await page.goto(web + "/uz?view=zones");
     assert.equal(await page.locator(".zone-tile").count(), 4);
-    const zones = [["Tizim holati", "/uz/status"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"], ["AI markazi", "/uz/ai"]];
-    for (const [title, path] of zones) {
-      await page.goto(web + "/uz");
-      await page.locator(".zone-tile").filter({ hasText: title }).click();
-      await page.waitForURL(web + path);
-      // Entering a zone shows its sections as cards (wait: the zone page streams in after navigation),
-      // and the sidebar lists only this zone.
+    const brief = page.locator(".brief");
+    await brief.waitFor();
+    assert.ok((await brief.locator(".brief-posture").innerText()).trim().length > 0);
+    assert.ok((await brief.locator(".brief-headline").innerText()).trim().length > 0);
+    assert.ok((await brief.locator(".brief-points li").count()) >= 1, "brief has highlights");
+    assert.ok((await brief.locator(".brief-meta .chip").count()) >= 1);
+    await brief.locator("form.brief-refresh button").waitFor();
+    for (const path of ["status", "blue", "red", "ai"]) {
+      await page.goto(`${web}/uz/${path}?view=details`);
       await page.locator(".section-card").first().waitFor();
-      assert.ok(await page.locator(".section-card").count() > 0, `${title} shows its sections`);
-      const zoneTab = page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]');
-      assert.equal((await zoneTab.textContent()).trim(), title);
-      const crumbs = page.getByRole("navigation", { name: "Bosh sahifa" });
-      assert.ok((await crumbs.textContent()).includes(title), `breadcrumb names ${title}`);
-      await crumbs.getByRole("link", { name: "Bosh sahifa" }).click();
-      await page.waitForURL(web + "/uz");
     }
-    // Blue sections are not listed inside the System zone, and a section page shows its zone in the breadcrumbs.
-    await page.goto(web + "/uz/status");
-    assert.equal(await page.locator(".sidebar").getByRole("link", { name: "SIEM hodisalari" }).count(), 0);
-    await page.locator(".section-card").filter({ hasText: "Qurilmalar inventari" }).click();
-    await page.waitForURL(/\/uz\/assets$/);
-    assert.ok((await page.getByRole("navigation", { name: "Bosh sahifa" }).textContent()).includes("Tizim holati"));
-    // AI pages belong to the AI zone: the zone tab stays highlighted, so the frame never changes shape.
-    await page.goto(web + "/uz/knowledge");
-    assert.equal((await page.getByRole("navigation", { name: "Zonalar" }).locator('[aria-current="true"]').textContent()).trim(), "AI markazi");
-    // Phone: every tile visible without horizontal scrolling, tiles stacked.
     await page.setViewportSize({ width: 360, height: 760 });
-    await page.goto(web + "/uz");
-    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
-    assert.ok((await overflow(page)) <= 0, "home overflows at 360px");
-    for (const tile of await page.locator(".zone-tile").all()) {
-      const box = await tile.boundingBox();
-      assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "tile inside the viewport");
-    }
+    await page.goto(web + "/uz?view=zones");
+    await brief.waitFor();
+    assert.ok((await overflow(page)) <= 0, "overflows at 360px");
     assert.deepEqual(problems, []);
   } finally { await context.close(); }
 });

@@ -1,0 +1,66 @@
+{
+ "id": "nazar.xml-events",
+ "name": "XML events",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "siem",
+ "docs": "Elements <event> with time, severity, name, device, src, dst, message.",
+ "mode": "webhook",
+ "format": "xml",
+ "items": "event[]",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "time"
+  },
+  "severity": {
+   "path": "severity",
+   "map": {
+    "critical": "critical",
+    "high": "high",
+    "medium": "medium",
+    "low": "low"
+   },
+   "default": "information"
+  },
+  "name": {
+   "path": "name"
+  },
+  "category": {
+   "path": "category",
+   "default": "xml"
+  },
+  "device": {
+   "path": "device"
+  },
+  "src_ip": {
+   "path": "src"
+  },
+  "dst_ip": {
+   "path": "dst"
+  },
+  "message": {
+   "path": "message"
+  },
+  "vendor": {
+   "path": "vendor",
+   "default": "XML"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": "<events><event><time>2026-01-02T03:04:05Z</time><severity>high</severity><name>Test</name><src>203.0.113.9</src></event></events>",
+  "expect": {
+   "severity": "high",
+   "src_ip": "203.0.113.9"
+  }
+ }
+}

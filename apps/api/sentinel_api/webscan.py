@@ -59,13 +59,22 @@ def problem(status: int, code: str) -> HTTPException:
 
 def target_of(location: str) -> tuple[str, str]:
     """(normalized URL, host) of a web system's location. Only http(s), no credentials in the URL."""
-    parts = urlsplit(location.strip())
+    try:
+        parts = urlsplit(location.strip())
+    except ValueError:  # "http://[::1"
+        raise Refused("not_a_web_address") from None
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise Refused("not_a_web_address")
     if parts.username or parts.password:
         raise Refused("credentials_in_url")
     host = parts.hostname.lower().rstrip(".")
-    port = f":{parts.port}" if parts.port else ""
+    try:
+        number = parts.port
+    except ValueError:  # letters, or more than 65535
+        raise Refused("invalid_port") from None
+    if number == 0:
+        raise Refused("invalid_port")
+    port = f":{number}" if number else ""
     shown_host = f"[{host}]" if ":" in host else host
     return f"{parts.scheme}://{shown_host}{port}{parts.path or '/'}", host
 
@@ -272,13 +281,34 @@ def claim(connection) -> dict | None:
     return scan
 
 
-def recheck(connection, scan: dict, resolver=socket.getaddrinfo) -> int:
-    """Scope and DNS check right before the first request. Returns the request rate. Raises Refused."""
+def still_allowed(connection, scan: dict) -> scope_policy.Decision:
+    """Asked again and again while a check runs. Raises Refused once the authorization is revoked, over or closed."""
     _, host = target_of(scan["target_url"])
     decision = scope_decision(connection, scan["org_id"], host)
     if not decision.allowed:
         raise Refused(decision.reason)
-    private_resolution(host, resolver)
+    return decision
+
+
+def outside_exclusions(connection, org_id: UUID, addresses: list[str]) -> None:
+    """A name inside the scope may still lead to an address that the organization has excluded."""
+    entries = [policy_view(e) for e in load_scope(connection, org_id)]
+    excluded = [x for a in entries if a.state == "approved" for x in a.exclude]
+    for address in addresses:
+        one = scope_policy.parse_target(address.split("%")[0])
+        if any(scope_policy.touches(x, one) for x in excluded):
+            raise Refused("excluded")
+
+
+def recheck(
+    connection, scan: dict, resolver=socket.getaddrinfo
+) -> tuple[int, list[str]]:
+    """Scope and DNS check right before the first request. Returns the request rate and the only addresses this check
+    may connect to (egress.py). Raises Refused."""
+    _, host = target_of(scan["target_url"])
+    decision = still_allowed(connection, scan)
+    addresses = private_resolution(host, resolver)
+    outside_exclusions(connection, scan["org_id"], addresses)
     actor = SimpleNamespace(org_id=scan["org_id"], actor_id=scan["requester_id"])
     record(
         connection,
@@ -287,7 +317,7 @@ def recheck(connection, scan: dict, resolver=socket.getaddrinfo) -> int:
         "checked",
         f"web check started: {scan['target_url']}",
     )
-    return max_rps(connection, scan["org_id"], decision.authorization_id)
+    return max_rps(connection, scan["org_id"], decision.authorization_id), addresses
 
 
 RISK_NAMES = {"0": "informational", "1": "low", "2": "medium", "3": "high"}

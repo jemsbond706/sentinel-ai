@@ -1,0 +1,82 @@
+{
+ "id": "nazar.misp",
+ "name": "MISP",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "threat-intel",
+ "docs": "Attributes marked for detection, last 30 days. Key of a read-only user.",
+ "mode": "pull",
+ "format": "json",
+ "items": "response.Attribute[]",
+ "target": "indicators",
+ "permissions": [
+  "indicators.write"
+ ],
+ "settings": [
+  {
+   "key": "host",
+   "type": "host",
+   "required": true
+  },
+  {
+   "key": "port",
+   "type": "port",
+   "required": true
+  },
+  {
+   "key": "tls",
+   "type": "choice",
+   "options": [
+    "verify",
+    "insecure",
+    "off"
+   ],
+   "required": true
+  }
+ ],
+ "request": {
+  "path": "/attributes/restSearch/returnFormat:json/to_ids:1/last:30d/limit:5000",
+  "auth": "header:Authorization",
+  "params": {},
+  "accept": "application/json"
+ },
+ "map": {
+  "value": {
+   "path": "value"
+  },
+  "kind": {
+   "path": "type",
+   "map": {
+    "ip-src": "ip",
+    "ip-dst": "ip",
+    "domain": "domain",
+    "hostname": "domain",
+    "md5": "hash",
+    "sha1": "hash",
+    "sha256": "hash",
+    "url": "url"
+   }
+  },
+  "label": {
+   "path": "comment"
+  }
+ },
+ "test": {
+  "sample": {
+   "response": {
+    "Attribute": [
+     {
+      "type": "ip-src",
+      "value": "203.0.113.51",
+      "comment": "scan"
+     }
+    ]
+   }
+  },
+  "expect": {
+   "kind": "ip"
+  }
+ }
+}

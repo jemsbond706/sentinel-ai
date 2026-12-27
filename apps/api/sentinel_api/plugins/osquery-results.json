@@ -1,0 +1,79 @@
+{
+ "id": "nazar.osquery-results",
+ "name": "osquery results",
+ "version": "1.0.0",
+ "publisher": "NAZAR",
+ "nazar": 1,
+ "type": "data-source",
+ "category": "endpoint",
+ "docs": "Lines of osqueryd.results.log (event format), sent by any log shipper. Every row is stored as a low-severity endpoint event: osquery reports facts, not attacks. Field names follow the publisher's own schema; not yet tried against a running system.",
+ "mode": "webhook",
+ "format": "ndjson",
+ "items": "",
+ "target": "events",
+ "permissions": [
+  "events.write"
+ ],
+ "settings": [],
+ "map": {
+  "time": {
+   "path": "unixTime"
+  },
+  "severity": {
+   "value": "low"
+  },
+  "name": {
+   "path": "name"
+  },
+  "category": {
+   "value": "endpoint"
+  },
+  "device": {
+   "path": "hostIdentifier"
+  },
+  "action": {
+   "path": "action"
+  },
+  "message": {
+   "first": [
+    "columns.cmdline",
+    "columns.path",
+    "columns.name"
+   ]
+  },
+  "subject": {
+   "first": [
+    "columns.username",
+    "columns.user"
+   ]
+  },
+  "vendor": {
+   "value": "osquery"
+  },
+  "family": {
+   "value": "attack"
+  }
+ },
+ "test": {
+  "sample": {
+   "action": "added",
+   "columns": {
+    "name": "osqueryd",
+    "path": "/usr/local/bin/osqueryd",
+    "pid": "97830"
+   },
+   "name": "processes",
+   "hostname": "hostname.local",
+   "calendarTime": "Tue Sep 30 17:37:30 2014",
+   "unixTime": 1412123850,
+   "hostIdentifier": "hostname.local",
+   "epoch": "314159265",
+   "counter": "1"
+  },
+  "expect": {
+   "name": "processes",
+   "device": "hostname.local",
+   "message": "/usr/local/bin/osqueryd"
+  }
+ }
+}

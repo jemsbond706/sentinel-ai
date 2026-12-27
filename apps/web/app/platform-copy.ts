@@ -18,7 +18,7 @@ export type AuditEntry = { at: string; actor: string; action: string; target: st
 export type Overview = { organizations: PlatformOrg[]; accounts: PlatformAccount[]; systems: OrgSystem[]; audit: AuditEntry[]; me: string };
 
 const codes = ["saved", "error", "duplicate_slug", "duplicate_username", "duplicate_name", "org_not_found", "not_found", "too_many",
-  "self_change", "no_organization", "nothing_to_change", "invalid", "wrong_password", "same_password", "mismatch", "limited"] as const;
+  "self_change", "enrollment_not_needed", "no_organization", "nothing_to_change", "invalid", "wrong_password", "same_password", "mismatch", "limited", "directory_account"] as const;
 export type PlatformCode = (typeof codes)[number];
 export const isPlatformCode = (value: unknown): value is PlatformCode =>
   typeof value === "string" && (codes as readonly string[]).includes(value);
@@ -39,6 +39,7 @@ const en = {
     active: "Active", disabled: "Disabled", mustChange: "Must change password", operator: "Platform operator",
     disable: "Disable", enable: "Enable", reset: "Issue one-time password", move: "Save", detach: "Remove from organization",
     empty: "No accounts yet.", you: "you",
+    mfaCode: "MFA code", mfaOnce: "Set-up code of two-step sign-in for {user}. Hand it over apart from the password, valid for 72 hours:",
     otpTitle: "One-time password for {user}",
     otpBody: "Copy it now and hand it over in person or by a secure channel. It is shown only once and is not stored anywhere readable. At first sign-in the person must choose their own password.",
     disableHint: "Disabling ends every session of the account immediately.",
@@ -68,10 +69,11 @@ const en = {
     saved: "Saved.", error: "The request failed. Nothing was changed.", duplicate_slug: "An organization with this short ID already exists.",
     duplicate_username: "This username is taken.", duplicate_name: "A system with this name already exists in the organization.",
     org_not_found: "The organization was not found.", not_found: "Not found.", too_many: "The limit is reached.",
+    enrollment_not_needed: "This account does not need a set-up code.",
     self_change: "You cannot disable yourself, move yourself or reset your own password here.",
     no_organization: "The account has no organization yet: choose one first.", nothing_to_change: "Nothing to change.",
     invalid: "Check the values: one of them is not valid.", wrong_password: "The current password is wrong.",
-    same_password: "The new password must differ from the current one.", mismatch: "The two new passwords differ.",
+    same_password: "The new password must differ from the current one.", mismatch: "The two new passwords differ.", directory_account: "This password belongs to the company directory. Change it there.",
     limited: "Too many attempts. Wait a minute and try again.",
   },
 };
@@ -94,6 +96,7 @@ const uz: Copy = {
     active: "Faol", disabled: "O‘chirilgan", mustChange: "Parolni almashtirishi kerak", operator: "Platforma operatori",
     disable: "O‘chirish", enable: "Yoqish", reset: "Bir martalik parol berish", move: "Saqlash", detach: "Tashkilotdan chiqarish",
     empty: "Hali hisob yo‘q.", you: "siz",
+    mfaCode: "MFA kodi", mfaOnce: "{user} uchun ikki bosqichli kirishni ulash kodi. Paroldan alohida yetkazing, 72 soat amal qiladi:",
     otpTitle: "{user} uchun bir martalik parol",
     otpBody: "Uni hozir nusxalang va shaxsan yoki xavfsiz kanal orqali bering. U faqat bir marta ko‘rsatiladi va o‘qiladigan ko‘rinishda hech qayerda saqlanmaydi. Birinchi kirishda foydalanuvchi o‘z parolini tanlashi shart.",
     disableHint: "O‘chirish hisobning barcha sessiyalarini darhol tugatadi.",
@@ -123,10 +126,11 @@ const uz: Copy = {
     saved: "Saqlandi.", error: "So‘rov bajarilmadi. Hech narsa o‘zgarmadi.", duplicate_slug: "Bu qisqa ID bilan tashkilot allaqachon bor.",
     duplicate_username: "Bu foydalanuvchi nomi band.", duplicate_name: "Tashkilotda bu nomli tizim allaqachon bor.",
     org_not_found: "Tashkilot topilmadi.", not_found: "Topilmadi.", too_many: "Chegara to‘ldi.",
+    enrollment_not_needed: "Bu hisobga ulash kodi kerak emas.",
     self_change: "Bu yerda o‘zingizni o‘chira olmaysiz, ko‘chira olmaysiz va o‘z parolingizni tiklay olmaysiz.",
     no_organization: "Hisobning hali tashkiloti yo‘q: avval tashkilotni tanlang.", nothing_to_change: "O‘zgartiradigan narsa yo‘q.",
     invalid: "Qiymatlarni tekshiring: biri noto‘g‘ri.", wrong_password: "Joriy parol noto‘g‘ri.",
-    same_password: "Yangi parol joriysidan farq qilishi kerak.", mismatch: "Ikki yangi parol bir xil emas.",
+    same_password: "Yangi parol joriysidan farq qilishi kerak.", mismatch: "Ikki yangi parol bir xil emas.", directory_account: "Bu parol kompaniya katalogida saqlanadi. Uni o‘sha yerda almashtiring.",
     limited: "Urinishlar ko‘p. Bir daqiqa kutib, qayta urinib ko‘ring.",
   },
 };
@@ -147,6 +151,7 @@ const ru: Copy = {
     active: "Активна", disabled: "Отключена", mustChange: "Должен сменить пароль", operator: "Оператор платформы",
     disable: "Отключить", enable: "Включить", reset: "Выдать одноразовый пароль", move: "Сохранить", detach: "Убрать из организации",
     empty: "Учётных записей пока нет.", you: "вы",
+    mfaCode: "Код MFA", mfaOnce: "Код настройки двухэтапного входа для {user}. Передайте отдельно от пароля, действует 72 часа:",
     otpTitle: "Одноразовый пароль для {user}",
     otpBody: "Скопируйте его сейчас и передайте лично или по защищённому каналу. Он показывается только один раз и нигде не хранится в читаемом виде. При первом входе человек обязан выбрать свой пароль.",
     disableHint: "Отключение немедленно завершает все сессии учётной записи.",
@@ -176,10 +181,11 @@ const ru: Copy = {
     saved: "Сохранено.", error: "Запрос не выполнен. Ничего не изменено.", duplicate_slug: "Организация с таким кратким ID уже существует.",
     duplicate_username: "Это имя пользователя занято.", duplicate_name: "В организации уже есть система с таким названием.",
     org_not_found: "Организация не найдена.", not_found: "Не найдено.", too_many: "Достигнут лимит.",
+    enrollment_not_needed: "Этой учётной записи код настройки не нужен.",
     self_change: "Здесь нельзя отключить себя, перенести себя или сбросить собственный пароль.",
     no_organization: "У учётной записи ещё нет организации: сначала выберите её.", nothing_to_change: "Нечего менять.",
     invalid: "Проверьте значения: одно из них некорректно.", wrong_password: "Неверный текущий пароль.",
-    same_password: "Новый пароль должен отличаться от текущего.", mismatch: "Новые пароли не совпадают.",
+    same_password: "Новый пароль должен отличаться от текущего.", mismatch: "Новые пароли не совпадают.", directory_account: "Этот пароль хранится в каталоге компании. Меняйте его там.",
     limited: "Слишком много попыток. Подождите минуту и повторите.",
   },
 };

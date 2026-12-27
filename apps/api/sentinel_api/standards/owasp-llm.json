@@ -1,0 +1,24 @@
+{
+ "key": "owasp-llm",
+ "name": "OWASP Top 10 for LLM Applications",
+ "edition": "2026",
+ "published": "2026-08-04",
+ "checked": "2026-12-25",
+ "source": "https://genai.owasp.org/llm-top-10/",
+ "repository": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications",
+ "license": "CC BY-SA 4.0",
+ "holds": "names",
+ "kind": "category",
+ "controls": [
+  {"id": "LLM01", "name": "Prompt Injection"},
+  {"id": "LLM02", "name": "Sensitive Information Disclosure"},
+  {"id": "LLM03", "name": "Excessive Agency"},
+  {"id": "LLM04", "name": "Supply Chain"},
+  {"id": "LLM05", "name": "Data and Model Poisoning"},
+  {"id": "LLM06", "name": "Unbounded Consumption"},
+  {"id": "LLM07", "name": "Misinformation"},
+  {"id": "LLM08", "name": "Hidden Context Exposure"},
+  {"id": "LLM09", "name": "Vector and Embedding Weaknesses"},
+  {"id": "LLM10", "name": "Improper Output Handling"}
+ ]
+}

@@ -2,13 +2,13 @@ import type { Locale } from "./messages";
 import type { NavId } from "./shell/nav";
 
 /** Modules that have a page but no implementation yet. Each is shown as an honest roadmap card, never as working software. */
-export const roadmapModules = ["dashboards", "configs", "siem", "hunting", "pentest", "aiShield", "learning", "lab", "agents"] as const;
+export const roadmapModules = ["dashboards", "configs", "siem", "hunting", "pentest", "aiShield", "learning", "agents"] as const;
 export type RoadmapModule = (typeof roadmapModules)[number];
 
 /** URL segment of every module page; also used by navigation. */
 export const modulePaths: Record<RoadmapModule | "incidents" | "vulns" | "playbooks" | "mitre" | "syslog", string> = {
   dashboards: "dashboards", syslog: "syslog", configs: "configs", siem: "siem", hunting: "hunting", pentest: "pentest",
-  aiShield: "ai-shield", learning: "learning", lab: "lab", agents: "agents",
+  aiShield: "ai-shield", learning: "learning", agents: "agents",
   incidents: "incidents", vulns: "vulnerabilities", playbooks: "playbooks", mitre: "mitre",
 };
 
@@ -24,7 +24,6 @@ export const related: Record<RoadmapModule, NavId[]> = {
   pentest: ["scope", "vulns", "assets"],
   aiShield: ["knowledge", "aiModels", "logs"],
   learning: ["knowledge", "aiModels"],
-  lab: ["scope"],
   agents: ["aiModels", "knowledge", "scope"],
 };
 
@@ -72,12 +71,6 @@ const en: Record<RoadmapModule, Entry> = {
     will: ["Register approved sources with a schedule and integrity check", "Candidate knowledge versions evaluated against your question sets", "Promotion by an administrator, with one-click rollback"],
     needs: ["Evaluation sets", "A worker that fetches only approved sources"],
     guard: ["Nothing is promoted automatically", "No changes to code, policies, permissions or model weights"],
-  },
-  lab: {
-    summary: "An isolated laboratory with intentionally vulnerable applications for safe practice and tool verification.",
-    will: ["Separate Compose project and network with no route to production", "Pinned images such as OWASP Juice Shop and DVWA", "Lab verification records for every assessment adapter"],
-    needs: ["Disk space and an explicit decision to start the lab"],
-    guard: ["The lab network cannot reach the data network or the internet", "Lab targets never count as authorization for real systems"],
   },
   agents: {
     summary: "Specialised AI assistants (SOC analyst, network analyst, report writer) that use typed, read-only tools.",
@@ -130,12 +123,6 @@ const uz: Record<RoadmapModule, Entry> = {
     needs: ["Baholash to‘plamlari", "Faqat tasdiqlangan manbalarni yuklaydigan ishchi"],
     guard: ["Hech narsa avtomatik ishga tushmaydi", "Kod, siyosat, ruxsatlar yoki model og‘irliklari o‘zgartirilmaydi"],
   },
-  lab: {
-    summary: "Xavfsiz mashq qilish va vositalarni tekshirish uchun ataylab zaif ilovalari bor alohida laboratoriya.",
-    will: ["Ishlab chiqarish tarmog‘iga yo‘li yo‘q alohida Compose loyiha va tarmoq", "OWASP Juice Shop va DVWA kabi qat’iy versiyali obrazlar", "Har bir tekshiruv vositasi uchun laboratoriya tekshiruvi yozuvi"],
-    needs: ["Disk joyi va laboratoriyani ishga tushirish bo‘yicha aniq qaror"],
-    guard: ["Laboratoriya tarmog‘i ma’lumotlar tarmog‘iga ham, internetga ham chiqa olmaydi", "Laboratoriya maqsadlari haqiqiy tizimlar uchun ruxsat hisoblanmaydi"],
-  },
   agents: {
     summary: "Turli vazifali AI yordamchilar (SOC tahlilchi, tarmoq tahlilchi, hisobot yozuvchi) faqat o‘qiydigan, aniq turdagi vositalar bilan.",
     will: ["Ruxsat etilgan vositalar ro‘yxati va javob sxemasiga ega agent profillari", "Vositalar Nazar API’ni foydalanuvchining o‘z huquqlari bilan chaqiradi", "O‘zgartirish so‘rovlari inson tasdiqlaydigan taklifga aylanadi"],
@@ -186,12 +173,6 @@ const ru: Record<RoadmapModule, Entry> = {
     will: ["Реестр одобренных источников с расписанием и проверкой целостности", "Кандидатные версии знаний проверяются на ваших наборах вопросов", "Публикация администратором с откатом в один клик"],
     needs: ["Наборы для оценки", "Исполнитель, загружающий только одобренные источники"],
     guard: ["Ничего не публикуется автоматически", "Никаких изменений кода, политик, прав или весов модели"],
-  },
-  lab: {
-    summary: "Изолированная лаборатория с намеренно уязвимыми приложениями для безопасной практики и проверки инструментов.",
-    will: ["Отдельный Compose-проект и сеть без маршрута в рабочую среду", "Закреплённые образы, например OWASP Juice Shop и DVWA", "Записи о проверке каждого адаптера оценки в лаборатории"],
-    needs: ["Место на диске и явное решение запустить лабораторию"],
-    guard: ["Сеть лаборатории не имеет доступа к сети данных и интернету", "Цели лаборатории никогда не считаются разрешением для реальных систем"],
   },
   agents: {
     summary: "Специализированные AI-ассистенты (аналитик SOC, сетевой аналитик, автор отчётов) с типизированными инструментами только для чтения.",

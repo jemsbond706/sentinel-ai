@@ -13,8 +13,8 @@ These are true for the current code. Each item is either planned or needs an own
   paraphrase loosely. Answers cite sources so a person can check them. Uploading documents does not train
   the model.
 - **CPU-only AI is slow.** About 10–13 s per answer with qwen3:4b on the development laptop.
-- **CSP allows inline scripts** (`'unsafe-inline'`), because Next.js inlines its RSC payload. A nonce
-  CSP is planned.
+- **CSP allows inline styles** (`style-src 'unsafe-inline'`), because charts and React set them on elements.
+  Scripts need the nonce of the answer (`apps/web/proxy.ts`).
 - **Tenant isolation is enforced in application queries**, not yet by PostgreSQL row-level security.
 - **No backups, restore drill, TLS termination or central logging** in the Compose setup.
 - **Single-node only.** One API process, one collector worker, no high availability.

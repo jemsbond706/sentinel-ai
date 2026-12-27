@@ -14,12 +14,15 @@ from psycopg.rows import dict_row
 
 from . import knowledge, mitre
 from . import security_kb as kb
-from .auth import no_cache
+from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
 from .storage import connect_postgres
 
 router = APIRouter(
-    prefix="/kb", tags=["knowledge-bases"], dependencies=[Depends(no_cache)]
+    prefix="/kb",
+    tags=["knowledge-bases"],
+    route_class=BoundedBodyRoute,
+    dependencies=[Depends(no_cache)],
 )
 
 CVE = re.compile(r"^CVE-\d{4}-\d{4,7}$")

@@ -304,4 +304,14 @@ def news_since(connection, org_id: UUID, since: datetime) -> dict:
                ORDER BY created_at LIMIT 20""",
             (org_id, since),
         ).fetchall()
-    return {"alerts": alerts, "incidents": incidents}
+        # Power, cooling and environment of real equipment; a simulator never wakes anybody up.
+        rooms = cursor.execute(
+            """SELECT e.name, x.metric, x.severity, x.opened_at, x.cleared_at FROM dc_alarms x
+               JOIN dc_equipment e ON e.org_id = x.org_id AND e.id = x.equipment_id
+               WHERE x.org_id = %(o)s AND x.origin = 'production'
+                 AND (x.opened_at > %(s)s AND x.cleared_at IS NULL
+                      OR x.cleared_at > %(s)s AND x.opened_at <= %(s)s)
+               ORDER BY greatest(x.opened_at, x.cleared_at) LIMIT 20""",
+            {"o": org_id, "s": since},
+        ).fetchall()
+    return {"alerts": alerts, "incidents": incidents, "rooms": rooms}

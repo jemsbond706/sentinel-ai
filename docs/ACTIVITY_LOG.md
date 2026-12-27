@@ -20,24 +20,20 @@ page (`/[locale]/logs`, all modes) shows it live, refreshing every 3 seconds.
 credentials. `details` accepts only short scalar values, and keys that look sensitive (`pass`, `token`,
 `key`, `secret`, `credential`, `question`, `answer`, `text`, `body`) are dropped before writing.
 
-## Deleting the log
+## Clearing the log
 
-- **From the UI**: an administrator ticks the confirmation and presses **Delete log**. The file and its
-  rotated copy are removed, so every entry disappears from the page.
-- **From disk**: `docker compose --env-file .env -f infra/docker/compose.yaml exec api sh -c 'rm /var/log/sentinel/*.jsonl*'`.
-  The page shows "There is no log file" within 3 seconds.
-
-The next event creates a new file. Who deleted the log, when, and how many bytes is recorded in the
-PostgreSQL table `activity_log_resets`, so deleting the file cannot hide that it was deleted. The
-security audit tables (inventory, discovery, collector, AI) are not affected.
+An administrator ticks the confirmation and presses **Clear log**. The entries leave the page but are not deleted: the
+file is set aside as `<org_id>.<time>.archive.jsonl`, and `GET /activity?archived=true` still reads it. The new file
+starts with who cleared the log, and PostgreSQL keeps the same in `activity_log_resets`, which the API can add to but
+not change.
 
 ## Limits and behaviour
 
-- The log rotates at `ACTIVITY_LOG_MAX_MB` (default 20 MB, range 1–500). One older copy (`.jsonl.1`) is kept.
+- The log rotates at `ACTIVITY_LOG_MAX_MB` (default 20 MB, range 1–500). A full file is set aside the same way. The newest `ACTIVITY_LOG_ARCHIVES` (default 50) archives are kept.
 - Writes take an exclusive `flock`, so the API and the collector never interleave lines.
 - A failed write (full disk, missing volume) is reported in the container log and never fails the request.
 - Reading tails the file from the end; filters scan the last 5,000 lines.
-- Viewers can read; only administrators can delete. Each organization sees only its own file.
+- Viewers can read; only administrators can clear. Each organization sees only its own file.
 - Messages are stored in English. The UI translates levels and areas, not message text.
 
 ## API
