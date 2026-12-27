@@ -75,6 +75,7 @@ jobs:
           POSTGRES_USER: nazar_api
           POSTGRES_PASSWORD: ci-only-api-0123456789abcdef
           NAZAR_API_PASSWORD: ci-only-api-0123456789abcdef
+          POSTGRES_POOL: "20"
           POSTGRES_OWNER_USER: sentinel
           POSTGRES_OWNER_PASSWORD: ci-only
           REDIS_URL: redis://127.0.0.1:6379/0

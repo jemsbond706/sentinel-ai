@@ -133,11 +133,12 @@ class Accounts(Base):
 
     def test_every_page_of_a_member_is_answered_inside_the_wall(self):
         """Also what runs in helper threads. Before the member is known the request may look up who asks."""
-        real, told = psycopg.connect, []
+        # Asked where both ways meet: a kept connection and a new one.
+        real, told = storage._connect, []
 
-        def connect(**k):
-            told.append(k["options"].split("nazar.org=")[1])
-            return real(**k)
+        def connect(org):
+            told.append(org)
+            return real(org)
 
         identity = ("/auth", "/platform", "/health", "/preferences")
         checked = 0
@@ -146,7 +147,7 @@ class Accounts(Base):
             if "GET" not in getattr(route, "methods", ()) or "{" in path or path.startswith(identity):  # fmt: skip
                 continue
             told.clear()
-            with mock.patch.object(storage.psycopg, "connect", connect):
+            with mock.patch.object(storage, "_connect", connect):
                 status = self.client.get(path, headers=self.admin["h"], params={"q": "bukhara"}).status_code  # fmt: skip
             if status == 200 and "*" in told and len(told) > 2:
                 first = next((i for i, t in enumerate(told) if t != "*"), None)

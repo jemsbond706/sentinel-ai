@@ -320,8 +320,16 @@ def nut(t, options, points):
     out = {}
     for key, p in points.items():
         value = got.get((p["ups"], p["var"]))
-        if value is not None:
-            out[key] = int(p["flag"] in value.split()) if p.get("flag") else value
+        if value is None:
+            continue
+        if flag := p.get("flag"):
+            words = set(value.split())
+            # "WAIT", or no word about the power at all: the driver has not asked the UPS yet. That is unknown, and
+            # answering 0 would show a UPS on battery as one in order.
+            if "WAIT" in words or not words & {"OL", "OB", "OFF", "BYPASS"}:
+                continue
+            value = int(flag in words)
+        out[key] = value
     return out
 
 

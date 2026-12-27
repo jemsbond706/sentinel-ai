@@ -143,7 +143,15 @@ class Nut(unittest.TestCase):
         cls.running = [subprocess.Popen([nut("dummy-ups"), "-F", "-a", "ups", *user], **quiet)]  # fmt: skip
         time.sleep(1)
         cls.running.append(subprocess.Popen([nut("upsd"), "-F", *user], **quiet))
-        time.sleep(2)
+        # Until the driver has read its file the daemon says "WAIT".
+        points = {"on": {"ups": "ups", "var": "ups.status", "flag": "OB"}, "load": {"ups": "ups", "var": "ups.load"}}  # fmt: skip
+        for _ in range(40):
+            time.sleep(0.5)
+            try:
+                if len(cls.read(cls, points)) == 2:
+                    break
+            except dc_protocols.SourceError:
+                continue
 
     @classmethod
     def tearDownClass(cls):
@@ -173,6 +181,33 @@ class Nut(unittest.TestCase):
         for bad in ({"ups": "a b", "var": "ups.load"}, {"ups": "ups", "var": "ups.load\nINSTCMD ups x"}):  # fmt: skip
             with self.assertRaises(ValueError):
                 dc_protocols.check_address("nut", bad)
+
+
+class NutStatus(unittest.TestCase):
+    def ask(self, status):
+        """A daemon that answers one `LIST VAR` with this status."""
+        import threading
+
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+
+        def answer():
+            line, _ = server.accept()
+            with line:
+                line.recv(200)
+                line.sendall(f'BEGIN LIST VAR ups\nVAR ups ups.status "{status}"\nEND LIST VAR ups\n'.encode())  # fmt: skip
+
+        threading.Thread(target=answer, daemon=True).start()
+        source = {"host": "127.0.0.1", "port": server.getsockname()[1], "protocol": "nut", "username": "", "tls": "off", "ca_cert": "", "timeout_seconds": 3, "options": {}}  # fmt: skip
+        points = {f: {"ups": "ups", "var": "ups.status", "flag": f} for f in ("OB", "RB")}  # fmt: skip
+        with mock.patch.dict("os.environ", {"DATASOURCE_ALLOWED_CIDRS": "127.0.0.0/8"}):
+            return {k: v.value for k, v in dc_protocols.read(source, "", points).items()}  # fmt: skip
+
+    def test_a_ups_that_was_not_asked_yet_is_unknown_and_not_in_order(self):
+        for status in ("WAIT", "", "ALARM"):
+            self.assertEqual(self.ask(status), {}, status)
+        self.assertEqual(self.ask("OL CHRG"), {"OB": 0, "RB": 0})
+        self.assertEqual(self.ask("ALARM OB LB RB"), {"OB": 1, "RB": 1})
 
 
 if __name__ == "__main__":
