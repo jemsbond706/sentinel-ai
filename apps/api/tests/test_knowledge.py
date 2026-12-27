@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sentinel_ai_gateway import ChatResult, MockProvider, ProviderError
 
-from sentinel_api import ai, knowledge, rag
+from sentinel_api import ai, ai_firewall, knowledge, rag
 from sentinel_api.inventory import Membership, membership
 from sentinel_api.main import app
 
@@ -143,6 +143,15 @@ class AskTests(unittest.TestCase):
         self.addCleanup(app.dependency_overrides.clear)
         self.client = self.enterContext(TestClient(app))
         self.enterContext(patch.object(knowledge, "connect_postgres", MagicMock()))
+        # The policy itself is tested in test_rc_security.py and, with the database, in test_rc_live.py.
+        self.enterContext(
+            patch.object(
+                ai_firewall.Guarded,
+                "_policy",
+                return_value={"mode": "block", "min_severity": "high"},
+            )
+        )
+        self.enterContext(patch.object(ai_firewall.Guarded, "_record"))
         self.enterContext(patch.object(knowledge, "limit_questions"))
         self.enterContext(patch.object(ai, "record_usage"))
         self.enterContext(
