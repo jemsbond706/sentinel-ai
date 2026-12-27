@@ -36,7 +36,7 @@ jobs:
         working-directory: apps/api
         run: |
           export NAZAR_REAL_SERVERS="$(cat "$RUNNER_TEMP/servers.json")"
-          python -m unittest -v tests.test_drivers_real
+          python -m tests.run_required tests.test_drivers_real
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
       - if: always()
@@ -70,7 +70,7 @@ jobs:
           docker exec ollama ollama pull "$MODEL" 2>&1 | tail -1
       - name: The assistant with the real model
         working-directory: apps/api
-        run: python -m unittest -v tests.test_model_real
+        run: python -m tests.run_required tests.test_model_real
         env:
           PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
           NAZAR_REAL_MODEL: http://127.0.0.1:11434
