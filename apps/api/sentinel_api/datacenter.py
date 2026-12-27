@@ -123,21 +123,32 @@ def store(
 ) -> str:
     """Keeps one reading under the time it was measured, and opens or closes its alarm.
 
-    Returns stored, duplicate, old (something newer is known) or stale (nothing newer is known, and this says nothing
-    about now: it is kept and shown with its time, but neither opens nor closes an alarm)."""
-    key = {"o": point["org_id"], "e": point["equipment_id"], "m": point["metric"], "v": value, "at": at, "g": origin}  # fmt: skip
+    Returns stored, duplicate, old (the current reading is retained) or stale (kept and shown
+    with its time, but says nothing about now and neither opens nor closes an alarm)."""
+    is_fresh = fresh(
+        {"at": at, "interval_seconds": point.get("interval_seconds")}, now()
+    )
+    key = {"o": point["org_id"], "e": point["equipment_id"], "m": point["metric"], "v": value, "at": at, "g": origin, "fresh": is_fresh}  # fmt: skip
     # The same measurement read again is not a new one. A real reading takes the place of a simulated one of that moment.
     if not c.execute(
         """INSERT INTO dc_readings (org_id, equipment_id, metric, at, value, origin) VALUES (%(o)s, %(e)s, %(m)s, %(at)s, %(v)s, %(g)s)
            ON CONFLICT (org_id, equipment_id, metric, at) DO UPDATE SET value = EXCLUDED.value, origin = EXCLUDED.origin, received_at = now()
              WHERE EXCLUDED.origin = 'production' AND dc_readings.origin <> 'production'""", key).rowcount:  # fmt: skip
         return "duplicate"
-    if not c.execute("UPDATE dc_points SET value = %(v)s, at = %(at)s, origin = %(g)s, received_at = now() WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND (at IS NULL OR at < %(at)s OR origin IS DISTINCT FROM %(g)s)", key).rowcount:  # fmt: skip
+    # A fresh change of origin is allowed even if its reading is a little older.
+    # A stale reading from another origin belongs to history, not the current point.
+    if not c.execute(
+        """UPDATE dc_points SET value = %(v)s, at = %(at)s, origin = %(g)s, received_at = now()
+           WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s
+             AND (at IS NULL OR (origin IS NOT DISTINCT FROM %(g)s AND at < %(at)s)
+                  OR (%(fresh)s AND origin IS DISTINCT FROM %(g)s))""",
+        key,
+    ).rowcount:
         return "old"  # kept in the history; it says nothing about now
-    # A real reading neither worsens nor closes the alarm of a simulator, and the other way round.
-    c.execute("UPDATE dc_alarms SET cleared_at = greatest(now(), opened_at) WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND cleared_at IS NULL AND origin <> %(g)s", key)  # fmt: skip
-    if not fresh({"at": at, "interval_seconds": point.get("interval_seconds")}, now()):  # fmt: skip
+    if not is_fresh:
         return "stale"
+    # Retire an alarm of the previous origin only on a fresh transition, not on silence.
+    c.execute("UPDATE dc_alarms SET cleared_at = greatest(now(), opened_at) WHERE org_id = %(o)s AND equipment_id = %(e)s AND metric = %(m)s AND cleared_at IS NULL AND origin <> %(g)s", key)  # fmt: skip
     now_is = level(point, value)
     if now_is:
         c.execute(
