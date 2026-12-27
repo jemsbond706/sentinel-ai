@@ -272,3 +272,37 @@ test("alerts: fixed block, page number, total, full screen, view all", { skip },
   await page.locator(".nz-table tbody tr").first().waitFor();
   await context.close();
 });
+
+test("handover shows the snapshot period, unresolved outages, and historical acceptance", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/blue");
+  const counts = { events: 3, alerts: 1, incidents_opened: 1, incidents_resolved: 0 };
+  const facts = (name, acknowledged) => ({
+    counts,
+    incidents: [{ id: "00000000-0000-4000-8000-000000000901", seq: 1, title: "Synthetic shift incident", severity: "high", status: "investigating", assignee: null }],
+    alerts: [{ id: "00000000-0000-4000-8000-000000000902", device_name: name, opened_at: "2026-12-25T18:00:00+05:00", acknowledged }],
+  });
+  const reply = {
+    handovers: [{ id: "00000000-0000-4000-8000-000000000903", seq: 7, starts_at: "2026-12-25T16:00:00Z", ends_at: "2026-12-25T20:00:00Z", facts: facts("Synthetic historical outage", true), note: "Synthetic note", accepted_at: "2026-12-25T20:01:00Z", giver: "Fixture giver", taker: "Fixture taker", mine: false }],
+    current: { starts_at: "2026-12-25T20:00:00Z", ends_at: "2026-12-26T01:00:00Z", facts: facts("Synthetic current outage", false) },
+    can_edit: false, can_view_monitoring: true,
+  };
+  await page.route("**/api/nz/handovers", (route) => route.fulfill({ json: reply }));
+  await page.goto(`${web}/uz/handover?ws=blue`);
+  await page.getByText("Synthetic current outage", { exact: true }).waitFor();
+  await page.getByText("Tekshirilmoqda", { exact: true }).waitFor();
+  await page.getByText("Hali ko‘rilmagan", { exact: true }).waitFor();
+  await page.getByText("2026-12-26 01:00:00 UTC", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /2026-12-25 16:00:00 UTC/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Synthetic historical outage", { exact: true }).waitFor();
+  await dialog.getByText("2026-12-25 20:01:00 UTC", { exact: true }).waitFor();
+  await dialog.getByText("Ko‘rilgan", { exact: true }).waitFor();
+  await dialog.getByText("Synthetic note", { exact: true }).waitFor();
+  // Even a synthetic response containing the old fields must not present them as visible without permission.
+  reply.can_view_monitoring = false;
+  await page.reload();
+  await page.getByText("Monitoring tafsilotlari bu rolga ko‘rsatilmaydi.", { exact: true }).waitFor();
+  assert.equal(await page.getByText("Synthetic current outage", { exact: true }).count(), 0);
+  assert.deepEqual(problems, []);
+  await context.close();
+});

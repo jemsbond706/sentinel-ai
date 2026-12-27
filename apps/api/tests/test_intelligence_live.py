@@ -294,6 +294,33 @@ class Intelligence(unittest.TestCase):
         self.call(self.people["soc_l2"], "POST", f"/handovers/{made}/accept", expect=204)  # fmt: skip
         self.assertGreaterEqual(self.get("/handovers")["handovers"][0]["facts"]["counts"]["events"], 60)  # fmt: skip
 
+    def test_shift_monitoring_detail_flag_preserves_existing_redaction(self):
+        alert = uuid4()
+        made = None
+        try:
+            with connect_postgres() as c:
+                c.execute("INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at) VALUES (%s, %s, %s, %s, now() - interval '1 minute')", (self.org, alert, self.fw, "Synthetic shift outage"))  # fmt: skip
+            start = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+            made = self.call(self.admin, "POST", "/handovers", {"starts_at": start, "note": "fixture"}, 201).json()["id"]  # fmt: skip
+            full = self.get("/handovers")
+            self.assertTrue(full["can_view_monitoring"])
+            for facts in (full["current"]["facts"], next(h["facts"] for h in full["handovers"] if h["id"] == made)):  # fmt: skip
+                row = next(a for a in facts["alerts"] if a["id"] == str(alert))
+                self.assertEqual(row["device_name"], "Synthetic shift outage")
+                self.assertFalse(row["acknowledged"])
+            restricted = self.get("/handovers", self.people["forensics"])
+            self.assertFalse(restricted["can_view_monitoring"])
+            self.assertEqual(restricted["current"]["facts"]["alerts"], [])
+            history = next(h for h in restricted["handovers"] if h["id"] == made)
+            self.assertEqual(history["facts"]["alerts"], [])
+            self.assertTrue(self.get("/handovers", self.people["viewer"])["can_view_monitoring"])  # fmt: skip
+            self.assertFalse(self.get("/handovers", self.people["viewer"])["can_edit"])
+        finally:
+            with connect_postgres() as c:
+                if made:
+                    c.execute("DELETE FROM shift_handovers WHERE org_id = %s AND id = %s", (self.org, made))  # fmt: skip
+                c.execute("DELETE FROM monitoring_alerts WHERE org_id = %s AND id = %s", (self.org, alert))  # fmt: skip
+
     def test_calendar_and_lessons(self):
         item = self.call(self.admin, "POST", "/calendar", {"kind": "certificate", "title": "TLS", "due_on": datetime.now(UTC).date().isoformat()}, 201).json()["id"]  # fmt: skip
         self.assertIn("due_soon", [a["code"] for a in self.get("/insight/advice")["advice"]])  # fmt: skip
