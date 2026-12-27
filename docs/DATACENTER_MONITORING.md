@@ -49,3 +49,11 @@ Tartibi:
 - PUE = butun bino quvvati / IT quvvati. Ikkalasi ham yangi bo‘lmasa, hisoblanmaydi.
 - Elektr va sovutish mavjudligi: ma’lumot kam bo‘lsa, “O‘lchov hali kam”.
 - Prognoz: eski ma’lumotda sinaladi. “O‘zgarmaydi” degan taxmindan yaxshi chiqmasa, sana berilmaydi.
+
+## QA changelog: 047 migratsiyasi, 2026-12-26
+
+- Oldingi Zabbix va InfluxDB o‘lchovlari bilan ochilgan alarm ham `unknown` sifatida tasniflanadi; uning dalili va alert guruhi real KPIga qo‘shilmaydi.
+- 047 qoralama migratsiyasi avval ishlagan bo‘lsa, ochilish vaqtidagi ishonchsiz tarixiy o‘lchov (`received_at IS NULL`) hali saqlangan alarm tuzatiladi. Bog‘liq alert a’zosi va guruhi ham tuzatiladi. Yangi tasdiqlangan production o‘lchovlari o‘zgarmaydi; boshqa tashkilot yozuviga tegmaydi.
+- Dalil muddati tugab, tarixiy o‘lchov o‘chirilgan bo‘lsa, avvalgi alarmni avtomatik qayta tasniflash uchun asos yetarli emas. Avval eksport qilingan hisobot va tarixiy tergov versiyalari qayta yozilmaydi.
+- Regressiya: `tests.test_origin_live.Origin.test_legacy_origin_migration_keeps_untrusted_alarms_out_of_production` (046 shaklidagi vaqtinchalik sintetik jadvallar, oldingi 047 qoralamasi, ikki qayta ishga tushirish, Zabbix/InfluxDB/SNMP/simulyator va alohida tashkilot nazoratlari).
+- Mahalliy QA: SQLite'da DML mantiqi (PostgreSQL'ga xos sintaksis moslashtirilgan) eski xatoni takrorladi va tuzatish testidan o‘tdi. PostgreSQL regressiyasi va to‘liq CI alohida tasdiqlanishi kerak; haqiqiy qurilma sinovi bajarilmadi.
