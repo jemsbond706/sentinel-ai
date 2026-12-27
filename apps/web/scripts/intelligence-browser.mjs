@@ -168,6 +168,32 @@ test("a model's words appear only when it answered, and only under their own que
   await context.close();
 });
 
+test("dashboard drafts cannot be saved after an edit or a failed retry", { skip }, async () => {
+  const { page, context, problems } = await open("/uz/dashboards?ws=blue");
+  try {
+    let calls = 0;
+    await page.route("**/api/nz/insight/dashboard", (route) => {
+      calls += 1;
+      if (calls === 3) return route.fulfill({ status: 422, json: { detail: { code: "invalid" } } });
+      return route.fulfill({ json: {
+        name: "Synthetic " + calls, engine: "rules", model: null, ai_error: null,
+        layout: [{ id: "sample", title: "Test|Test|Test" }],
+      } });
+    });
+    await page.getByRole("button", { name: "Matndan tuzish" }).click();
+    const box = page.getByRole("dialog"), input = box.getByLabel("Nimani ko‘rmoqchisiz?");
+    const ask = box.getByRole("button", { name: "Tuzish", exact: true }), draft = box.getByTestId("draft");
+    await input.fill("First"); await ask.click(); await draft.waitFor();
+    await input.fill("Second");
+    assert.equal(await draft.count(), 0, "editing must remove the previous save action");
+    await ask.click(); await draft.waitFor();
+    assert.equal(await box.getByLabel("Nomi").inputValue(), "Synthetic 2");
+    await ask.click(); await box.getByRole("alert").waitFor();
+    assert.equal(await draft.count(), 0, "a failed retry must not restore the last proposal");
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
 test("a dashboard from a description: proposed, trimmed by the person, saved", { skip }, async () => {
   const { page, context, problems } = await open("/uz/dashboards?ws=blue");
   await page.getByRole("button", { name: "Matndan tuzish" }).click(); const box = page.getByRole("dialog");
