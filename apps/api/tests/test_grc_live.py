@@ -483,12 +483,14 @@ class ControlAssessment(unittest.TestCase):
         self.assertIn("deviation(s) were found", report["limits"])
         self.assertNotIn("{", " ".join(report.values()))
         for lang in ("uz", "ru"):
-            self.assertNotIn(
-                "{",
-                self.call(
-                    self.admin, "GET", f"{BASE}/report?lang={lang}", expect=200
-                ).text,
-            )
+            told = self.get(f"/report?lang={lang}")
+            lines = [
+                line for s in told["sections"] for line in [s["title"], *s["lines"]]
+            ]
+            self.assertTrue(lines)
+            for line in lines:
+                # A placeholder left unfilled would show as a brace in the sentence itself.
+                self.assertNotRegex(line, r"[{}]", lang)
 
         # ----- agents C01-C12 read the same records
         for key in sorted(k for k in agent_handlers.HANDLERS if k.startswith("C")):
