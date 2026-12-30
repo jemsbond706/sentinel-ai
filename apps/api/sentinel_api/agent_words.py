@@ -239,6 +239,8 @@ W: dict[str, tuple[str, str, str]] = {
     "reason.never_seen": ("Sozlangan, lekin hali ma'lumot kelmagan", "Настроен, но данные ещё не поступали", "Configured, but no data has arrived yet"),
     "reason.silent": ("Uzoq vaqtdan beri ma'lumot kelmayapti", "Данные давно не поступают", "No data has arrived for a long time"),
     "reason.stale": ("Oxirgi ma'lumot eskirgan", "Последние данные устарели", "The newest data is stale"),
+    "reason.all_failing": ("Barcha manbalar xato bermoqda", "Все источники работают с ошибками", "Every one of its sources is failing"),
+    "reason.all_disabled": ("Sozlangan, lekin hammasi o'chirib qo'yilgan", "Настроен, но все источники выключены", "Set up, but every source is switched off"),
     "reason.some_failing": ("Ba'zi manbalar xato bermoqda", "Часть источников работает с ошибками", "Some of its sources are failing"),
     "reason.adapter_not_built": ("Bu tizim uchun adapter hali yozilmagan", "Адаптер для этой системы ещё не написан", "The adapter for this system is not built yet"),
     # ----- the policy gate

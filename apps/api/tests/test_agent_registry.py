@@ -155,7 +155,7 @@ class Words(unittest.TestCase):
 
     def test_states_and_refusals_have_words(self):
         codes = {"ok", "handler_not_built", "disabled", "stopped", "connector_missing", "connector_silent", "connector_stale", "last_run_failed", "no_access",
-                 "not_configured", "never_seen", "silent", "stale", "some_failing", "adapter_not_built"}  # fmt: skip
+                 "not_configured", "never_seen", "silent", "stale", "some_failing", "adapter_not_built", "all_failing", "all_disabled"}  # fmt: skip
         self.assertEqual(
             sorted(c for c in codes if f"reason.{c}" not in agent_words.W), []
         )

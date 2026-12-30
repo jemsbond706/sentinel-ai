@@ -10,9 +10,10 @@ The *runtime* state of a connector is computed per organization by `agent_connec
 |---|---|
 | `NOT_CONFIGURED` | Nothing is set up in this organization. The default for every new organization. |
 | `CONNECTED` | Set up, and data arrived inside the freshness window. |
-| `DEGRADED` | Set up, but the last data is older than the window or recent attempts failed. |
-| `ERROR` | Set up and failing. |
-| `DISABLED` | Switched off by the organization. |
+| `DEGRADED` | Data arrives, but some of its instances are failing. |
+| `STALE` | Set up, but data stopped arriving (older than the freshness window) or never arrived. |
+| `ERROR` | Every switched-on instance is failing. |
+| `DISABLED` | Set up, but every instance is switched off by the organization. |
 | `UNSUPPORTED` | The catalogue names it, but no adapter exists yet. Always the state of a *planned* connector. |
 
 No connector is shown as connected because a name exists: without a credential, an address or arriving data the state is `NOT_CONFIGURED`.
@@ -58,12 +59,12 @@ No real device was asked while building this; `verification` below is `contract_
 | `netflow` | NetFlow / IPFIX / sFlow | ndr | P0 | planned | none | — | B05, B12, S03, A08 |
 | `opencti` | OpenCTI | threat_intel | P0 | planned | none | — | — |
 | `panos_api` | Palo Alto PAN-OS / Panorama API | ngfw | P0 | planned | none | — | — |
-| `prometheus` | Prometheus node metrics for agents | monitoring | P0 | planned | none | — | S05 |
+| `prometheus` | Prometheus node metrics stored for agents (live queries already work under data_sources) | monitoring | P0 | planned | none | — | S05 |
 | `san_array` | Storage and SAN (Lenovo DB610S, array API) | storage | P0 | planned | none | — | S07 |
 | `sophos_api` | Sophos Firewall API | ngfw | P0 | planned | none | — | — |
 | `vcenter` | VMware ESXi / vCenter, read only | virtualization | P0 | planned | none | — | S06 |
 | `windows_events` | Windows Event Forwarding and Sysmon | edr | P0 | planned | none | — | B07 |
-| `zabbix` | Zabbix 7.2 API | monitoring | P0 | planned | none | — | — |
+| `zabbix` | Zabbix 7.2 API stored for agents (readers already work under datacenter and data_sources) | monitoring | P0 | planned | none | — | — |
 | `cctv_onvif` | CCTV / NVR health over ONVIF | datacenter | P1 | planned | none | — | S13 |
 | `cloud_siem` | Sentinel, QRadar, Elastic Security, Cortex, CrowdStrike and other P1 platforms | siem | P1 | planned | none | — | — |
 | `dlp_gateway` | DLP gateway | data | P1 | planned | none | — | B12 |

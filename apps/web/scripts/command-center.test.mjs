@@ -61,7 +61,7 @@ test("links and addresses: own pages need no word, borrowed pages say where they
 test("states have a tone, and what does not work is never green", () => {
   assert.deepEqual(L.HEALTH.map(L.healthTone), ["good", "warn", "bad", "", ""]);
   assert.deepEqual(L.IMPLEMENTATION.map(L.implementationTone), ["", "info", "info", "good"]);
-  assert.deepEqual(L.CONNECTOR_STATES.map(L.connectorTone), ["", "good", "warn", "bad", "bad", ""]);
+  assert.deepEqual(L.CONNECTOR_STATES.map(L.connectorTone), ["", "good", "warn", "warn", "bad", "", ""]);
   assert.deepEqual(L.PLAN_STATES.map(L.planTone), ["warn", "good", "bad", "", "bad"]);
   assert.deepEqual(L.TASK_STATES.map(L.taskTone), ["info", "info", "warn", "warn", "warn", "good", "bad", "bad", "", "", "bad"]);
   assert.deepEqual(["ok", "warn", "bad", "info", "other"].map(L.levelTone), ["good", "warn", "bad", "info", ""]);
@@ -95,7 +95,7 @@ test("a filter survives the address, and an address cannot smuggle an unknown va
   assert.equal(L.writeAgentFilter(L.readAgentFilter(ask(""))), "");
   assert.deepEqual(L.readAgentFilter(ask("group=admin&health=ready&implementation=DONE&connector=<script>&view=grid&dense=yes&q=" + "x".repeat(200))),
     { q: "x".repeat(80), group: "", health: "", implementation: "", connector: "", view: "cards", dense: false });
-  const c = { q: "fw", category: "Network", status: "AUTH_FAILED", priority: "P0" };
+  const c = { q: "fw", category: "Network", status: "ERROR", priority: "P0" };
   assert.deepEqual(L.readConnectorFilter(ask(L.writeConnectorFilter(c))), c);
   assert.deepEqual(L.readConnectorFilter(ask("status=UP&priority=P9&category=%3Cb%3E")), { q: "", category: "", status: "", priority: "" });
   assert.deepEqual(L.readTaskFilter(ask("agent=B01&state=FAILED")), { agent: "B01", state: "FAILED" });

@@ -9,7 +9,7 @@ export const HEALTH = ["READY", "DEGRADED", "OFFLINE", "NOT_CONFIGURED", "DISABL
 export const IMPLEMENTATION = ["PLANNED", "IMPLEMENTED", "CONTRACT_TESTED", "LIVE_VERIFIED"] as const;
 export const TASK_STATES = ["QUEUED", "RUNNING", "WAITING_INPUT", "WAITING_APPROVAL", "RETRYING", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELED", "SKIPPED", "BLOCKED"] as const;
 export const TRIGGERS = ["manual", "scheduled", "event"] as const;
-export const CONNECTOR_STATES = ["NOT_CONFIGURED", "CONNECTED", "DEGRADED", "OFFLINE", "AUTH_FAILED", "UNSUPPORTED"] as const;
+export const CONNECTOR_STATES = ["NOT_CONFIGURED", "CONNECTED", "DEGRADED", "STALE", "ERROR", "UNSUPPORTED", "DISABLED"] as const;
 export const PRIORITIES = ["P0", "P1", "P2"] as const;
 export const VERIFICATION = ["none", "contract_tested", "live_verified"] as const;
 export const PLAN_STATES = ["WAITING_APPROVAL", "APPROVED", "REJECTED", "EXPIRED", "DENIED"] as const;
@@ -25,7 +25,7 @@ const pick = (map: Record<string, Tone>) => (value: string | null | undefined): 
 export const healthTone = pick({ READY: "good", DEGRADED: "warn", OFFLINE: "bad" });
 export const implementationTone = pick({ LIVE_VERIFIED: "good", CONTRACT_TESTED: "info", IMPLEMENTED: "info" });
 export const taskTone = pick({ SUCCEEDED: "good", FAILED: "bad", TIMED_OUT: "bad", BLOCKED: "bad", RUNNING: "info", QUEUED: "info", WAITING_INPUT: "warn", WAITING_APPROVAL: "warn", RETRYING: "warn" });
-export const connectorTone = pick({ CONNECTED: "good", DEGRADED: "warn", OFFLINE: "bad", AUTH_FAILED: "bad" });
+export const connectorTone = pick({ CONNECTED: "good", DEGRADED: "warn", STALE: "warn", ERROR: "bad" });
 export const planTone = pick({ WAITING_APPROVAL: "warn", APPROVED: "good", REJECTED: "bad", DENIED: "bad" });
 export const severityTone = pick({ critical: "bad", high: "bad", medium: "warn", low: "info", information: "info" });
 export const levelTone = pick({ ok: "good", warn: "warn", bad: "bad", info: "info" });

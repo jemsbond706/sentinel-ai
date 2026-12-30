@@ -855,9 +855,7 @@ def judge_g03(d, start, end) -> dict:
     ref = lambda k: R("connector", k, CONNECTORS[k][0])  # noqa: E731
     live = [k for k, v in built.items() if v["status"] == "CONNECTED"]
     weak = [
-        k
-        for k, v in built.items()
-        if v["status"] in ("DEGRADED", "OFFLINE", "AUTH_FAILED")
+        k for k, v in built.items() if v["status"] in ("DEGRADED", "STALE", "ERROR")
     ]
     facts = [
         L(

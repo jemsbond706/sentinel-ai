@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Command Center connectors now take exactly seven states: `NOT_CONFIGURED`, `CONNECTED`, `DEGRADED`, `STALE`, `ERROR`,
+  `UNSUPPORTED`, `DISABLED` (`OFFLINE` and the never-produced `AUTH_FAILED` are gone). A source whose data stopped is
+  `STALE`, one whose every instance fails is `ERROR`, one switched off is `DISABLED` instead of looking never set up.
 - Command Center: 28 more agents have handlers (66 of 92 built, 26 planned, none verified on a real source):
   B04, B05, B07, B16–B19, B21, B24, B26–B28, S02, S08–S10, S14, R03, R04, R10, R12, A01, A02, A06, A09, G07, G09, G10.
   All read-only over records Nazar already stores; each of the 26 left planned has its missing data source named in

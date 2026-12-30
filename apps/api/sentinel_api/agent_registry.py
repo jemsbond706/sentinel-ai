@@ -29,9 +29,10 @@ CONNECTOR_STATES = (
     "NOT_CONFIGURED",
     "CONNECTED",
     "DEGRADED",
-    "OFFLINE",
-    "AUTH_FAILED",
+    "STALE",
+    "ERROR",
     "UNSUPPORTED",
+    "DISABLED",
 )
 
 # key -> (name, category, priority, adapter, page in Nazar where it is set up, how it was proven)
@@ -76,8 +77,8 @@ CONNECTORS: dict[str, tuple[str, str, str, str, str | None, str]] = {
     "netflow": ("NetFlow / IPFIX / sFlow", "ndr", "P0", "planned", None, "none"),
     "windows_events": ("Windows Event Forwarding and Sysmon", "edr", "P0", "planned", None, "none"),
     "identity_events": ("AD / LDAP / SSO sign-in events", "identity", "P0", "planned", None, "none"),
-    "prometheus": ("Prometheus node metrics for agents", "monitoring", "P0", "planned", None, "none"),
-    "zabbix": ("Zabbix 7.2 API", "monitoring", "P0", "planned", None, "none"),
+    "prometheus": ("Prometheus node metrics stored for agents (live queries already work under data_sources)", "monitoring", "P0", "planned", None, "none"),
+    "zabbix": ("Zabbix 7.2 API stored for agents (readers already work under datacenter and data_sources)", "monitoring", "P0", "planned", None, "none"),
     "vcenter": ("VMware ESXi / vCenter, read only", "virtualization", "P0", "planned", None, "none"),
     "san_array": ("Storage and SAN (Lenovo DB610S, array API)", "storage", "P0", "planned", None, "none"),
     "backup_jobs": ("Backup job and restore reports", "backup", "P0", "planned", None, "none"),

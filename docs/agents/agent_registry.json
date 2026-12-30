@@ -4158,7 +4158,7 @@
     },
     {
       "key": "prometheus",
-      "name": "Prometheus node metrics for agents",
+      "name": "Prometheus node metrics stored for agents (live queries already work under data_sources)",
       "category": "monitoring",
       "priority": "P0",
       "adapter": "planned",
@@ -4167,7 +4167,7 @@
     },
     {
       "key": "zabbix",
-      "name": "Zabbix 7.2 API",
+      "name": "Zabbix 7.2 API stored for agents (readers already work under datacenter and data_sources)",
       "category": "monitoring",
       "priority": "P0",
       "adapter": "planned",

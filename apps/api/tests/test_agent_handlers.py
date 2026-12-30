@@ -613,7 +613,7 @@ class Command(Case):
         some = {
             **nothing,
             "syslog": {"status": "CONNECTED"},
-            "monitoring": {"status": "OFFLINE"},
+            "monitoring": {"status": "STALE"},
             "fortigate_rest": {"status": "UNSUPPORTED"},
         }
         found = self.judged("G03", {"connectors": some})
@@ -895,8 +895,8 @@ class Connectors(unittest.TestCase):
 
     def test_configured_is_not_connected(self):
         cases = {
-            (0, None): ("NOT_CONFIGURED", "not_configured"), (0, END): ("NOT_CONFIGURED", "not_configured"), (2, None): ("OFFLINE", "never_seen"),
-            (2, END - 2 * DAY): ("OFFLINE", "silent"), (2, END - HOUR): ("DEGRADED", "stale"), (2, END - MIN): ("CONNECTED", "ok"),
+            (0, None): ("NOT_CONFIGURED", "not_configured"), (0, END): ("NOT_CONFIGURED", "not_configured"), (2, None): ("STALE", "never_seen"),
+            (2, END - 2 * DAY): ("STALE", "silent"), (2, END - HOUR): ("STALE", "stale"), (2, END - MIN): ("CONNECTED", "ok"),
         }  # fmt: skip
         for (configured, newest), expected in cases.items():
             self.assertEqual(
@@ -912,13 +912,35 @@ class Connectors(unittest.TestCase):
             ),
             ("DEGRADED", "some_failing"),
         )
+        # Every instance failing is an error whatever the age; all switched off is not "never set up".
+        self.assertEqual(agent_connectors.classify(2, END - MIN, END, self.FRESH, self.DEAD, failing=2), ("ERROR", "all_failing"))  # fmt: skip
+        self.assertEqual(agent_connectors.classify(0, None, END, self.FRESH, self.DEAD, disabled=3), ("DISABLED", "all_disabled"))  # fmt: skip
+        self.assertEqual(
+            agent_connectors.switched(0, 0, 0), ("NOT_CONFIGURED", "not_configured")
+        )
+        self.assertEqual(
+            agent_connectors.switched(0, 0, 1), ("DISABLED", "all_disabled")
+        )
+        self.assertEqual(
+            agent_connectors.switched(2, 1, 0), ("DEGRADED", "some_failing")
+        )
+        self.assertEqual(agent_connectors.switched(2, 2, 0), ("ERROR", "all_failing"))
+        self.assertEqual(agent_connectors.switched(2, 0, 5), ("CONNECTED", "ok"))
+
+    def test_every_state_a_connector_can_take_is_one_of_the_seven(self):
+        from sentinel_api.agent_registry import CONNECTOR_STATES
+
+        self.assertEqual(set(CONNECTOR_STATES), {"NOT_CONFIGURED", "CONNECTED", "DEGRADED", "STALE", "ERROR", "UNSUPPORTED", "DISABLED"})  # fmt: skip
+        made = {agent_connectors.classify(n, newest, END, self.FRESH, self.DEAD, failing, off)[0]
+                for n in (0, 2) for newest in (None, END - 2 * DAY, END - HOUR, END - MIN) for failing in (0, 1, 2) for off in (0, 1)}  # fmt: skip
+        self.assertEqual(made | {"UNSUPPORTED"}, set(CONNECTOR_STATES))
 
     def test_an_agent_is_ready_only_with_a_handler_and_arriving_data(self):
         agent, state = (
             AGENTS["B01"],
-            lambda status: {
-                "firewall_events": {"status": status},
-                "syslog": {"status": status},
+            lambda status, code="": {
+                "firewall_events": {"status": status, "code": code},
+                "syslog": {"status": status, "code": code},
             },
         )  # noqa: E731
         health = agent_connectors.health
@@ -938,9 +960,12 @@ class Connectors(unittest.TestCase):
             ("NOT_CONFIGURED", "connector_missing"),
         )
         self.assertEqual(
-            health(agent, True, {}, state("OFFLINE"), None),
+            health(agent, True, {}, state("STALE", "silent"), None),
             ("OFFLINE", "connector_silent"),
         )
+        self.assertEqual(health(agent, True, {}, state("ERROR", "all_failing"), None), ("OFFLINE", "connector_silent"))  # fmt: skip
+        self.assertEqual(health(agent, True, {}, state("STALE", "stale"), None), ("DEGRADED", "connector_stale"))  # fmt: skip
+        self.assertEqual(health(agent, True, {}, state("DISABLED", "all_disabled"), None), ("NOT_CONFIGURED", "connector_missing"))  # fmt: skip
         self.assertEqual(
             health(agent, True, {}, state("DEGRADED"), None),
             ("DEGRADED", "connector_stale"),
