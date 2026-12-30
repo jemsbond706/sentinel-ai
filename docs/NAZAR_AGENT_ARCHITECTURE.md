@@ -5,7 +5,7 @@ AI Center. The four existing directions, their routes, data and permissions are 
 92 functional agents with permanent IDs (80 in five groups plus the twelve GRC agents C01–C12), a task log, a rule-based Director briefing, a policy gate with two-person
 approval, an emergency stop and a hash-chained audit log.
 
-What it is **not** yet is said in [NAZAR_IMPLEMENTATION_PROGRESS](NAZAR_IMPLEMENTATION_PROGRESS.md): 38 of 92 agents
+What it is **not** yet is said in [NAZAR_IMPLEMENTATION_PROGRESS](NAZAR_IMPLEMENTATION_PROGRESS.md): 66 of 92 agents
 have handlers, nothing is executed on any device, and no language model writes any of the text.
 
 ## Parts

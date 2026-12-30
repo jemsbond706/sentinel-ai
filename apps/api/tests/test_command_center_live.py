@@ -65,9 +65,9 @@ class CommandCenter(unittest.TestCase):
             {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11, "grc": 12},
         )
         self.assertEqual(
-            found["counts"]["by_implementation"], {"CONTRACT_TESTED": 38, "PLANNED": 54}
+            found["counts"]["by_implementation"], {"CONTRACT_TESTED": 66, "PLANNED": 26}
         )
-        self.assertGreaterEqual(found["counts"]["by_health"]["NOT_CONFIGURED"], 54)
+        self.assertGreaterEqual(found["counts"]["by_health"]["NOT_CONFIGURED"], 26)
         self.assertEqual(found["control"]["stopped"], False)
         self.assertEqual(found["control"]["mode"], "observer")
         self.assertEqual(
@@ -589,11 +589,11 @@ class CommandCenter(unittest.TestCase):
         self.call(
             self.admin, "PUT", f"{BASE}/agents/B02", {"enabled": False}, expect=204
         )
-        self.assertEqual(command_center.round_(self.org), {"ran": 37, "due": 37})
+        self.assertEqual(command_center.round_(self.org), {"ran": 65, "due": 65})
         self.assertEqual(command_center.round_(self.org), {"ran": 0, "due": 0})
         with connect_postgres() as c:
             rows = c.execute("SELECT agent_id, state, trigger, requested_by, requester FROM cc_tasks WHERE org_id = %s", (self.org,)).fetchall()  # fmt: skip
-        self.assertEqual(len(rows), 37)
+        self.assertEqual(len(rows), 65)
         self.assertEqual(
             {(r[1], r[2], r[3], r[4]) for r in rows},
             {("SUCCEEDED", "scheduled", None, "Nazar")},

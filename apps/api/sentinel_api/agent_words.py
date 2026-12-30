@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from . import grc_words
+from . import agent_words_ai, agent_words_blue, agent_words_ops, grc_words
 
 LANGS = ("uz", "ru", "en")
 STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})")
@@ -384,3 +384,7 @@ def output(found: dict | None, lang: str) -> dict | None:
 
 W.update(grc_words.GRC)
 PAGES.update(grc_words.PAGES)
+for _more in (agent_words_blue, agent_words_ops, agent_words_ai):
+    assert not set(_more.W) & set(W), "one code, two wordings"
+    W.update(_more.W)
+    PAGES.update(_more.PAGES)

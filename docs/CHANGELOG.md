@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Command Center: 28 more agents have handlers (66 of 92 built, 26 planned, none verified on a real source):
+  B04, B05, B07, B16–B19, B21, B24, B26–B28, S02, S08–S10, S14, R03, R04, R10, R12, A01, A02, A06, A09, G07, G09, G10.
+  All read-only over records Nazar already stores; each of the 26 left planned has its missing data source named in
+  [NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md). Evidence references to a device now open its passport.
 - Attached SOCs and continuous control assessment inside the Command Center (`/command-center/grc`, migration 052):
   the catalogue grows from 80 to **92 agents** with twelve GRC agents C01–C12, all with handlers (38 built, 54 planned,
   none verified on a real source). Registry of SOCs, sites and zones; versioned control profiles approved by a second

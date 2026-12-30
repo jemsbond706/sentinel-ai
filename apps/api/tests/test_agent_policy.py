@@ -132,7 +132,7 @@ class Running(unittest.TestCase):
 
     def test_a_planned_agent_never_runs(self):
         planned = [a for a in AGENTS.values() if a["implementation"] == "PLANNED"]
-        self.assertEqual(len(planned), 54)
+        self.assertEqual(len(planned), 26)
         for agent in planned:
             self.assertEqual(
                 policy.may_run(agent, True, {}, self.everything), "handler_not_built"

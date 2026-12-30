@@ -1100,3 +1100,10 @@ from . import grc_agents  # noqa: E402
 
 HANDLERS.update(grc_agents.HANDLERS)
 BRIEFING = (*BRIEFING, *grc_agents.BRIEFING)
+
+# The second batch of handlers, by direction; each module uses the helpers above, so they are taken in last too.
+from . import agent_handlers_ai, agent_handlers_blue, agent_handlers_ops  # noqa: E402
+
+for _more in (agent_handlers_blue, agent_handlers_ops, agent_handlers_ai):
+    assert not set(_more.HANDLERS) & set(HANDLERS), "an agent has two handlers"
+    HANDLERS.update(_more.HANDLERS)

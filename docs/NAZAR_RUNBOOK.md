@@ -42,7 +42,7 @@ module added by an administrator.
 
 | Sign | Cause | Action |
 |---|---|---|
-| Agent `NOT_CONFIGURED`, reason "not built" | It is one of the 54 planned agents (all C agents are built) | None; see the coverage document |
+| Agent `NOT_CONFIGURED`, reason "not built" | It is one of the 26 planned agents; the coverage document names the missing source | None; see the coverage document |
 | Agent `NOT_CONFIGURED`, reason names a connector | The source has never delivered data | Connect the source |
 | Agent `DEGRADED` | The source's last data is old, or the last run failed | Check the source, open the last task |
 | Run answers `409 stopped` | Emergency stop is on | Administrator resumes |

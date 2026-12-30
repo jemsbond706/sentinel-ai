@@ -592,16 +592,16 @@ class Command(Case):
         }
         found = self.judged("G02", {"health": self.health(nothing)})
         self.assertEqual(found["facts"][0]["params"]["total"], 92)
-        self.assertEqual(found["facts"][0]["params"]["planned"], 54)
-        self.assertEqual(found["facts"][0]["params"]["built"], 38)
+        self.assertEqual(found["facts"][0]["params"]["planned"], 26)
+        self.assertEqual(found["facts"][0]["params"]["built"], 66)
         self.assertEqual(found["missing_data"], ["agents_without_data"])
-        # Agents that need no connector are ready; those that need one are not, and none of the 54 ever is.
+        # Agents that need no connector are ready; those that need one are not, and none of the 26 planned ever is.
         waiting = next(
             f for f in found["facts"] if f["code"] == "g02.waiting_for_connector"
         )
         self.assertIn("B01", {r["id"] for r in waiting["refs"]})
         self.assertNotIn("G04", {r["id"] for r in waiting["refs"]})
-        self.assertLess(found["facts"][0]["params"]["ready"], 26)
+        self.assertLess(found["facts"][0]["params"]["ready"], 66)
 
     def test_g03_nothing_connected_and_something_silent(self):
         nothing = {
@@ -923,7 +923,7 @@ class Connectors(unittest.TestCase):
         )  # noqa: E731
         health = agent_connectors.health
         self.assertEqual(
-            health(AGENTS["B04"], True, {}, state("CONNECTED"), None),
+            health(AGENTS["B08"], True, {}, state("CONNECTED"), None),
             ("NOT_CONFIGURED", "handler_not_built"),
         )
         self.assertEqual(

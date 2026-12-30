@@ -8,22 +8,24 @@ only named, and what was not done. Counts come from `agent_registry.py`.
 | | Count |
 |---|---|
 | Agents in the catalogue | 92 |
-| `CONTRACT_TESTED` (handler + unit tests + SQL run by the live suite on CI) | 38 |
-| `PLANNED` (ID and manifest only; cannot be started) | 54 |
+| `CONTRACT_TESTED` (handler + unit tests + SQL run by the live suite on CI) | 66 |
+| `PLANNED` (ID and manifest only; cannot be started) | 26 |
 | `LIVE_VERIFIED` (proven on a real customer source) | **0** |
 | Connectors in the catalogue | 57 |
 | — with an adapter in this repository (29 existed before this branch; `control_assessment` is Nazar's own engine) | 30 |
 | — planned, no adapter code (`UNSUPPORTED` at run time) | 27 |
 
 Built agents: B01, B02, B03, B06, B14, B25, B29, B30 · S01, S04, S11, S12, S15 · R01, R11 · A04, A05, A07 ·
-G01, G02, G03, G04, G05, G06, G08, G11 · C01–C12. Per-agent detail: [NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md).
+G01, G02, G03, G04, G05, G06, G08, G11 · C01–C12.
+Second batch (28): B04, B05, B07, B16, B17, B18, B19, B21, B24, B26, B27, B28 · S02, S08, S09, S10, S14 ·
+R03, R04, R10, R12 · A01, A02, A06, A09 · G07, G09, G10. Per-agent detail: [NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md).
 
 ## Done
 
 - Fifth direction in the picker and its own sidebar; the four existing directions are unchanged.
 - Agent catalogue with permanent IDs, three-language purposes, scopes, connectors, triggers and a machine-readable
   copy (`docs/agents/agent_registry.json`).
-- 38 read-only agents (26 over data Nazar already collects, 12 over the control assessment's own results), each answering in the fixed output contract with evidence
+- 66 read-only agents (54 over data Nazar already collects, 12 over the control assessment's own results), each answering in the fixed output contract with evidence
   references, in Uzbek, Russian and English.
 - Truthful implementation, health and connector statuses computed from real state.
 - Task log with state machine, events, idempotency key, cancel, a limit on concurrent runs and 30-day retention.
@@ -47,7 +49,7 @@ G01, G02, G03, G04, G05, G06, G08, G11 · C01–C12. Per-agent detail: [NAZAR_AG
 - **No real SOC is attached and no control was verified on a real site.** Units, profiles and results in tests are
   synthetic; the shipped baseline is marked DEMO and is not a regulatory profile. 18 of its 33 controls are manual.
 - **No certificate, audit opinion or legal conclusion** is produced, and no standard's text is stored.
-- **54 agents have no handler.** They are listed, marked `PLANNED` and refuse to run.
+- **26 agents have no handler**, each for a named missing data source ([NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md)). They are listed, marked `PLANNED` and refuse to run.
 - **No action is ever executed.** There is no executor for blocking, isolating, restarting or changing anything.
   Approved proposals stay `NOT_EXECUTED`.
 - **No language model is used** by the Command Center. The briefing and answers are rule-composed. The existing

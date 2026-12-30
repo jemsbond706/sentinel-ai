@@ -51,7 +51,7 @@ class Catalogue(unittest.TestCase):
             key for key, agent in AGENTS.items() if agent["implementation"] != "PLANNED"
         }
         self.assertEqual(built, set(agent_handlers.HANDLERS))
-        self.assertEqual(len(built), 38)
+        self.assertEqual(len(built), 66)
         # The twelve C agents are all built: each has a handler of its own and fixture tests.
         self.assertEqual(
             {key for key in built if key[0] == "C"}, {f"C{n:02d}" for n in range(1, 13)}
@@ -74,7 +74,13 @@ class Catalogue(unittest.TestCase):
     def test_every_built_agent_has_fixture_tests_of_its_own(self):
         tests = "".join(
             (HERE / name).read_text(encoding="utf-8")
-            for name in ("test_agent_handlers.py", "test_grc_agents.py")
+            for name in (
+                "test_agent_handlers.py",
+                "test_grc_agents.py",
+                "test_agent_handlers_blue.py",
+                "test_agent_handlers_ops.py",
+                "test_agent_handlers_ai.py",
+            )
         )
         for key in agent_handlers.HANDLERS:
             self.assertRegex(tests, rf"def test_(\w+_)?{key.lower()}_", key)
