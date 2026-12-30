@@ -82,10 +82,10 @@ class CommandCenter(unittest.TestCase):
         self.assertEqual(len(rows), 92)
         # No syslog source exists in this organization, so the agents that stand on one are not ready.
         self.assertEqual(
-            (rows["B03"]["health"], rows["B04"]["health"]),
+            (rows["B03"]["health"], rows["B08"]["health"]),
             ("NOT_CONFIGURED", "NOT_CONFIGURED"),
         )
-        self.assertIn("not built", rows["B04"]["reason"])
+        self.assertIn("not built", rows["B08"]["reason"])
         self.assertEqual(rows["S01"]["health"], "READY")
 
     def test_every_built_agent_answers_from_a_real_database(self):
@@ -163,7 +163,7 @@ class CommandCenter(unittest.TestCase):
 
     def test_a_planned_agent_and_a_bad_request_are_refused(self):
         self.assertEqual(
-            self.run_agent(self.admin, "B04", expect=409).json()["detail"]["code"],
+            self.run_agent(self.admin, "B08", expect=409).json()["detail"]["code"],
             "handler_not_built",
         )
         self.run_agent(self.admin, "B99", expect=404)
