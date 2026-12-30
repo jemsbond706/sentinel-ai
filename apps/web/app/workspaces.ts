@@ -98,7 +98,7 @@ export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; 
     groups: [
       { id: "scope", label: G.scope, items: [
         m("assessments", "activity", "Security Assessments", "/assessment", { nav: "assessment" }), m("engagements", "target", ["Pentest markazi", "Центр пентестов", "Pentest center"], "/pentest", { nav: "pentest" }),
-        m("planner", "bot", ["AI sinov rejasi", "План проверок AI", "AI test planner"], "/redteam-ai", { nav: "redteamAi" }), m("lab", "grid", ["Laboratoriya", "Лаборатория", "Lab"], "/lab", { nav: "lab" }), m("purplelab", "mesh", ["Purple Team laboratoriyasi", "Лаборатория Purple Team", "Purple Team Labs"], "/purple-lab", { module: "redteam" })] },
+        m("planner", "bot", ["AI sinov rejasi", "План проверок AI", "AI test planner"], "/redteam-ai", { nav: "redteamAi" }), m("aiassess", "shield", ["AI xavfsizlik ekspertizasi", "Оценка безопасности ИИ", "AI security assessment"], "/ai-redteam", { nav: "aiRedteam" }), m("lab", "grid", ["Laboratoriya", "Лаборатория", "Lab"], "/lab", { nav: "lab" }), m("purplelab", "mesh", ["Purple Team laboratoriyasi", "Лаборатория Purple Team", "Purple Team Labs"], "/purple-lab", { module: "redteam" })] },
       { id: "checks", label: G.checks, items: [
         m("assurance", "clipboard", ["Talablar va dalillar", "Требования и доказательства", "Requirements and evidence"], "/assurance", { module: "redteam" }), m("configaudit", "shield", "Configuration Audit", "/control-audit", { nav: "controlAudit" }), m("web", "globe", "Web Security Reports", "/webscan", { nav: "webscan" }), m("netreports", "network", "Network Security Reports", tpl("audits"), { module: "redteam" })] },
       { id: "fix", label: G.fix, items: [

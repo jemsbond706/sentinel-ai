@@ -8,6 +8,11 @@
 - The API keeps database connections open (`POSTGRES_POOL`, 20): 2.5 times the requests at 10,000 devices.
 - Web checks reach only the pinned address of the approved target and stop when the authorization ends.
 - `GET /activity/integrity` says whether the activity log is still what was written.
+- AI Security Assessment (Red Team of the AI): `/ai-redteam` probes an organization's own approved model for
+  prompt injection, system-prompt and data leakage and insecure output (OWASP LLM Top 10), a local stand-in for
+  garak / PyRIT. Benign canary probes, admin-only, rate limited and audited; the model is reached only through the
+  gateway and raw by design. New worker service (profile `ai-redteam`) and migration `051_ai_redteam.sql`. See
+  [AI_REDTEAM](AI_REDTEAM.md).
 
 - Dashboard builder clears the previous proposal on edits and retries. The request text stays fixed while generating or saving so the visible panels always belong to it.
 - File Intelligence, second step: script language and imports (Python, JavaScript, PowerShell, shell), obfuscation and

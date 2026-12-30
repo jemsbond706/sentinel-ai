@@ -38,6 +38,7 @@ from .control_audit import router as control_audit_router
 from .control_audit import upload_router as control_audit_upload_router
 from .defense import router as defense_router
 from .redteam_ai import router as redteam_ai_router
+from .ai_redteam import router as ai_redteam_router
 from .malware import router as malware_router
 from .malware import upload_router as malware_upload_router
 from .monitoring import router as monitoring_router
@@ -146,6 +147,7 @@ app.include_router(topology_router)
 app.include_router(pentest_import_router)
 app.include_router(ai_router)
 app.include_router(ai_defense_router)
+app.include_router(ai_redteam_router)
 app.include_router(knowledge_router)
 app.include_router(knowledge_upload_router)
 app.include_router(activity_router)

@@ -13,6 +13,13 @@
 
 | Pri | Ish | Holat |
 |---|---|---|
+| P2 | AI Security Assessment faqat shlyuz xizmat qiladigan modelni sinaydi. Tashqi AI aktivlarini (agent, MCP server, bulutli xizmat) sinash egress darvozasini talab qiladi — hozircha rad etiladi, "tekshirildi" deb da'vo qilinmaydi | NOT STARTED |
+| P2 | AI red team probalari `ai_usage` ga yozilmaydi (xom model chaqiruvlari), shuning uchun AI xarajat hisobi bu chaqiruvlarni kam ko'rsatadi | Ma'lum chegara |
+| P2 | Red Team roli uchun AI xavfsizlik ekspertizasi UI'si ko'rinmaydi (AI Defense ko'rish huquqi yo'q). Bu rol matritsasi qarori — egasiga | Egasining qarori |
+| P2 | AI red team haqiqiy lokal modelda (qwen3:4b, qwen2.5:7b) hali uchirilmagan: GPU yo'q. Worker yo'li stub provayder bilan sinalgan | PENDING |
+
+| Pri | Ish | Holat |
+|---|---|---|
 | P1 | Mustaqil pentest | NOT STARTED |
 | P1 | Ikkinchi server. Bitta serverda High Availability **yo‘q**: server to‘xtasa, monitoring ham to‘xtaydi | NOT STARTED |
 | P2 | Ixtiyoriy SQL bajara olgan hujumchi `nazar.org` ni o‘zi o‘zgartira oladi: RLS xato so‘rovdan himoya qiladi, to‘liq buzilgan API’dan emas | Ma’lum chegara |
