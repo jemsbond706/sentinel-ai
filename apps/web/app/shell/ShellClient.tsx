@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { LanguageSwitch, NazarMark } from "../chrome";
-import { say, workspaceCookie, workspaceOf, workspaces, wsHref, type WorkspaceId } from "../workspaces";
+import { boardWorkspace, places, say, workspaceCookie, workspaceOf, wsHref, type PlaceId } from "../workspaces";
 import { activeItem, shellWords, Sidebar } from "./Sidebar";
 import { personalKey, WorkspaceContext } from "./workspace-context";
 import { worst, type SearchFailure } from "./search-state";
@@ -27,7 +27,7 @@ export type ShellMenu = { top: ShellNavItem[]; groups: ShellNavGroup[]; bottom: 
 export type ShellNotification = { reference?: string; id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
   scope: string;
-  menus: Partial<Record<WorkspaceId, ShellMenu>>; remembered: WorkspaceId | null;
+  menus: Partial<Record<PlaceId, ShellMenu>>; remembered: PlaceId | null;
   person: { name: string; role: string; position: string; organization: string; minutes: number | null; expires: string | null; branch: boolean; simulated: boolean } | null;
   locale: Locale; mode: Mode; theme: Theme;
   account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean; mfa_setup_required?: boolean } | null;
@@ -72,14 +72,16 @@ export function ShellClient(props: ShellProps) {
   const router = useRouter();
   // The workspace a person is in: the address decides, otherwise the last one used. Adjusted while rendering, so
   // no frame shows the menu of one workspace around a page of another.
-  const [last, setLast] = useState<WorkspaceId | null>(remembered);
+  const [last, setLast] = useState<PlaceId | null>(remembered);
   const located = workspaceOf(pathname, query.get("ws"), last);
   const choosing = pathname === `/${locale}` && query.get("view") !== "zones" && Boolean(account?.username) && Object.keys(menus).length > 0;
   const refused = located !== null && !menus[located];
-  const ws = located ?? (Object.keys(menus)[0] as WorkspaceId | undefined) ?? null;
+  const ws = located ?? (Object.keys(menus)[0] as PlaceId | undefined) ?? null;
   if (located && located !== last && !refused) setLast(located);
   const context = useMemo(() => ({ id: choosing ? null : ws, user: account?.username ?? "", simulated: Boolean(person?.simulated) }), [choosing, ws, account?.username, person?.simulated]);
   const menu = ws ? menus[ws] : undefined;
+  // The command center has no dashboards: its id never reaches the bell or the search of a dashboard workspace.
+  const board = boardWorkspace(ws);
   const [, startTransition] = useTransition();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -91,10 +93,10 @@ export function ShellClient(props: ShellProps) {
   // A signed-in person comes back to the dashboard they last had open in this workspace (used by the selection page).
   useEffect(() => {
     if (choosing || refused || !ws) return;
-    rememberPreference(workspaceCookie, ws);
+    if (ws !== "command") rememberPreference(workspaceCookie, ws); // the cookie names one of the four workspaces only
     const board = decodeURIComponent(pathname).match(/\/dashboards\/(tpl:[a-z-]+|[0-9a-f-]{36})$/);
     if (board) store.write(personalKey("last", context), `/dashboards/${board[1]}`);
-    else if (pathname === `/${locale}${workspaces[ws].path}`) store.write(personalKey("last", context), null);
+    else if (pathname === `/${locale}${places[ws].path}`) store.write(personalKey("last", context), null);
   }, [choosing, refused, ws, pathname, locale, context]);
 
   const [previousAccount, setPreviousAccount] = useState<ShellProps["account"]>(null);
@@ -224,7 +226,7 @@ export function ShellClient(props: ShellProps) {
         <div className="topbar-actions">
           {live}
           {!choosing && (ws === "system" || !signed ? <NotificationCenter locale={locale} items={notifications} count={notificationCount} signedIn={signed} />
-            : ws && <WorkspaceBell key={ws} locale={locale} id={ws} />)}
+            : board && <WorkspaceBell key={board} locale={locale} id={board} />)}
           {!choosing && (ws === "ai" || !signed) && <button className={`icon-btn ${copilot ? "on" : ""}`} type="button" aria-pressed={copilot} onClick={toggleCopilot}
             aria-label={t.copilot.title} title={t.copilot.title}><Icon name="bot" /></button>}
           {!choosing && canFullscreen && (
@@ -422,7 +424,7 @@ const discoverTitle: Record<Locale, string> = { uz: "Ma’lumotlar (30 kun)", ru
 type Command = { id: string; group: string; label: string; hint?: string; run: () => void };
 
 function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items, onClose, onMode, onTheme, onCopilot, onFullscreen }: {
-  marked: string[]; recent: string[]; scope: string; locale: Locale; ws: WorkspaceId | null; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
+  marked: string[]; recent: string[]; scope: string; locale: Locale; ws: PlaceId | null; mode: Mode; theme: Theme; items: ShellNavItem[]; onClose: () => void;
   onMode?: (mode: Mode) => void; onTheme: (theme: Theme) => void; onCopilot?: () => void; onFullscreen?: () => void;
 }) {
   const t = copy[locale];
@@ -438,7 +440,7 @@ function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items,
     document.body.hidden = true;
     window.location.replace(window.location.pathname);
   }, []);
-  const search = useSearch(scope, ws, query, leave);
+  const search = useSearch(scope, boardWorkspace(ws), query, leave);
   const assets = search.assets.rows, found = search.data.rows;
   const searching = search.assets.status === "searching" || search.data.status === "searching";
   const failure = worst([search.assets, search.data]);
@@ -516,9 +518,9 @@ function CommandPalette({ marked, recent, scope, locale, ws, mode, theme, items,
 }
 
 /** Where am I inside this workspace: workspace › page. */
-function Crumbs({ locale, id, pathname, query, items }: { locale: Locale; id: WorkspaceId; pathname: string; query: URLSearchParams; items: ShellNavItem[] }) {
+function Crumbs({ locale, id, pathname, query, items }: { locale: Locale; id: PlaceId; pathname: string; query: URLSearchParams; items: ShellNavItem[] }) {
   if (!pathname.split("/")[2]) return null;
-  const home = `/${locale}${workspaces[id].path}`;
+  const workspaces = places, home = `/${locale}${workspaces[id].path}`;
   const label = items.find((item) => item.id === activeItem(items, pathname, query))?.label;
   return (
     <nav className="crumbs" aria-label={say(workspaces[id].name, locale)}>

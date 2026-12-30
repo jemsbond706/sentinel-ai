@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Locale } from "../messages";
 import { copy } from "../ui-copy";
-import { say, workspaces, type WorkspaceId } from "../workspaces";
+import { places, say, type PlaceId } from "../workspaces";
 import { Icon } from "./Icon";
 import { personalKey, useWorkspace } from "./workspace-context";
 import type { ShellMenu, ShellNavItem } from "./ShellClient";
@@ -37,8 +37,8 @@ export function activeItem(items: ShellNavItem[], pathname: string, query: URLSe
 }
 
 /** Menu of one workspace only. Other workspaces are reached through the selection page. */
-export function Sidebar({ locale, id, menu, collapsed, starred, recent, onStar, onCollapse, onClose }: { locale: Locale; id: WorkspaceId; menu: ShellMenu; collapsed: boolean; starred: string[]; recent: string[]; onStar: (id: string) => void; onCollapse: () => void; onClose: () => void }) {
-  const t = copy[locale].shell, w = shellWords[locale], ws = workspaces[id];
+export function Sidebar({ locale, id, menu, collapsed, starred, recent, onStar, onCollapse, onClose }: { locale: Locale; id: PlaceId; menu: ShellMenu; collapsed: boolean; starred: string[]; recent: string[]; onStar: (id: string) => void; onCollapse: () => void; onClose: () => void }) {
+  const t = copy[locale].shell, w = shellWords[locale], ws = places[id];
   const pathname = usePathname(), query = useSearchParams();
   const context = useWorkspace(), key = personalKey("groups", context);
   const [open, setOpen] = useState<string[]>([]);

@@ -284,3 +284,8 @@ html[data-theme="enterprise-light"] .app .sidebar .nav-link[aria-current="page"]
 .palette-state { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .5rem .9rem; border-top: 1px solid var(--border); font-size: .8rem; color: var(--text-2); } .palette-state.failed { color: var(--c-high); }
 .nz-pulse { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; align-items: center; min-height: 1.15rem; margin: -.25rem 0 .4rem; font-size: .78rem; line-height: 1.15rem; color: var(--text-2); } .nz-pulse b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .nz-pulse span:is(.is-good, .is-warn, .is-bad)::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .35rem; } .nz-pulse span.is-good::before { background: var(--good); } .nz-pulse span.is-warn::before { background: var(--warn); } .nz-pulse span.is-bad::before { background: var(--c-critical); }
+/* The fifth direction, AI Agent Command Center: one card across the full width under the four workspaces. */
+.ws-select li.ws-wide { grid-column: 1 / -1; }
+html:not([data-theme="enterprise-light"]) .app[data-zone="command"], html:not([data-theme="enterprise-light"]) .ws-command { --accent: #c9a55c; --zone: #c9a55c; }
+html[data-theme="enterprise-light"] .app[data-zone="command"], html[data-theme="enterprise-light"] .ws-command { --accent: #7a5a0c; --zone: #7a5a0c; }
+@media (max-width: 48rem) { .ws-command .ws-text strong { font-size: 1.1rem; } .ws-command .ws-text > span { font-size: .78rem; } .ws-command .ws-art { max-width: 26%; } }

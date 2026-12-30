@@ -14,7 +14,7 @@ import { loadMe } from "../boards/load";
 import { ShellClient, type ShellMenu, type ShellNavItem } from "./ShellClient";
 import { visibleIn } from "../zones";
 import { loadLive } from "../live-data";
-import { isWorkspace, menus, say, workspaceCookie, workspaceIds, wsHref, type MenuItem, type WorkspaceId } from "../workspaces";
+import { isPlace, menus, say, workspaceCookie, workspaceIds, wsHref, type MenuItem, type PlaceId } from "../workspaces";
 
 /** Server half of the application shell: resolves identity, preferences and live status, then hands plain data to the client shell. */
 export async function AppShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -35,8 +35,8 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
     return !need || !me || Boolean(me.permissions[need]?.includes("view"));
   };
   // Guests keep the demo. A signed-in session needs confirmed workspace membership.
-  const allowed = me ? me.workspaces.filter(isWorkspace) : account?.username ? [] : workspaceIds;
-  const menuOf = (id: WorkspaceId): ShellMenu => {
+  const allowed: PlaceId[] = me ? me.workspaces.filter(isPlace) : account?.username ? [] : workspaceIds;
+  const menuOf = (id: PlaceId): ShellMenu => {
     const item = (entry: MenuItem): ShellNavItem => ({ id: `${id}.${entry.id}`, icon: entry.icon, label: say(entry.label, locale), href: wsHref(locale, id, entry.href), planned: Boolean(entry.nav && navEntries[entry.nav].planned) });
     const list = (entries: MenuItem[]) => entries.filter(shown).map(item);
     return { top: list(menus[id].top), bottom: list(menus[id].bottom), groups: menus[id].groups.map((group) => ({ id: `${id}.${group.id}`, label: say(group.label, locale), items: list(group.items) })).filter((group) => group.items.length) };
@@ -51,7 +51,7 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
 
   return (
     <ShellClient key={scope} scope={scope} locale={locale} mode={mode} theme={theme}
-      menus={Object.fromEntries(allowed.map((id) => [id, menuOf(id)]))} remembered={isWorkspace(saved) && allowed.includes(saved) ? saved : null}
+      menus={Object.fromEntries(allowed.map((id) => [id, menuOf(id)]))} remembered={isPlace(saved) && allowed.includes(saved) ? saved : null}
       person={me && {
         name: [me.first_name, me.last_name].filter(Boolean).join(" ") || me.username, role: me.role_name ?? roleName(locale, me.role_key ?? "viewer"),
         position: me.position, organization: me.organization, minutes: me.session_minutes, expires: me.expires_at, branch: me.scope === "units", simulated: me.simulated,

@@ -1,9 +1,11 @@
 import type { Locale } from "../messages";
+import { commandWords } from "./words-command.ts";
 import { more } from "./words-soc.ts";
 
 /** Words of the intelligence pages: "Uzbek|Russian|English". The API answers with codes; this file gives them a language. */
 const words = {
   ...more,
+  ...commandWords,
   handover_open_outages: "Hal qilinmagan uzilishlar|Нерешённые отказы|Unresolved outages",
   handover_monitoring_hidden: "Monitoring tafsilotlari bu rolga ko‘rsatilmaydi.|Подробности мониторинга недоступны этой роли.|Monitoring details are not visible to this role.",
   handover_unacknowledged: "Hali ko‘rilmagan|Ещё не принято|Not acknowledged",

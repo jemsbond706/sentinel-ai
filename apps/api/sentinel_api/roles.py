@@ -26,7 +26,7 @@ ROLES = {role: f"{role.upper()}_PASSWORD" for role in (API, WORKER, SYSLOG, INTE
 BACKUP = "nazar_backup"
 
 # Rows that say who did what. The application adds and reads them; nobody it serves can rewrite them.
-APPEND_ONLY = ("activity_anchors", "activity_log_resets", "asset_events", "collector_agent_events", "collector_policy_events", "discovery_audit", "evidence_log", "iam_audit", "incident_events", "investigation_log", "monitoring_alert_events", "pentest_events", "platform_audit", "scope_events", "vulnerability_events")  # fmt: skip
+APPEND_ONLY = ("activity_anchors", "activity_log_resets", "asset_events", "cc_audit", "cc_task_events", "collector_agent_events", "collector_policy_events", "discovery_audit", "evidence_log", "iam_audit", "incident_events", "investigation_log", "monitoring_alert_events", "pentest_events", "platform_audit", "scope_events", "vulnerability_events")  # fmt: skip
 # Nothing but the API needs these at all.
 SECRET_TABLES = ("account_mfa", "account_mfa_codes")
 SECRET_COLUMNS = {"local_accounts": ("password_salt", "password_hash")}

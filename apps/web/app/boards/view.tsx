@@ -6,7 +6,7 @@ import type { Locale } from "../messages";
 import { isAbort, nz, NzError } from "../nz";
 import { Icon } from "../shell/Icon";
 import { personalKey, useWorkspace } from "../shell/workspace-context";
-import { say, workspaces, wsHref } from "../workspaces";
+import { boardWorkspace, say, workspaces, wsHref } from "../workspaces";
 import Link from "next/link";
 import { boardCopy, errorText, fill } from "./copy";
 import { Editor } from "./editor";
@@ -90,7 +90,7 @@ export function BoardView({ locale, board, datasets, heading = "h2", tabs, start
 }) {
   const t = boardCopy[locale];
   const router = useRouter();
-  const context = useWorkspace(), ws = context.id, viewKey = personalKey("view", context);
+  const context = useWorkspace(), ws = boardWorkspace(context.id), viewKey = personalKey("view", context);
   const state = useView();
   const { panels: data, at, stale, busy, failed, load } = useBoardData(board.id, board.version, ws);
   const [ref, room] = useRoom();

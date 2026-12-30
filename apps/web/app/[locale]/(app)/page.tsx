@@ -7,7 +7,7 @@ import { NazarHome } from "../../nazar-home";
 import { currentSession } from "../../session";
 import { WorkspaceSelect } from "../../select";
 import { copy } from "../../ui-copy";
-import { workspaceIds } from "../../workspaces";
+import { placeIds, workspaceIds } from "../../workspaces";
 
 /** Home of a signed-in person: choose a workspace. `?view=zones` is the older map of all sections. */
 export default async function Home({ params, searchParams }: {
@@ -26,8 +26,8 @@ export default async function Home({ params, searchParams }: {
   }
   const me = await loadMe();
   if (!me) return <p className="banner" role="alert" data-testid="workspace-unavailable">{copy[locale].states.error}</p>;
-  const ids = workspaceIds.filter((id) => me.workspaces.includes(id));
+  const ids = placeIds.filter((id) => me.workspaces.includes(id));
   // The legacy map combines summaries from all four workspaces.
-  if (view === "zones" && ids.length === workspaceIds.length) return <NazarHome locale={locale} />;
+  if (view === "zones" && workspaceIds.every((id) => ids.includes(id))) return <NazarHome locale={locale} />;
   return <WorkspaceSelect locale={locale} ids={ids} user={account.username} home={me?.home_workspace ? { id: me.home_workspace, board: me.home_dashboard } : null} />;
 }

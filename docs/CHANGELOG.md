@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- AI Agent Command Center, the fifth direction (`/command`): a catalogue of 80 agents with permanent IDs, of which
+  **26 have handlers** (read-only, over data Nazar already holds) and **54 are planned** and refuse to run; none is
+  verified on a real source. Task log, scheduled round every 15 minutes (`agent_round`), a rule-composed Director
+  briefing in eight parts, truthful agent and connector statuses, proposals with two-person approval, an emergency
+  stop and a hash-chained audit log. **Nothing is executed on any device and no language model is called.**
+  New module `agents` and workspace `command`; migration 051; no new service, variable or dependency.
+  See [NAZAR_AGENT_ARCHITECTURE](NAZAR_AGENT_ARCHITECTURE.md), [NAZAR_IMPLEMENTATION_PROGRESS](NAZAR_IMPLEMENTATION_PROGRESS.md),
+  [NAZAR_SECURITY_MODEL](NAZAR_SECURITY_MODEL.md), [NAZAR_RUNBOOK](NAZAR_RUNBOOK.md) and [NAZAR_QA_REPORT](NAZAR_QA_REPORT.md).
+
 - Release Candidate 1: open work joined ([EXPERT_REVIEW](EXPERT_REVIEW.md)) and the expert review closed ([SECURITY_FINDINGS](SECURITY_FINDINGS.md)).
   **On upgrade:** an administrator without a second factor now also needs an enrollment code
   (`accounts enrollment-code <name>` in the `migrate` service, or from another administrator).

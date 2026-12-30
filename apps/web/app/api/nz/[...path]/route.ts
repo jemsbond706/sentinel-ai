@@ -7,7 +7,7 @@ import { inventoryRequest, requestOrigin, sessionScope } from "../../../session"
 // do what is enforced by the API itself. Requests that change something must come from this very site.
 const PREFIXES = new Set(["dashboards", "discover", "datasources", "iam", "approvals",
   "passport", "coverage", "twin", "detections", "purple", "investigations", "replay", "evidence", "lessons", "handovers", "calendar", "engine", "healing", "insight", "briefings",
-  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises", "mail", "purple-lab", "rule-center", "ioc-catalog"]);
+  "datacenter", "alert-groups", "maintenance", "schedule", "forecasts", "assurance", "exercises", "mail", "purple-lab", "rule-center", "ioc-catalog", "command-center"]);
 const NO_STORE = { "Cache-Control": "no-store" };
 // Larger bodies where the API accepts them: integration samples, lab reports of up to 1 MiB (JSON-escaped), STIX bundles.
 const BODY_LIMIT: Record<string, number> = { engine: 1_050_000, "purple-lab": 2_100_000, "ioc-catalog": 1_050_000 };

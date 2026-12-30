@@ -59,7 +59,7 @@ test("workspace accents and state colours stay readable in the default theme", (
   const boards = readFileSync(new URL("../app/boards/boards.css", import.meta.url), "utf8");
   const own = blockOf("nazar"), token = (name) => own.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))[1];
   const accents = [...boards.matchAll(/^html:not\(.*?--accent: (#[0-9a-f]{6})/gm)].map((m) => m[1]);
-  assert.equal(accents.length, 4);
+  assert.equal(accents.length, 5); // four workspaces and the AI Agent Command Center
   for (const color of [...accents, ...["--c-critical", "--c-high", "--c-healthy", "--c-info", "--c-muted"].map(token)]) {
     assert.ok(ratio(color, token("--surface")) >= 4.5, `${color} on panel = ${ratio(color, token("--surface")).toFixed(2)}`);
   }

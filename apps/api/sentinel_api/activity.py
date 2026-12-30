@@ -267,7 +267,7 @@ def write_event(
 # Whose record an entry is about, by the beginning of its action and otherwise by its category. The log is one file for
 # the organization; a person reads the entries of the modules they may open.
 OWNER_BY_ACTION = {
-    "incident": "incidents", "evidence": "incidents", "lesson": "incidents", "shift": "incidents", "investigation": "incidents", "agent": "automation",
+    "incident": "incidents", "evidence": "incidents", "lesson": "incidents", "shift": "incidents", "investigation": "incidents", "agent": "automation", "command": "agents",
     "detection": "siem", "malware": "siem", "automation": "automation",
     "vulnerability": "vulnerabilities", "pentest": "redteam", "authorization": "redteam", "scope": "redteam", "webscan": "redteam", "redteam": "redteam", "assessment": "redteam", "control": "redteam",
     "alert": "monitoring", "schedule": "monitoring", "cycle": "monitoring", "healing": "monitoring", "collector": "collectors", "policy": "collectors",

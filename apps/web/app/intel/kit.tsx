@@ -5,10 +5,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { when } from "../boards/format";
 import type { Locale } from "../messages";
 import { isAbort, nz, NzError } from "../nz";
-import { homeOf, wsHref, type WorkspaceId } from "../workspaces";
+import { homeOf, wsHref, type PlaceId } from "../workspaces";
 import { isWord, say } from "./words";
 
-type Place = { locale: Locale; ws: WorkspaceId };
+type Place = { locale: Locale; ws: PlaceId };
 const PlaceContext = createContext<Place>({ locale: "uz", ws: "system" });
 export const IntelPlace = ({ locale, ws, children }: Place & { children: ReactNode }) => <PlaceContext value={{ locale, ws }}>{children}</PlaceContext>;
 export function useWords() {

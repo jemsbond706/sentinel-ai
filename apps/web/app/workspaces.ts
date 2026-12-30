@@ -1,7 +1,7 @@
 import type { Locale } from "./messages";
 import type { IconName } from "./shell/Icon";
 import type { NavId } from "./shell/nav";
-import { zoneOfPath, type ZoneId } from "./zones";
+import { zoneOfPath, type ZoneId } from "./zones.ts";
 
 /**
  * The four independent workspaces and the menu of each. A menu entry opens a page of its own, a ready dashboard,
@@ -12,6 +12,15 @@ export type WorkspaceId = ZoneId;
 export const workspaceIds: WorkspaceId[] = ["system", "blue", "red", "ai"];
 export const isWorkspace = (value: unknown): value is WorkspaceId => workspaceIds.includes(value as WorkspaceId);
 export const workspaceCookie = "nazar_ws";
+/**
+ * The fifth direction, AI Agent Command Center, is a place with a menu of its own but not a dashboard workspace:
+ * it has no boards, and its id is never sent to the dashboard, Discover or search APIs. Those keep `WorkspaceId`.
+ */
+export type PlaceId = WorkspaceId | "command";
+export const placeIds: PlaceId[] = [...workspaceIds, "command"];
+export const isPlace = (value: unknown): value is PlaceId => placeIds.includes(value as PlaceId);
+/** The dashboard workspace of a place, or null for the command center. */
+export const boardWorkspace = (id: PlaceId | null): WorkspaceId | null => (isWorkspace(id) ? id : null);
 
 export type Words3 = [uz: string, ru: string, en: string];
 const at: Record<Locale, 0 | 1 | 2> = { uz: 0, ru: 1, en: 2 };
@@ -49,7 +58,8 @@ const library = m("library", "grid", ["Barcha dashboardlar", "Все дашбо�
 const discover = m("discover", "search", "Discover", "/discover", { nav: "discover" });
 
 /** `top` is the everyday list; `groups` are folded below it and hold everything else, so no page is ever lost. */
-export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; bottom: MenuItem[] }> = {
+const cc = (id: string, icon: IconName, label: Words3, href: string, module = "agents") => m(id, icon, label, href, { module });
+export const menus: Record<PlaceId, { top: MenuItem[]; groups: MenuGroup[]; bottom: MenuItem[] }> = {
   system: {
     top: [m("home", "gauge", ["Umumiy holat", "Общее состояние", "Overview"], "/status?view=details", { nav: "status" }), board("/status"),
       m("devices", "laptop", ["Qurilmalar", "Устройства", "Devices"], "/assets", { nav: "assets" }), m("servers", "database", ["Serverlar", "Серверы", "Servers"], tpl("servers"), { module: "monitoring" }), m("network", "mesh", ["Tarmoq", "Сеть", "Network"], tpl("network"), { module: "monitoring" }),
@@ -120,6 +130,17 @@ export const menus: Record<WorkspaceId, { top: MenuItem[]; groups: MenuGroup[]; 
     ],
     bottom: [reports, briefings, settings],
   },
+  command: {
+    top: [cc("home", "gauge", ["Umumiy holat", "Общее состояние", "Overview"], "/command"), cc("director", "chat", ["Rahbar agent", "Агент-руководитель", "Director agent"], "/command/director"),
+      cc("agents", "bot", ["AI agentlar", "AI-агенты", "AI agents"], "/command/agents"), cc("tasks", "clipboard", ["Topshiriqlar", "Задачи", "Tasks"], "/command/tasks"),
+      cc("incidents", "alert", ["Kiberhodisalar", "Киберинциденты", "Cyber incidents"], "/incidents", "incidents"), cc("briefings", "file", ["Hisobotlar", "Отчёты", "Reports"], "/briefings", "reports"),
+      cc("connectors", "network", ["Connectorlar", "Коннекторы", "Connectors"], "/command/connectors"), cc("approvals", "check", ["Tasdiqlar", "Согласования", "Approvals"], "/command/approvals")],
+    groups: [
+      { id: "learn", label: ["Bilimlar va dalillar", "Знания и доказательства", "Knowledge and evidence"], items: [
+        cc("evidence", "lock", ["Dalillar markazi", "Центр доказательств", "Evidence center"], "/evidence", "incidents"), cc("knowledge", "database", ["Bilimlar bazasi", "База знаний", "Knowledge base"], "/knowledge", "knowledge")] },
+    ],
+    bottom: [cc("audit", "shield", ["AI sifat va audit", "Качество AI и аудит", "AI quality and audit"], "/command/audit"), cc("settings", "gear", ["Sozlamalar", "Настройки", "Settings"], "/command/settings")],
+  },
 };
 
 export const workspaces: Record<WorkspaceId, { path: string; icon: IconName; board: string; sub: Words3; name: Words3; text: Words3 }> = {
@@ -129,7 +150,15 @@ export const workspaces: Record<WorkspaceId, { path: string; icon: IconName; boa
   ai: { path: "/ai", icon: "cpu", sub: ["Dashboard", "Дашборд", "Dashboard"], board: "tpl:ai-main", name: ["AI Center", "AI Center", "AI Center"], text: ["AI modellari, agentlar va bilimlar bazasi", "Модели, агенты и база знаний AI", "AI models, agents and knowledge base"] },
 };
 
-export const menuItems = (id: WorkspaceId) => [...menus[id].top, ...menus[id].groups.flatMap((g) => g.items), ...menus[id].bottom];
+/** Name, home and icon of every place a person can enter; the four workspaces first. */
+export const places: Record<PlaceId, { path: string; icon: IconName; name: Words3; text: Words3 }> = {
+  ...workspaces,
+  command: { path: "/command", icon: "cmd", name: ["AI Agent Command Center", "AI Agent Command Center", "AI Agent Command Center"],
+    text: ["Virtual SOC, AI xodimlar, Rahbar agent, topshiriqlar va hisobotlar", "Виртуальный SOC, AI-сотрудники, агент-руководитель, задачи и отчёты", "Virtual SOC, AI staff, Director agent, tasks and reports"] },
+};
+const isCommandPath = (path: string) => /^\/command(\/|$)/.test(path);
+
+export const menuItems = (id: PlaceId) => [...menus[id].top, ...menus[id].groups.flatMap((g) => g.items), ...menus[id].bottom];
 const pathOf = (href: string) => href.split(/[?#]/)[0];
 const homes = new Map<string, Set<WorkspaceId>>();
 for (const id of workspaceIds) for (const item of menuItems(id)) homes.set(pathOf(item.href), (homes.get(pathOf(item.href)) ?? new Set()).add(id));
@@ -140,22 +169,29 @@ export const isShared = (path: string) => {
   return /^\/(dashboards|discover|reports|settings|connections|passport|graph|insight|calendar|engine|briefings|purple)(\/|$)/.test(path) || (own?.size ?? 0) > 1;
 };
 /** The one workspace a page lives in, or the asked one when several share it. */
-export const homeOf = (href: string, asked: WorkspaceId): WorkspaceId => { const own = homes.get(pathOf(href)); return own?.size === 1 ? [...own][0] : asked; };
+export function homeOf(href: string, asked: WorkspaceId): WorkspaceId;
+export function homeOf(href: string, asked: PlaceId): PlaceId;
+export function homeOf(href: string, asked: PlaceId): PlaceId { if (asked === "command") return "command"; const own = homes.get(pathOf(href)); return own?.size === 1 ? [...own][0] : asked; };
 /** The menu's link: shared pages say which workspace they were opened from. */
-export function wsHref(locale: Locale, id: WorkspaceId, href: string): string {
+export function wsHref(locale: Locale, id: PlaceId, href: string): string {
   const path = pathOf(href);
-  if (!isShared(path) && zoneOfPath(`/x${path}`) === id) return `/${locale}${href}`;
+  // The command center's own pages need no word; a page it borrows from a workspace says where it was opened from.
+  if (isCommandPath(path)) return `/${locale}${href}`;
+  if (id !== "command" && !isShared(path) && zoneOfPath(`/x${path}`) === id) return `/${locale}${href}`;
   const [front, hash] = href.split("#");
   return `/${locale}${front}${front.includes("?") ? "&" : "?"}ws=${id}${hash ? `#${hash}` : ""}`;
 }
 /** Which workspace a page belongs to: the link's word, then a page of one workspace only, then where the person was. */
-export function workspaceOf(pathname: string, asked: string | null, before: WorkspaceId | null): WorkspaceId | null {
+export function workspaceOf(pathname: string, asked: string | null, before: PlaceId | null): PlaceId | null {
   const path = "/" + pathname.split("/").slice(2).join("/");
+  if (isCommandPath(path)) return "command";
   if (path === "/" || path.startsWith("/account") || path.startsWith("/platform") || path.startsWith("/features")) return before;
-  if (isWorkspace(asked)) return asked;
-  const own = homes.get(path);
+  // A dashboard page is never the command center's, whatever the address says.
+  if (isPlace(asked) && !(asked === "command" && /^\/(dashboards|discover|reports|assets)(\/|$)/.test(path))) return asked;
+  // A page shared by the four workspaces opened from the command center without a word: back to a workspace, never "command".
+  const prior = boardWorkspace(before), own = homes.get(path);
   if (own?.size === 1) return [...own][0];
-  if (own && before && own.has(before)) return before;
+  if (own && prior && own.has(prior)) return prior;
   const zone = zoneOfPath(pathname);
-  return own || !zone ? before ?? (own ? [...own][0] : null) : zone;
+  return own || !zone ? prior ?? (own ? [...own][0] : null) : zone;
 }

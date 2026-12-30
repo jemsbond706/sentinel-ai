@@ -41,7 +41,7 @@ test("selection: four equal cards, no scrolling, whole card clickable, keyboard 
   assert.equal(await page.locator(".sidebar").count(), 0);
   for (const [width, height] of [[1366, 768], [1536, 864], [1920, 1080], [2560, 1440], [3840, 2160]]) {
     await page.setViewportSize({ width, height });
-    const got = await page.evaluate(() => ({ over: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth], boxes: [...document.querySelectorAll(".ws-card")].map((e) => { const b = e.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }) }));
+    const got = await page.evaluate(() => ({ over: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth], boxes: [...document.querySelectorAll(".ws-card:not(.ws-command)")].map((e) => { const b = e.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }) }));
     assert.ok(got.over.every((n) => n <= 0), `${width}: ${got.over}`);
     assert.equal(got.boxes.length, 4); assert.equal(new Set(got.boxes).size, 1, got.boxes.join(" "));
   }
@@ -185,7 +185,7 @@ test("report: real figures on paper, Markdown download", { skip }, async () => {
 
 test("phone: cards stack, menu is a drawer, nothing overflows", { skip }, async () => {
   const { page, context } = await open("/uz", { width: 390, height: 844 });
-  assert.equal(await page.locator(".ws-card").count(), 4);
+  assert.equal(await page.locator(".ws-card:not(.ws-command)").count(), 4);
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(await wide() <= 0);
   await page.locator(".ws-blue").click();

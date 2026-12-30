@@ -1,4 +1,4 @@
-import type { WorkspaceId } from "./workspaces";
+import type { PlaceId } from "./workspaces";
 
 /** Line drawings for the workspace cards, one accent each (`currentColor`), no gradients or glow. */
 const line = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -39,9 +39,16 @@ function Chip() {
     <path d={`M${nodes.map((n) => n.join(" ")).join("L")}Z`} {...line} />{nodes.map(([x, y]) => <path key={`e${x}-${y}`} d={`M150 117L${x} ${y}`} {...line} />)}
     {[...nodes, [150, 117]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === 6 ? 13 : 11} {...face} strokeWidth={2.6} />)}</>;
 }
-const drawings: Record<WorkspaceId, [() => React.ReactNode, string]> = { system: [Rack, "0 0 300 236"], blue: [Shield, "0 10 300 214"], red: [Audit, "8 0 282 236"], ai: [Chip, "12 -8 276 250"] };
+/** The Director above the orchestrator and four teams of agents: one line of command, drawn as a tree. */
+function Command() {
+  return <><path d="M152 62v26M152 122v20M44 164v-22h216v22M116 142v22M188 142v22" {...line} strokeWidth={2.4} />
+    <circle cx="152" cy="34" r="27" {...face} strokeWidth={3.2} /><path d="M141 34l8 8 15-17" {...line} strokeWidth={3.4} />
+    <rect x="104" y="88" width="96" height="34" rx="8" {...face} strokeWidth={2.8} /><path d="M120 105h64" {...line} strokeWidth={2.6} opacity={.6} />
+    {[44, 116, 188, 260].map((x) => <g key={x}><rect x={x - 28} y="164" width="56" height="46" rx="8" {...face} strokeWidth={2.6} /><path d={`M${x - 12} 184h.5M${x + 12} 184h.5M${x - 9} 197h18`} {...line} strokeWidth={2.8} /></g>)}</>;
+}
+const drawings: Record<PlaceId, [() => React.ReactNode, string]> = { system: [Rack, "0 0 300 236"], blue: [Shield, "0 10 300 214"], red: [Audit, "8 0 282 236"], ai: [Chip, "12 -8 276 250"], command: [Command, "4 0 296 218"] };
 
-export function WorkspaceArt({ id }: { id: WorkspaceId }) {
+export function WorkspaceArt({ id }: { id: PlaceId }) {
   const [Drawing, box] = drawings[id];
   return <svg className="ws-art" viewBox={box} aria-hidden="true" focusable="false"><Drawing /></svg>;
 }

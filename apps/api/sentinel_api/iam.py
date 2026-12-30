@@ -396,7 +396,9 @@ class Person(BaseModel):
     units: Annotated[list[UUID], Field(max_length=200)] = []
     modules: Annotated[list[str], Field(max_length=40)] | None = None
     workspaces: (
-        Annotated[list[Literal["system", "blue", "red", "ai"]], Field(max_length=4)]
+        Annotated[
+            list[Literal["system", "blue", "red", "ai", "command"]], Field(max_length=5)
+        ]
         | None
     ) = None
     allow_export: bool = True

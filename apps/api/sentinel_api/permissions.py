@@ -56,6 +56,7 @@ MODULES = (
     "iam",
     "audit",
     "approvals",
+    "agents",
 )
 
 # (method pattern, path pattern) -> (module, action). First match wins. Paths are route templates.
@@ -75,6 +76,15 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/approvals.*", "approvals", "view"),
     ("PUT", r"/approvals/policy", "approvals", "configure"),
     ("POST", r"/approvals/\{.*", "approvals", "approve"),
+    # AI Agent Command Center: reading, running an agent, deciding a plan. Stopping needs less than resuming.
+    ("GET", r"/command-center.*", "agents", "view"),
+    ("POST", r"/command-center/director/ask", "agents", "search"),
+    ("POST", r"/command-center/agents/\{[^/]*\}/runs", "agents", "execute"),
+    ("POST", r"/command-center/tasks/\{[^/]*\}/cancel", "agents", "execute"),
+    ("POST", r"/command-center/plans", "agents", "execute"),
+    ("POST", r"/command-center/plans/\{[^/]*\}/decision", "agents", "approve"),
+    ("POST", r"/command-center/control/stop", "agents", "approve"),
+    (".*", r"/command-center.*", "agents", "configure"),
     # Dashboards and discovery
     ("GET", r"/dashboard/.*", "overview", "view"),
     ("POST", r"/dashboard/brief", "ai", "configure"),
@@ -699,6 +709,19 @@ ROLES: dict[str, tuple[str, str, Matrix]] = {
 }
 
 
+# The command center: who may read it, run an agent (execute), decide a proposal or stop everything (approve).
+# Resuming, the mode and switching an agent off are `configure`, which only the administrator has.
+_COMMAND = {
+    **dict.fromkeys(("director", "deputy_director"), ("view", "search", "approve")),
+    "ciso": ("view", "search", "approve", "export"),
+    "soc_manager": ("view", "search", "execute", "approve"),
+    **dict.fromkeys(("shift_supervisor", "soc_l2", "soc_l3", "blue_team", "incident_responder", "network_admin", "system_admin", "datacenter_engineer", "ai_admin"), ("view", "search", "execute")),
+    **dict.fromkeys(("soc_l1", "monitoring_operator", "red_team", "vuln_manager", "threat_intel", "forensics", "database_admin", "report_manager"), ("view", "search")),
+}  # fmt: skip
+for _key, _rights in _COMMAND.items():
+    ROLES[_key][2]["agents"] = _rights
+
+
 def _alerts(matrix: Matrix) -> tuple[str, ...]:
     """Alert groups stand on incidents, monitoring and the data centre: nobody can do more to a group than to those."""
     has = lambda action, *modules: any(action in matrix.get(m, ()) for m in modules)  # noqa: E731
@@ -767,6 +790,8 @@ def restrict(
 
 
 WORKSPACES = ("system", "blue", "red", "ai")
+# The fifth direction has no dashboards of its own kind, so it is not in the list above: it is the `agents` module.
+COMMAND = "command"
 # Modules that belong to a workspace. The rest (dashboards, discover, assets, people...) serve all four.
 WORKSPACE_OF = {
     "monitoring": {"system"},
@@ -783,6 +808,7 @@ WORKSPACE_OF = {
     "ai": {"ai"},
     "ai_defense": {"ai"},
     "knowledge": {"ai", "blue", "red"},
+    "agents": {"command"},
 }
 
 
@@ -811,6 +837,7 @@ def workspaces_of(matrix: dict[str, frozenset[str]]) -> list[str]:
         "blue": ("siem", "incidents"),
         "red": ("redteam", "vulnerabilities"),
         "ai": ("ai", "ai_defense"),
+        COMMAND: ("agents",),
     }
     return [
         w
