@@ -72,6 +72,12 @@ const doors: [string, IconName, string, string][] = [
   ["/command/connectors", "network", "cc_connectors", "cc_door_connectors"], ["/command/approvals", "check", "cc_approvals", "cc_door_approvals"], ["/command/audit", "shield", "cc_audit", "cc_door_audit"],
   ["/command/settings", "gear", "cc_settings", "cc_door_settings"],
 ];
+/** Control assessment lives inside this direction: its pages are doors of the same home, not a direction of their own. */
+const grcDoors: [string, IconName, string, string][] = [
+  ["/command/soc-units", "sitemap", "gr_units", "gr_door_units"], ["/command/compliance", "shield", "gr_compliance", "gr_door_compliance"], ["/command/policies", "book", "gr_policies", "gr_door_policies"],
+  ["/command/audit-continuous", "activity", "gr_audit", "gr_door_audit"], ["/command/remediation", "bug", "gr_remediation", "gr_door_remediation"], ["/command/soc-effectiveness", "target", "gr_effectiveness", "gr_door_effectiveness"],
+  ["/command/head-report", "file", "gr_report", "gr_door_report"],
+];
 export function CommandHome() {
   const { t, locale, href } = useWords();
   const load = useLoad<Summary>(`/command-center?lang=${locale}`), brief = useLoad<Briefing>(`/command-center/director/briefing?hours=24&lang=${locale}`);
@@ -95,6 +101,7 @@ export function CommandHome() {
         <Box title={t("cc_connectors")}><Counts order={CONNECTOR_STATES} values={d.connectors.by_status} label={(k) => t(`cc_c_${k}`)} tone={connectorTone} /></Box>
       </div>
       <nav aria-label={t("cc_sections")}><ul className="cc-cards">{doors.map(([to, icon, title, note]) => <li key={to}><Link className="cc-card" href={href(to)}><strong><Icon name={icon} /> {t(title)}</strong><p>{t(note)}</p></Link></li>)}</ul></nav>
+      <nav aria-label={t("gr_doors")}><h2 className="gr-h2">{t("gr_doors")}</h2><ul className="cc-cards">{grcDoors.map(([to, icon, title, note]) => <li key={to}><Link className="cc-card" href={href(to)}><strong><Icon name={icon} /> {t(title)}</strong><p>{t(note)}</p></Link></li>)}</ul></nav>
     </>}
   </Page>;
 }

@@ -1,5 +1,8 @@
 # NAZAR AI Agent Command Center — QA report
 
+> This report covers the first 80 agents (commit `c8c368f`, CI green). The catalogue is now 92 with C01–C12:
+> see [NAZAR_GRC_QA_REPORT](NAZAR_GRC_QA_REPORT.md) for the current numbers.
+
 Branch `feat/nazar-agent-command-center`, 30 December 2026. Results are from the commands below, run on the
 development machine (Windows, no Docker, no PostgreSQL). Nothing here is estimated.
 

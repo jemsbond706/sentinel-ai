@@ -1,4 +1,4 @@
-"""The catalogue of the AI Agent Command Center: 80 functional agents and the connectors they stand on.
+"""The catalogue of the AI Agent Command Center: 92 functional agents and the connectors they stand on.
 
 An agent here is a contract (what it reads, what it answers, which rights its reader needs), not a process and not a
 model. `implementation` says how far the code behind it really is:
@@ -8,17 +8,19 @@ model. `implementation` says how far the code behind it really is:
   CONTRACT_TESTED  its judgement is also proven on fixtures (tests/test_agent_handlers.py)
   LIVE_VERIFIED    proven against a real source of the owner; nothing is yet, and only a person may set it
 
-The ids are permanent. tests/test_agent_registry.py holds the counts (30/15/12/12/11) and every rule of this file.
+The ids are permanent. tests/test_agent_registry.py holds the counts (30/15/12/12/11/12) and every rule of this file.
 """
 
 from __future__ import annotations
 
 import re
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 POLICY_VERSION = "2026-12-30"
-GROUPS = {"B": "blue", "S": "system", "R": "red", "A": "ai", "G": "command"}
-EXPECTED = {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11}
+# C: governance, risk and compliance over the attached SOCs. A group of agents inside the command center, not a
+# sixth direction.
+GROUPS = {"B": "blue", "S": "system", "R": "red", "A": "ai", "G": "command", "C": "grc"}
+EXPECTED = {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11, "grc": 12}
 IMPLEMENTATION = ("PLANNED", "IMPLEMENTED", "CONTRACT_TESTED", "LIVE_VERIFIED")
 HEALTH = ("READY", "DEGRADED", "OFFLINE", "NOT_CONFIGURED", "DISABLED")
 KINDS = ("rules", "sql", "statistical", "connector", "hybrid", "llm")
@@ -64,6 +66,8 @@ CONNECTORS: dict[str, tuple[str, str, str, str, str | None, str]] = {
     "plugin:splunk-webhook": ("Splunk alert webhook", "siem", "P1", "built", "/engine", "contract_tested"),
     "plugin:defectdojo": ("DefectDojo findings", "vulnerability", "P1", "built", "/engine", "contract_tested"),
     "plugin:dependency-track": ("Dependency-Track (SBOM findings)", "vulnerability", "P1", "built", "/engine", "contract_tested"),
+    # Not an outside system: the results of Nazar's own assessment engine (grc.py). CONNECTED only while passes keep ending.
+    "control_assessment": ("Control assessment results (Nazar's own read-only engine)", "grc", "P0", "built", "/command/compliance", "contract_tested"),
     "plugin:proxmox-vm": ("Proxmox virtual machines", "virtualization", "P1", "built", "/engine", "contract_tested"),
     "fortigate_rest": ("FortiGate REST API, read only (interfaces, routes, VPN, policy metadata)", "ngfw", "P0", "planned", None, "none"),
     "fortigate_control": ("FortiGate change adapter (off by default, approval only)", "ngfw", "P0", "planned", None, "none"),
@@ -185,6 +189,19 @@ _ROWS = [
     ("G09", "Reporting & Notification Officer", "rules", P, "", "telegram mail", None, "Kunlik/haftalik/oylik dayjest va ixtiyoriy xabarnomalar.", "Ежедневные/недельные/месячные дайджесты и уведомления по согласию.", "Daily/weekly/monthly digests and opt-in notifications.", "verified metrics -> digest, export", "briefing.py, documents.py"),
     ("G10", "Knowledge & Feedback Manager", "rules", P, "", "", None, "Analitik tuzatishlarini belgilangan fikr-mulohaza sifatida saqlaydi.", "Хранит правки аналитиков как размеченную обратную связь.", "Keeps analyst corrections as labeled feedback.", "corrections -> labeled feedback", "casework.py"),
     ("G11", "AI SOC Director", "rules", T, "siem alerts incidents vulnerabilities monitoring datacenter ai_defense logs collectors", "", 60, "Rahbarga dalilli xulosa: umumiy holat, tasdiqlangan xavflar, ko‘rinmayotgan ma’lumotlar va tasdiq kutayotgan takliflar.", "Доказательная сводка для руководителя: общее состояние, подтверждённые риски, невидимые данные и предложения, ждущие одобрения.", "A grounded briefing for the head: overall state, confirmed risks, what cannot be seen and proposals awaiting approval.", "verified records, agent outputs -> executive briefing with evidence links", ""),
+    # ---- C: the attached SOCs and their controls. Each reads what the assessment engine stored; none of them judges a control itself.
+    ("C01", "Federated SOC Governance & Scope", "rules", T, "", "control_assessment", 60, "Biriktirilgan SOC va obyektlar reyestri: kim ulangan, kim jim, kimning ro‘yxatdan o‘tishi tugallanmagan.", "Реестр подключённых SOC и объектов: кто на связи, кто молчит, чьё подключение не завершено.", "The registry of attached SOCs and sites: who reports, who fell silent, whose onboarding is unfinished.", "attached units, last verified results -> scope and link state with gaps", ""),
+    ("C02", "Security Requirements & Control Catalog", "rules", T, "", "control_assessment", 60, "Nazorat profillari: qaysi versiya kuchda, qaysi biri ko‘rib chiqish yoki tasdiq kutmoqda, tasdiq muhri butunmi.", "Профили контролей: какая версия действует, какая ждёт проверки или утверждения, цела ли печать утверждения.", "Control profiles: which version is in force, which waits for review or approval, whether the approval seal is intact.", "control profiles, assignments -> catalogue state and coverage of the 26 domains", ""),
+    ("C03", "Continuous Control Assessment", "rules", T, "", "control_assessment", 60, "Uzluksiz baholash natijasi: nechta nazorat tekshirildi, nechtasi o‘tdi, nechtasi o‘tmadi va nechtasi noma’lum.", "Итог непрерывной оценки: сколько контролей проверено, сколько пройдено, не пройдено и неизвестно.", "The standing of continuous assessment: how many controls were checked, passed, failed and remain unknown.", "control results -> counts, coverage and what is not known", "assessment.py"),
+    ("C04", "Secure Baseline & Configuration Drift", "rules", T, "", "control_assessment", 60, "Xavfsiz konfiguratsiya nazoratlari va og‘ish: avval o‘tgan, endi o‘tmayotgan nazoratlar.", "Контроли безопасной конфигурации и дрейф: что раньше проходило, а теперь нет.", "Secure configuration controls and drift: what passed before and fails now.", "configuration control results, previous results -> deviations and drift", "control_audit.py"),
+    ("C05", "Identity Governance & Privilege Assurance", "rules", T, "", "control_assessment", 60, "Hisob va huquqlar nazoratlari: ikkinchi omil, muddati o‘tgan hisoblar, imtiyozlarni qayta ko‘rish.", "Контроли учётных записей и прав: второй фактор, просроченные записи, пересмотр привилегий.", "Identity controls: second factor, expired accounts, privilege reviews.", "identity control results -> deviations, unknowns and reviews owed", "mfa.py"),
+    ("C06", "Data Governance & Privacy Assurance", "rules", T, "", "control_assessment", 60, "Ma’lumotlar va kalitlar nazoratlari: tasnif, shifrlash, sertifikat muddatlari — hozircha faqat tekshirilgan bayonotlar asosida.", "Контроли данных и ключей: классификация, шифрование, сроки сертификатов — пока только по проверенным заявлениям.", "Data and key controls: classification, encryption, certificate terms; for now on verified statements only.", "data control results, attestations -> what is attested and what is owed", ""),
+    ("C07", "SOC Operational & Detection Assurance", "rules", T, "", "control_assessment", 60, "SOC ishlashi: jurnal manbalari, aniqlash qoidalari sinovi, zararsiz namunalardagi natija, insident mas’ullari.", "Работа SOC: источники журналов, тесты правил обнаружения, результат на безвредных образцах, ответственные за инциденты.", "How the SOC works: log sources, detection rule tests, results on harmless samples, incident ownership.", "detection and operations control results -> proven, failed and unknown", "assurance.py"),
+    ("C08", "Asset, Vulnerability & Patch Assurance", "rules", T, "", "control_assessment", 60, "Aktivlar va zaifliklar nazoratlari: hisobga olish, kuzatuv qamrovi, muddatlar, ekspluatatsiya qilinayotgan zaifliklar.", "Контроли активов и уязвимостей: учёт, охват наблюдением, сроки, эксплуатируемые уязвимости.", "Asset and vulnerability controls: inventory, watch coverage, deadlines, exploited vulnerabilities.", "asset and vulnerability control results -> deviations and unknowns", "vulnerabilities.py"),
+    ("C09", "Resilience, Backup & Physical Control Assurance", "rules", T, "", "control_assessment", 60, "Uzluksizlik va jismoniy xavfsizlik nazoratlari: data markaz signallari, tiklash sinovi, kirish huquqlarini qayta ko‘rish.", "Контроли непрерывности и физической безопасности: сигналы ЦОД, тест восстановления, пересмотр доступа.", "Resilience and physical controls: data centre alarms, restore tests, access reviews.", "resilience control results, attestations -> deviations and reviews owed", "datacenter.py"),
+    ("C10", "Supplier, Contract & Supply Chain Assurance", "rules", T, "", "control_assessment", 60, "Yetkazib beruvchilar nazoratlari: baholash va shartnoma talablari — faqat tekshirilgan bayonotlar asosida.", "Контроли поставщиков: оценка и требования договоров — только по проверенным заявлениям.", "Supplier controls: assessment and contract requirements, on verified statements only.", "supplier control results, attestations -> what is attested and what is owed", ""),
+    ("C11", "Risk Treatment, Exceptions & CAPA", "rules", T, "", "control_assessment", 60, "Kamchiliklarni bartaraf etish: ochiq va muddati o‘tgan ishlar, mas’ulsiz ishlar, muddati tugagan istisnolar, takrorlanishlar.", "Устранение недостатков: открытые и просроченные работы, работы без ответственного, истёкшие исключения, повторы.", "Corrective actions: open and overdue work, work without an owner, lapsed exceptions, recurrences.", "corrective actions, exceptions -> what is open, overdue, accepted and lapsed", ""),
+    ("C12", "Independent Compliance Audit & Reporting", "rules", T, "", "control_assessment", 60, "Mustaqil xulosa: nima tekshirildi, nima isbotlandi, nima noma’lum va ikkinchi shaxs qarorini kutayotgan narsalar.", "Независимое заключение: что проверено, что доказано, что неизвестно и что ждёт решения второго лица.", "The independent conclusion: what was checked, what was proven, what is unknown and what waits for a second person.", "control results, pending decisions -> scoped conclusion with its limits", ""),
 ]  # fmt: skip
 
 

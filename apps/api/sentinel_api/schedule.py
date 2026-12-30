@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, Path
 from psycopg.types.json import Jsonb
 from pydantic import Field
 
-from . import autopilot, briefing, command_center, forecast, permissions
+from . import autopilot, briefing, command_center, forecast, grc, permissions
 from .auth import BoundedBodyRoute, no_cache
 from .common import RUN, Cancelled, Strict, Text, database, fail, log, now
 from .inventory import Member
@@ -66,6 +66,7 @@ JOBS = {
     "refresh_cases": ({"every": 15}, autopilot.refresh),
     "forecast": ({"every": 60}, forecast.compute),
     "agent_round": ({"every": 15}, command_center.round_),
+    "grc_round": ({"every": 60}, grc.round_),
     "daily_report": ({"at": time(6, 10)}, draft("daily")),
     "weekly_report": ({"at": time(6, 25), "weekday": 1}, draft("weekly")),
     "monthly_report": ({"at": time(6, 40), "first": True}, draft("monthly")),

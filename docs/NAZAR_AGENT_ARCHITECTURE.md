@@ -2,17 +2,18 @@
 
 The Command Center is the **fifth direction** of Nazar, next to System Monitoring, Blue Team, Red Team and
 AI Center. The four existing directions, their routes, data and permissions are unchanged. It is a catalogue of
-80 functional agents with permanent IDs, a task log, a rule-based Director briefing, a policy gate with two-person
+92 functional agents with permanent IDs (80 in five groups plus the twelve GRC agents C01–C12), a task log, a rule-based Director briefing, a policy gate with two-person
 approval, an emergency stop and a hash-chained audit log.
 
-What it is **not** yet is said in [NAZAR_IMPLEMENTATION_PROGRESS](NAZAR_IMPLEMENTATION_PROGRESS.md): 26 of 80 agents
+What it is **not** yet is said in [NAZAR_IMPLEMENTATION_PROGRESS](NAZAR_IMPLEMENTATION_PROGRESS.md): 38 of 92 agents
 have handlers, nothing is executed on any device, and no language model writes any of the text.
 
 ## Parts
 
 | Part | File | What it holds |
 |---|---|---|
-| Catalogue | `apps/api/sentinel_api/agent_registry.py` | 80 agents (ID, group, purpose in uz/ru/en, scopes, connectors, triggers, schedule, status), the connector catalogue, input/output schema. `manifest()` is written to `docs/agents/agent_registry.json`; a test fails when they differ. |
+| Catalogue | `apps/api/sentinel_api/agent_registry.py` | 92 agents (ID, group, purpose in uz/ru/en, scopes, connectors, triggers, schedule, status), the connector catalogue, input/output schema. `manifest()` is written to `docs/agents/agent_registry.json`; a test fails when they differ. |
+| Attached SOCs and control assessment | `grc.py`, `grc_policy.py`, `grc_checks.py`, `grc_store.py`, `grc_agents.py`, `grc_words.py` | The registry of attached SOCs, versioned control profiles, the read-only assessment engine, corrective actions, exceptions, signed summaries and agents C01–C12. See [NAZAR_FEDERATED_SOC_ARCHITECTURE](NAZAR_FEDERATED_SOC_ARCHITECTURE.md) and [NAZAR_CONTINUOUS_COMPLIANCE](NAZAR_CONTINUOUS_COMPLIANCE.md). |
 | Handlers | `agent_handlers.py` | For each built agent a pair `read(c, org, start, end)` (SQL only) and `judge(data, start, end)` (pure function, unit-tested). |
 | Words | `agent_words.py` | Every sentence an agent can say, as `code -> (uz, ru, en)`. Outputs are stored as codes and parameters and rendered at read time, so one stored result reads in three languages and no stored text can carry an instruction. |
 | Connector states | `agent_connectors.py` | Computes each connector's state from what actually arrived, per organization. |

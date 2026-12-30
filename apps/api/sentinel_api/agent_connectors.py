@@ -22,6 +22,7 @@ WINDOWS = {
     "ai_gateway": (timedelta(hours=24), timedelta(days=30)),
     "ai_firewall": (timedelta(days=3650), timedelta(days=3650)),
     "plugin": (timedelta(hours=2), timedelta(hours=48)),
+    "control_assessment": (timedelta(hours=3), timedelta(hours=48)),
 }
 
 
@@ -75,6 +76,10 @@ def states(c, org_id, at: datetime) -> dict[str, dict]:
     row = _one(c, "SELECT count(*) AS n FROM ai_firewall_policy WHERE org_id = %s", (org_id,))  # fmt: skip
     # The firewall is code in front of every model call: once it has a policy it is there, with or without events.
     seen["ai_firewall"] = (row.get("n") or 0, at if row.get("n") else None, 0)
+    # The assessment engine is "set up" once a profile in force is assigned, and "arrives" while its passes keep ending.
+    row = _one(c, """SELECT (SELECT count(*) FROM grc_assignments a JOIN grc_profiles p ON p.org_id = a.org_id AND p.id = a.profile_id WHERE a.org_id = %s AND a.active AND p.state = 'active') AS n,
+                            (SELECT max(finished_at) FROM grc_runs WHERE org_id = %s) AS newest""", (org_id, org_id))  # fmt: skip
+    seen["control_assessment"] = (row.get("n") or 0, row.get("newest"), 0)
     plugins = {r["plugin_id"]: r for r in c.execute("SELECT plugin_id, count(*) AS n, max(last_ok_at) AS newest, count(*) FILTER (WHERE failures > 0) AS failing FROM connectors WHERE org_id = %s AND enabled GROUP BY plugin_id", (org_id,))}  # fmt: skip
     sources = _one(c, "SELECT count(*) AS n, max(last_ok_at) AS newest, count(*) FILTER (WHERE status <> 'connected') AS failing FROM data_sources WHERE org_id = %s AND enabled", (org_id,))  # fmt: skip
     telegram = _one(c, "SELECT count(*) AS n FROM telegram_links t JOIN memberships m ON m.account_id = t.account_id WHERE m.org_id = %s AND t.notify", (org_id,))  # fmt: skip

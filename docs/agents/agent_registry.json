@@ -1,12 +1,13 @@
 {
- "version": "1.0.0",
+ "version": "1.1.0",
  "policy_version": "2026-12-30",
  "counts": {
   "blue": 30,
   "system": 15,
   "red": 12,
   "ai": 12,
-  "command": 11
+  "command": 11,
+  "grc": 12
  },
  "input_schema": {
   "type": "object",
@@ -179,7 +180,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Hujum hodisalari oqimini kuzatadi: jiddiylik bo‘yicha sonlar, cho‘qqi soat va ma’lumot yangiligi.",
@@ -220,7 +221,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ochiq alert guruhlarini ball, egasi va muddat bo‘yicha navbatga qo‘yadi.",
@@ -261,7 +262,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Syslog manbalari sifatini o‘lchaydi: qabul, tashlab yuborilgan, rad etilgan va jim manbalar.",
@@ -304,7 +305,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Me’yorlashgan hodisalarni incident guruhlariga bog‘laydi.",
@@ -344,7 +345,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Zeek/Suricata/NetFlow asosida shubhali seanslar va lateral harakat belgilarini topadi.",
@@ -384,7 +385,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "NGFW/IPS hodisalarini toifa, amal, imzo va manba manzil bo‘yicha tahlil qiladi.",
@@ -426,7 +427,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Endpoint telemetriyasidan shubhali jarayon va fayl xronologiyasini tuzadi.",
@@ -466,7 +467,7 @@
    "group": "blue",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Kirish hodisalaridan g‘ayrioddiy login va hisob xavfini aniqlaydi.",
@@ -502,7 +503,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Pochta metama’lumotlari bo‘yicha fishingni baholaydi; xat matni tashqi AIga yuborilmaydi.",
@@ -542,7 +543,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "WAF va API gateway loglaridan in’ektsiya va suiiste’mol belgilarini topadi.",
@@ -579,7 +580,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Bulut audit va konteyner runtime hodisalarini tahlil qiladi.",
@@ -619,7 +620,7 @@
    "group": "blue",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Chiquvchi trafik bazaviy chizig‘idan og‘ishni topadi; shifrlangan mazmunni taxmin qilmaydi.",
@@ -657,7 +658,7 @@
    "group": "blue",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "OT qurilmalarini faqat passiv kuzatadi; faol skan sukut bo‘yicha o‘chiq.",
@@ -693,7 +694,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "TI manbalari yangiligini tekshiradi va hujum manzillarini bloklistlar bilan solishtiradi.",
@@ -737,7 +738,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ruxsatli loglarda takrorlanadigan qidiruv gipotezalarini bajaradi (faqat o‘qish).",
@@ -778,7 +779,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Alert va dalillardan xronologiya va ildiz sabab gipotezasini tuzadi.",
@@ -817,7 +818,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "ATT&CK texnikalari grafini tuzadi; kuzatilgan va taxminiy bog‘lanishlar alohida.",
@@ -855,7 +856,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Kuzatilgan IP, VPN/proxy belgisi va ishonch darajasini beradi; shaxsni dalilsiz da’vo qilmaydi.",
@@ -898,7 +899,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ruxsatli hash va statik metama’lumotdan oila gipotezasi va IOC chiqaradi; hech narsa ishga tushirilmaydi.",
@@ -939,7 +940,7 @@
    "group": "blue",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tasdiqlangan dalillar: hash, saqlash zanjiri va vaqt bo‘yicha faktlar.",
@@ -977,7 +978,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Cheklash, bartaraf etish va tiklash rejasini taklif qiladi; sukut bo‘yicha faqat taklif.",
@@ -1015,7 +1016,7 @@
    "group": "blue",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tasdiqlangan playbookni approval token bilan bajaradi va natijani tekshiradi.",
@@ -1055,7 +1056,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Cheklangan izolatsiya/blok rejasi va muddatini tuzadi; yozish faqat policy gate orqali.",
@@ -1092,7 +1093,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tiklashni tekshiradi va incidentdan keyingi saboqlarni yig‘adi.",
@@ -1131,7 +1132,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ochiq zaifliklarni KEV, EPSS, jiddiylik va muddat bo‘yicha navbatga qo‘yadi.",
@@ -1174,7 +1175,7 @@
    "group": "blue",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Nomzod qoidalar, sinov fixture va false-positive tahlilini tayyorlaydi; productionga faqat tasdiq bilan.",
@@ -1213,7 +1214,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Noma’lum xizmat va egasiz aktivlarni topadi.",
@@ -1252,7 +1253,7 @@
    "group": "blue",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Konfiguratsiyani faqat o‘qib, CIS bo‘yicha farqlarni ko‘rsatadi.",
@@ -1291,7 +1292,7 @@
    "group": "blue",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Smena uchun ochiq incidentlar, egasiz ishlar va eskirgan yozuvlarni jamlaydi.",
@@ -1330,7 +1331,7 @@
    "group": "blue",
    "kind": "statistical",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "DoS/flood hodisalarini oldingi 7 kun bazaviy chizig‘i bilan solishtiradi va erishib bo‘lmaydigan qurilmalarni ko‘rsatadi.",
@@ -1377,7 +1378,7 @@
    "group": "system",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Inventar sifatini tekshiradi: takror manzillar, hech kuzatilmagan va simulyatsiya qurilmalar.",
@@ -1419,7 +1420,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "LLDP/ARP/FDB asosida topologiya va bog‘liqlik grafini tuzadi.",
@@ -1458,7 +1459,7 @@
    "group": "system",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Yuklanish, xato va to‘yinish prognozini beradi.",
@@ -1497,7 +1498,7 @@
    "group": "system",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "VPN tunnel va kanal holatini loglar bo‘yicha aniqlaydi; avtomatik qayta ishga tushirish yo‘q.",
@@ -1540,7 +1541,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "CPU, RAM, disk va xizmat zaxirasini kuzatadi.",
@@ -1578,7 +1579,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Host/VM/storage signallari va resurs tanqisligini ko‘rsatadi.",
@@ -1615,7 +1616,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Port, kechikish, disk va sig‘im xavfini kuzatadi.",
@@ -1651,7 +1652,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ma’lumotlar bazasi va qidiruv klasterlari salomatligini kuzatadi.",
@@ -1692,7 +1693,7 @@
    "group": "system",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "SLO, mavjudlik va kechikishni tasdiqlangan endpointlar bo‘yicha o‘lchaydi.",
@@ -1731,7 +1732,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Zaxira qamrovi va RPO/RTO xavfini ko‘rsatadi.",
@@ -1770,7 +1771,7 @@
    "group": "system",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "UPS/PDU signallari: batareya, yuklama va tarmoq quvvati (faqat o‘qish).",
@@ -1811,7 +1812,7 @@
    "group": "system",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Harorat, namlik, suv sizishi va tutun signallari; jismoniy boshqaruv yo‘q.",
@@ -1852,7 +1853,7 @@
    "group": "system",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Kamera va yozuv xizmati mavjudligini kuzatadi; video mazmuni ko‘rilmaydi.",
@@ -1888,7 +1889,7 @@
    "group": "system",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tarixdan sig‘im prognozi va SLA hisobotini tuzadi, noaniqlik bilan.",
@@ -1926,7 +1927,7 @@
    "group": "system",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ko‘r nuqtalarni topadi: jim manbalar, to‘xtagan kollektorlar, yiqilgan vazifalar.",
@@ -1977,7 +1978,7 @@
    "group": "red",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ruxsatnomalar holati: amaldagi, tugayotgan va muddati o‘tganlar.",
@@ -2015,7 +2016,7 @@
    "group": "red",
    "kind": "connector",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "O‘z domenlaringiz bo‘yicha ochiq aktivlarni passiv aniqlaydi.",
@@ -2051,7 +2052,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tasdiqlangan skaner natijalaridan xizmat va versiyalarni ajratadi.",
@@ -2087,7 +2088,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "OWASP bo‘yicha passiv tekshiruv topilmalarini tuzatish bilan beradi.",
@@ -2123,7 +2124,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "OpenAPI va auth sozlamasidan avtorizatsiya va limit kamchiliklarini topadi.",
@@ -2157,7 +2158,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "SARIF natijalaridan kod darajasidagi xavfni fayl/satr dalili bilan beradi.",
@@ -2195,7 +2196,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "SBOM bo‘yicha zaif bog‘liqliklar va yangilash rejasini beradi.",
@@ -2233,7 +2234,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Terraform/K8s/Compose noto‘g‘ri sozlamalarini topadi.",
@@ -2269,7 +2270,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Ortiqcha va eskirgan imtiyozlarni topadi (faqat o‘qish).",
@@ -2307,7 +2308,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Sintetik zararsiz hodisalar bilan aniqlash qamrovini sinaydi.",
@@ -2343,7 +2344,7 @@
    "group": "red",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Takrorlar, qayta paydo bo‘lgan va muddati o‘tgan zaifliklarni ko‘rsatadi.",
@@ -2383,7 +2384,7 @@
    "group": "red",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Audit topilmalarini Blue Team aniqlash natijalari bilan birlashtiradi.",
@@ -2419,7 +2420,7 @@
    "group": "ai",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Model tanlash asosini va lokal/tashqi siyosatni ko‘rsatadi.",
@@ -2457,7 +2458,7 @@
    "group": "ai",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Tasdiqlangan hujjatlarni xeshlangan, versiyali bo‘laklarga ajratadi.",
@@ -2496,7 +2497,7 @@
    "group": "ai",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Versiyali prompt shablonlari va ularning sinov natijalari.",
@@ -2531,7 +2532,7 @@
    "group": "ai",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Model so‘rovlari: soni, xatolar, kechikish va tokenlar.",
@@ -2572,7 +2573,7 @@
    "group": "ai",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Prompt injection va jailbreak hodisalari hamda firewall amali.",
@@ -2611,7 +2612,7 @@
    "group": "ai",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Agent harakatlarida kutilmagan doira va takroriy xatolarni topadi.",
@@ -2645,7 +2646,7 @@
    "group": "ai",
    "kind": "sql",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Sir va shaxsiy ma’lumot sizishi hodisalari: bloklangan, yashirilgan, o‘tkazilgan.",
@@ -2684,7 +2685,7 @@
    "group": "ai",
    "kind": "hybrid",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Avtomatlashtirish belgilari bo‘yicha gipoteza beradi; trafikdan AI ishlatilganini aniq ayta olmaydi.",
@@ -2720,7 +2721,7 @@
    "group": "ai",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "OWASP LLM xavflari bo‘yicha oflayn zararsiz baholash.",
@@ -2754,7 +2755,7 @@
    "group": "ai",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Belgilangan to‘plamda aniqlik, tiyilish va iqtibos to‘g‘riligini o‘lchaydi.",
@@ -2788,7 +2789,7 @@
    "group": "ai",
    "kind": "statistical",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "GPU/RAM/token kvotasi bo‘yicha byudjet va navbat tavsiyalari.",
@@ -2827,7 +2828,7 @@
    "group": "ai",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Model artefaktlari cheksum va litsenziyasini yuklashdan oldin tekshiradi.",
@@ -2861,7 +2862,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Topshiriqlar navbati va holatlarini boshqaradi: takrorlash, timeout, bekor qilish.",
@@ -2894,7 +2895,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Agentlar reyestri va haqiqiy holatini jamlaydi.",
@@ -2928,7 +2929,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Connectorlar holati va yangiligini tekshiradi; sirlar hech qachon ko‘rsatilmaydi.",
@@ -2962,7 +2963,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Taklif qilingan amallarga deterministik ruxsat/rad qarori; LLM uni o‘zgartira olmaydi.",
@@ -2994,7 +2995,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Audit zanjiri butunligini tekshiradi.",
@@ -3026,7 +3027,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Agent natijalarini mustaqil tekshiradi: dalilsiz faktlar, eskirgan ma’lumot, ziddiyatlar.",
@@ -3068,7 +3069,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Aktiv muhimligi va bog‘liqlik bo‘yicha operatsion xavf balli.",
@@ -3101,7 +3102,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Muddatli inson tasdig‘i jarayoni: kutayotgan, muddati o‘tgan va hal qilingan rejalar.",
@@ -3134,7 +3135,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Kunlik/haftalik/oylik dayjest va ixtiyoriy xabarnomalar.",
@@ -3170,7 +3171,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "PLANNED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Analitik tuzatishlarini belgilangan fikr-mulohaza sifatida saqlaydi.",
@@ -3201,7 +3202,7 @@
    "group": "command",
    "kind": "rules",
    "implementation": "CONTRACT_TESTED",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "policy_version": "2026-12-30",
    "purpose": {
     "uz": "Rahbarga dalilli xulosa: umumiy holat, tasdiqlangan xavflar, ko‘rinmayotgan ma’lumotlar va tasdiq kutayotgan takliflar.",
@@ -3262,6 +3263,447 @@
    "tools": [
     "read:verified records",
     "read:agent outputs"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C01",
+   "slug": "federated-soc-governance-scope",
+   "name": "Federated SOC Governance & Scope",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Biriktirilgan SOC va obyektlar reyestri: kim ulangan, kim jim, kimning ro‘yxatdan o‘tishi tugallanmagan.",
+    "ru": "Реестр подключённых SOC и объектов: кто на связи, кто молчит, чьё подключение не завершено.",
+    "en": "The registry of attached SOCs and sites: who reports, who fell silent, whose onboarding is unfinished."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "attached units",
+    "last verified results"
+   ],
+   "outputs": [
+    "scope and link state with gaps"
+   ],
+   "tools": [
+    "read:attached units",
+    "read:last verified results"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C02",
+   "slug": "security-requirements-control-catalog",
+   "name": "Security Requirements & Control Catalog",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Nazorat profillari: qaysi versiya kuchda, qaysi biri ko‘rib chiqish yoki tasdiq kutmoqda, tasdiq muhri butunmi.",
+    "ru": "Профили контролей: какая версия действует, какая ждёт проверки или утверждения, цела ли печать утверждения.",
+    "en": "Control profiles: which version is in force, which waits for review or approval, whether the approval seal is intact."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "control profiles",
+    "assignments"
+   ],
+   "outputs": [
+    "catalogue state and coverage of the 26 domains"
+   ],
+   "tools": [
+    "read:control profiles",
+    "read:assignments"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C03",
+   "slug": "continuous-control-assessment",
+   "name": "Continuous Control Assessment",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Uzluksiz baholash natijasi: nechta nazorat tekshirildi, nechtasi o‘tdi, nechtasi o‘tmadi va nechtasi noma’lum.",
+    "ru": "Итог непрерывной оценки: сколько контролей проверено, сколько пройдено, не пройдено и неизвестно.",
+    "en": "The standing of continuous assessment: how many controls were checked, passed, failed and remain unknown."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "control results"
+   ],
+   "outputs": [
+    "counts",
+    "coverage and what is not known"
+   ],
+   "tools": [
+    "read:control results"
+   ],
+   "reuse": [
+    "assessment.py"
+   ]
+  },
+  {
+   "id": "C04",
+   "slug": "secure-baseline-configuration-drift",
+   "name": "Secure Baseline & Configuration Drift",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Xavfsiz konfiguratsiya nazoratlari va og‘ish: avval o‘tgan, endi o‘tmayotgan nazoratlar.",
+    "ru": "Контроли безопасной конфигурации и дрейф: что раньше проходило, а теперь нет.",
+    "en": "Secure configuration controls and drift: what passed before and fails now."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "configuration control results",
+    "previous results"
+   ],
+   "outputs": [
+    "deviations and drift"
+   ],
+   "tools": [
+    "read:configuration control results",
+    "read:previous results"
+   ],
+   "reuse": [
+    "control_audit.py"
+   ]
+  },
+  {
+   "id": "C05",
+   "slug": "identity-governance-privilege-assurance",
+   "name": "Identity Governance & Privilege Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Hisob va huquqlar nazoratlari: ikkinchi omil, muddati o‘tgan hisoblar, imtiyozlarni qayta ko‘rish.",
+    "ru": "Контроли учётных записей и прав: второй фактор, просроченные записи, пересмотр привилегий.",
+    "en": "Identity controls: second factor, expired accounts, privilege reviews."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "identity control results"
+   ],
+   "outputs": [
+    "deviations",
+    "unknowns and reviews owed"
+   ],
+   "tools": [
+    "read:identity control results"
+   ],
+   "reuse": [
+    "mfa.py"
+   ]
+  },
+  {
+   "id": "C06",
+   "slug": "data-governance-privacy-assurance",
+   "name": "Data Governance & Privacy Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Ma’lumotlar va kalitlar nazoratlari: tasnif, shifrlash, sertifikat muddatlari — hozircha faqat tekshirilgan bayonotlar asosida.",
+    "ru": "Контроли данных и ключей: классификация, шифрование, сроки сертификатов — пока только по проверенным заявлениям.",
+    "en": "Data and key controls: classification, encryption, certificate terms; for now on verified statements only."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "data control results",
+    "attestations"
+   ],
+   "outputs": [
+    "what is attested and what is owed"
+   ],
+   "tools": [
+    "read:data control results",
+    "read:attestations"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C07",
+   "slug": "soc-operational-detection-assurance",
+   "name": "SOC Operational & Detection Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "SOC ishlashi: jurnal manbalari, aniqlash qoidalari sinovi, zararsiz namunalardagi natija, insident mas’ullari.",
+    "ru": "Работа SOC: источники журналов, тесты правил обнаружения, результат на безвредных образцах, ответственные за инциденты.",
+    "en": "How the SOC works: log sources, detection rule tests, results on harmless samples, incident ownership."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "detection and operations control results"
+   ],
+   "outputs": [
+    "proven",
+    "failed and unknown"
+   ],
+   "tools": [
+    "read:detection and operations control results"
+   ],
+   "reuse": [
+    "assurance.py"
+   ]
+  },
+  {
+   "id": "C08",
+   "slug": "asset-vulnerability-patch-assurance",
+   "name": "Asset, Vulnerability & Patch Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Aktivlar va zaifliklar nazoratlari: hisobga olish, kuzatuv qamrovi, muddatlar, ekspluatatsiya qilinayotgan zaifliklar.",
+    "ru": "Контроли активов и уязвимостей: учёт, охват наблюдением, сроки, эксплуатируемые уязвимости.",
+    "en": "Asset and vulnerability controls: inventory, watch coverage, deadlines, exploited vulnerabilities."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "asset and vulnerability control results"
+   ],
+   "outputs": [
+    "deviations and unknowns"
+   ],
+   "tools": [
+    "read:asset and vulnerability control results"
+   ],
+   "reuse": [
+    "vulnerabilities.py"
+   ]
+  },
+  {
+   "id": "C09",
+   "slug": "resilience-backup-physical-control-assurance",
+   "name": "Resilience, Backup & Physical Control Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Uzluksizlik va jismoniy xavfsizlik nazoratlari: data markaz signallari, tiklash sinovi, kirish huquqlarini qayta ko‘rish.",
+    "ru": "Контроли непрерывности и физической безопасности: сигналы ЦОД, тест восстановления, пересмотр доступа.",
+    "en": "Resilience and physical controls: data centre alarms, restore tests, access reviews."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "resilience control results",
+    "attestations"
+   ],
+   "outputs": [
+    "deviations and reviews owed"
+   ],
+   "tools": [
+    "read:resilience control results",
+    "read:attestations"
+   ],
+   "reuse": [
+    "datacenter.py"
+   ]
+  },
+  {
+   "id": "C10",
+   "slug": "supplier-contract-supply-chain-assurance",
+   "name": "Supplier, Contract & Supply Chain Assurance",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Yetkazib beruvchilar nazoratlari: baholash va shartnoma talablari — faqat tekshirilgan bayonotlar asosida.",
+    "ru": "Контроли поставщиков: оценка и требования договоров — только по проверенным заявлениям.",
+    "en": "Supplier controls: assessment and contract requirements, on verified statements only."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "supplier control results",
+    "attestations"
+   ],
+   "outputs": [
+    "what is attested and what is owed"
+   ],
+   "tools": [
+    "read:supplier control results",
+    "read:attestations"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C11",
+   "slug": "risk-treatment-exceptions-capa",
+   "name": "Risk Treatment, Exceptions & CAPA",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Kamchiliklarni bartaraf etish: ochiq va muddati o‘tgan ishlar, mas’ulsiz ishlar, muddati tugagan istisnolar, takrorlanishlar.",
+    "ru": "Устранение недостатков: открытые и просроченные работы, работы без ответственного, истёкшие исключения, повторы.",
+    "en": "Corrective actions: open and overdue work, work without an owner, lapsed exceptions, recurrences."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "corrective actions",
+    "exceptions"
+   ],
+   "outputs": [
+    "what is open",
+    "overdue",
+    "accepted and lapsed"
+   ],
+   "tools": [
+    "read:corrective actions",
+    "read:exceptions"
+   ],
+   "reuse": []
+  },
+  {
+   "id": "C12",
+   "slug": "independent-compliance-audit-reporting",
+   "name": "Independent Compliance Audit & Reporting",
+   "group": "grc",
+   "kind": "rules",
+   "implementation": "CONTRACT_TESTED",
+   "version": "1.1.0",
+   "policy_version": "2026-12-30",
+   "purpose": {
+    "uz": "Mustaqil xulosa: nima tekshirildi, nima isbotlandi, nima noma’lum va ikkinchi shaxs qarorini kutayotgan narsalar.",
+    "ru": "Независимое заключение: что проверено, что доказано, что неизвестно и что ждёт решения второго лица.",
+    "en": "The independent conclusion: what was checked, what was proven, what is unknown and what waits for a second person."
+   },
+   "scopes": [],
+   "connectors": [
+    "control_assessment"
+   ],
+   "triggers": [
+    "manual",
+    "scheduled"
+   ],
+   "schedule_minutes": 60,
+   "inputs": [
+    "control results",
+    "pending decisions"
+   ],
+   "outputs": [
+    "scoped conclusion with its limits"
+   ],
+   "tools": [
+    "read:control results",
+    "read:pending decisions"
    ],
    "reuse": []
   }
@@ -3517,6 +3959,15 @@
    "priority": "P1",
    "adapter": "built",
    "page": "/engine",
+   "verification": "contract_tested"
+  },
+  {
+   "key": "control_assessment",
+   "name": "Control assessment results (Nazar's own read-only engine)",
+   "category": "grc",
+   "priority": "P0",
+   "adapter": "built",
+   "page": "/command/compliance",
    "verification": "contract_tested"
   },
   {

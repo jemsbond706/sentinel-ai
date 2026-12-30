@@ -77,7 +77,23 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("PUT", r"/approvals/policy", "approvals", "configure"),
     ("POST", r"/approvals/\{.*", "approvals", "approve"),
     # AI Agent Command Center: reading, running an agent, deciding a plan. Stopping needs less than resuming.
+    # Control assessment: taking results out needs the right to export; statements, requests and corrective work are
+    # ordinary work; whatever turns a claim into a fact (verifying, approving, accepting a risk) is a decision.
+    ("GET", r"/command-center/grc/export/.*", "agents", "export"),
     ("GET", r"/command-center.*", "agents", "view"),
+    (
+        "POST",
+        r"/command-center/grc/(assessments|attestations|applicability|findings/\{[^/]*\}/exceptions)",
+        "agents",
+        "execute",
+    ),
+    ("PUT", r"/command-center/grc/findings/\{[^/]*\}", "agents", "execute"),
+    (
+        "POST",
+        r"/command-center/grc/(attestations/\{[^/]*\}/review|applicability/\{[^/]*\}/(decision|withdraw)|exceptions/\{[^/]*\}/(decision|revoke)|profiles/\{[^/]*\}/(review|approve))",
+        "agents",
+        "approve",
+    ),
     ("POST", r"/command-center/director/ask", "agents", "search"),
     ("POST", r"/command-center/agents/\{[^/]*\}/runs", "agents", "execute"),
     ("POST", r"/command-center/tasks/\{[^/]*\}/cancel", "agents", "execute"),
@@ -308,6 +324,8 @@ SCOPE_AWARE = [
         r"GET /datacenter(/catalog|/equipment/\{equipment_id\})?",
         r"POST /datacenter/alarms/\{alarm_id\}/acknowledge",
         r"GET /forecasts",
+        # A person given some parts of the organization sees the attached units of those parts, and only reads.
+        r"GET /command-center/grc/(overview|units|controls(/\{assignment_id\}/\{control_id\})?|findings|report|effectiveness|assignments|checks|profiles(/\{profile_id\})?)",
     )
 ]
 

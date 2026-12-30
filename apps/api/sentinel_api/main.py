@@ -60,6 +60,7 @@ from .preferences import router as preferences_router
 from .vulnerabilities import router as vulnerabilities_router
 from . import (
     command_center,
+    grc,
     assistant,
     assurance,
     autopilot,
@@ -176,7 +177,7 @@ app.include_router(malware_upload_router)
 app.include_router(malware_router)
 app.include_router(defense_router)
 app.include_router(redteam_ai_router)
-for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa, mailer, rule_center, purple_lab, ioc_catalog, file_ai, command_center):  # fmt: skip
+for module in (exchange, assurance, autopilot, second_look, schedule, forecast, passport, coverage, datacenter, twin, detections, purple, investigate, casework, engine, healing, insight, assistant, briefing, mfa, mailer, rule_center, purple_lab, ioc_catalog, file_ai, command_center, grc):  # fmt: skip
     app.include_router(module.router)
 app.include_router(engine.ingest_router)
 app.include_router(assurance.exercises)

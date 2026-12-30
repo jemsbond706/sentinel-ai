@@ -55,15 +55,17 @@ class CommandCenter(unittest.TestCase):
 
     # ---------- the catalogue and the agents' own questions ----------
 
-    def test_the_overview_counts_eighty_agents_and_claims_nothing_it_cannot_show(self):
+    def test_the_overview_counts_ninety_two_agents_and_claims_nothing_it_cannot_show(
+        self,
+    ):
         found = self.call(self.admin, "GET", BASE, expect=200).json()
-        self.assertEqual(found["counts"]["agents"], 80)
+        self.assertEqual(found["counts"]["agents"], 92)
         self.assertEqual(
             found["counts"]["by_group"],
-            {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11},
+            {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11, "grc": 12},
         )
         self.assertEqual(
-            found["counts"]["by_implementation"], {"CONTRACT_TESTED": 26, "PLANNED": 54}
+            found["counts"]["by_implementation"], {"CONTRACT_TESTED": 38, "PLANNED": 54}
         )
         self.assertGreaterEqual(found["counts"]["by_health"]["NOT_CONFIGURED"], 54)
         self.assertEqual(found["control"]["stopped"], False)
@@ -77,7 +79,7 @@ class CommandCenter(unittest.TestCase):
                 self.admin, "GET", f"{BASE}/agents?lang=en", expect=200
             ).json()["agents"]
         }
-        self.assertEqual(len(rows), 80)
+        self.assertEqual(len(rows), 92)
         # No syslog source exists in this organization, so the agents that stand on one are not ready.
         self.assertEqual(
             (rows["B03"]["health"], rows["B04"]["health"]),
@@ -587,11 +589,11 @@ class CommandCenter(unittest.TestCase):
         self.call(
             self.admin, "PUT", f"{BASE}/agents/B02", {"enabled": False}, expect=204
         )
-        self.assertEqual(command_center.round_(self.org), {"ran": 25, "due": 25})
+        self.assertEqual(command_center.round_(self.org), {"ran": 37, "due": 37})
         self.assertEqual(command_center.round_(self.org), {"ran": 0, "due": 0})
         with connect_postgres() as c:
             rows = c.execute("SELECT agent_id, state, trigger, requested_by, requester FROM cc_tasks WHERE org_id = %s", (self.org,)).fetchall()  # fmt: skip
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 37)
         self.assertEqual(
             {(r[1], r[2], r[3], r[4]) for r in rows},
             {("SUCCEEDED", "scheduled", None, "Nazar")},

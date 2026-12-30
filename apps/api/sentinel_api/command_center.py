@@ -1,6 +1,6 @@
 """AI Agent Command Center (`/command-center`): the fifth direction, next to the four that stay as they are.
 
-Eighty agents are listed with their real state; the ones that are built can be run, and every run is a task with a
+Ninety-two agents are listed with their real state; the ones that are built can be run, and every run is a task with a
 history. An agent only reads: its questions go through a read-only transaction, so the database itself refuses a write.
 A change to anything outside is a plan a second person must approve, and even then nothing executes it (there is no
 change adapter): the plan says NOT_EXECUTED. One switch stops every agent at once. Who did what is kept in a chain of
@@ -34,7 +34,7 @@ from .storage import connect_postgres
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/command-center", tags=["command-center"], route_class=BoundedBodyRoute, dependencies=[Depends(no_cache)])  # fmt: skip
 Lang = Annotated[Literal["uz", "ru", "en"], Query()]
-AgentId = Annotated[str, Path(pattern=r"^[BSRAG][0-9]{2}$")]
+AgentId = Annotated[str, Path(pattern=r"^[BSRAGC][0-9]{2}$")]
 Hours = Annotated[int, Field(ge=1, le=720)]
 BUSY = 4  # runs of one organization at the same moment
 KEEP = timedelta(days=30)
@@ -377,7 +377,7 @@ def detail(c, member, task_id, lang: str) -> dict:
 def tasks(
     member: Member,
     lang: Lang = "uz",
-    agent: Annotated[str | None, Query(pattern=r"^[BSRAG][0-9]{2}$")] = None,
+    agent: Annotated[str | None, Query(pattern=r"^[BSRAGC][0-9]{2}$")] = None,
     state: Annotated[str | None, Query(pattern=r"^[A-Z_]{3,20}$")] = None,
 ) -> dict:
     open_to = [

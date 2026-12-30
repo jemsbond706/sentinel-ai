@@ -7,23 +7,23 @@ only named, and what was not done. Counts come from `agent_registry.py`.
 
 | | Count |
 |---|---|
-| Agents in the catalogue | 80 |
-| `CONTRACT_TESTED` (handler + unit tests + SQL run by the live suite on CI) | 26 |
+| Agents in the catalogue | 92 |
+| `CONTRACT_TESTED` (handler + unit tests + SQL run by the live suite on CI) | 38 |
 | `PLANNED` (ID and manifest only; cannot be started) | 54 |
 | `LIVE_VERIFIED` (proven on a real customer source) | **0** |
-| Connectors in the catalogue | 56 |
-| — with an adapter in this repository (all existed before this branch) | 29 |
+| Connectors in the catalogue | 57 |
+| — with an adapter in this repository (29 existed before this branch; `control_assessment` is Nazar's own engine) | 30 |
 | — planned, no adapter code (`UNSUPPORTED` at run time) | 27 |
 
 Built agents: B01, B02, B03, B06, B14, B25, B29, B30 · S01, S04, S11, S12, S15 · R01, R11 · A04, A05, A07 ·
-G01, G02, G03, G04, G05, G06, G08, G11. Per-agent detail: [NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md).
+G01, G02, G03, G04, G05, G06, G08, G11 · C01–C12. Per-agent detail: [NAZAR_AGENT_COVERAGE](NAZAR_AGENT_COVERAGE.md).
 
 ## Done
 
 - Fifth direction in the picker and its own sidebar; the four existing directions are unchanged.
 - Agent catalogue with permanent IDs, three-language purposes, scopes, connectors, triggers and a machine-readable
   copy (`docs/agents/agent_registry.json`).
-- 26 read-only agents over data Nazar already collects, each answering in the fixed output contract with evidence
+- 38 read-only agents (26 over data Nazar already collects, 12 over the control assessment's own results), each answering in the fixed output contract with evidence
   references, in Uzbek, Russian and English.
 - Truthful implementation, health and connector statuses computed from real state.
 - Task log with state machine, events, idempotency key, cancel, a limit on concurrent runs and 30-day retention.
@@ -34,10 +34,19 @@ G01, G02, G03, G04, G05, G06, G08, G11. Per-agent detail: [NAZAR_AGENT_COVERAGE]
 - Hash-chained audit log with an integrity check.
 - Web pages: overview, Director, agents (cards/table, filters), agent detail with tabs, tasks, task detail,
   connectors, approvals, audit, settings.
+- Attached SOCs and continuous control assessment (`/command-center/grc`, migration 052): registry
+  organization → SOC → site → zone with onboarding and offboarding; versioned control profiles reviewed and approved
+  by a second person and sealed; 15 built-in read-only checks; nine verdicts; the A/F/U score with N/A on a zero
+  denominator; corrective actions closed only by a fresh PASS; time-bound exceptions that never change a verdict;
+  HMAC-signed verdict-only summaries for remote units; a rule-composed conclusion for the head; an OSCAL-like export;
+  hourly job `grc_round`. Seven new pages plus a control detail page. Agents C01–C12.
 - Role rights for the new module `agents` and a `command` workspace switch per person.
 
 ## Not done (and not claimed)
 
+- **No real SOC is attached and no control was verified on a real site.** Units, profiles and results in tests are
+  synthetic; the shipped baseline is marked DEMO and is not a regulatory profile. 18 of its 33 controls are manual.
+- **No certificate, audit opinion or legal conclusion** is produced, and no standard's text is stored.
 - **54 agents have no handler.** They are listed, marked `PLANNED` and refuse to run.
 - **No action is ever executed.** There is no executor for blocking, isolating, restarting or changing anything.
   Approved proposals stay `NOT_EXECUTED`.

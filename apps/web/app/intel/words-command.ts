@@ -44,7 +44,7 @@ export const commandWords = {
   cc_door_audit: "Kim nima qilgani va jurnal butunligi|Кто что сделал и целостность журнала|Who did what, and whether the log is intact",
   cc_door_settings: "Favqulodda to‘xtatish va ish rejimi|Аварийная остановка и режим работы|Emergency stop and mode",
   // groups, health, implementation
-  cc_g_blue: "Blue Team|Blue Team|Blue Team", cc_g_system: "System Monitoring|System Monitoring|System Monitoring", cc_g_red: "Red Team|Red Team|Red Team", cc_g_ai: "AI Center|AI Center|AI Center", cc_g_command: "Boshqaruv|Управление|Command",
+  cc_g_blue: "Blue Team|Blue Team|Blue Team", cc_g_system: "System Monitoring|System Monitoring|System Monitoring", cc_g_red: "Red Team|Red Team|Red Team", cc_g_ai: "AI Center|AI Center|AI Center", cc_g_command: "Boshqaruv|Управление|Command", cc_g_grc: "Nazorat va muvofiqlik|Контроль и соответствие|Control and compliance",
   cc_h_READY: "Tayyor|Готов|Ready", cc_h_DEGRADED: "Qisman ishlayapti|Работает частично|Degraded", cc_h_OFFLINE: "Ishlamayapti|Не работает|Offline", cc_h_NOT_CONFIGURED: "Sozlanmagan|Не настроен|Not configured", cc_h_DISABLED: "O‘chirilgan|Отключён|Disabled",
   cc_i_PLANNED: "Rejada|В плане|Planned", cc_i_IMPLEMENTED: "Yozilgan|Реализован|Implemented", cc_i_CONTRACT_TESTED: "Kontrakt sinovidan o‘tgan|Проверен контрактными тестами|Contract tested", cc_i_LIVE_VERIFIED: "Jonli tekshirilgan|Проверен вживую|Live verified",
   // agents

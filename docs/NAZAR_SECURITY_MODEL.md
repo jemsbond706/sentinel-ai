@@ -57,6 +57,27 @@ carries the SHA-256 of the previous one; entries are written under a per-organiz
 numbers cannot fork. Scheduled runs are recorded in the task log, not in the chain. `GET /audit/integrity` recomputes the chain and names the first broken entry. `cc_audit`
 and `cc_task_events` are append-only for the API's database role.
 
+## Attached SOCs and control assessment
+
+- **Read-only engine.** Checks are a fixed list in code; a profile can only name one and set its bounded numbers.
+  There is no field that could carry a command, script or query. The engine runs in a read-only transaction with a
+  statement timeout and reaches no device. No language model takes part and none can change a verdict.
+- **Two people.** A profile is reviewed and approved, a manual statement verified, "not applicable" decided and an
+  exception decided by a person other than the one who asked (`403 own_request`).
+- **Sealed profiles.** Approval puts an HMAC (key derived from `NAZAR_SECRET_KEY`) on the profile's digest; content
+  changed later cannot be switched on and is reported.
+- **Append-only results.** `grc_results` and `grc_sync` are insert-only for the API's database role. Limit: their
+  foreign keys cascade from runs, assignments and units, which that role may delete; no code path deletes those rows
+  (units are offboarded, assignments withdrawn), but the database itself does not forbid it.
+- **Tenant and scope.** Row-level security per organization; a person limited to parts of the organization gets
+  filtered, read-only views and never organization-wide controls.
+- **Evidence.** A result names records by kind and id; a piece of evidence is shown only to a reader who may
+  open the module its record belongs to; the rest is counted as hidden.
+- **Data minimisation between installations.** A signed summary carries verdicts and times only; extra fields are
+  refused. Per-unit exchange keys are stored encrypted and shown once. Nazar never bridges an isolated zone.
+- **Honest wording.** Unknown, stale and manual are never counted as passed; an accepted risk stays a failed control;
+  the conclusion and the export state that they are not a certificate.
+
 ## Known limits
 
 - The chain detects a change; it does not prevent one by a database superuser. Export it off the server for

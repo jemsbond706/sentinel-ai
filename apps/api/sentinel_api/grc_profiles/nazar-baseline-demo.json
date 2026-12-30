@@ -1,0 +1,643 @@
+{
+ "demo": true,
+ "key": "nazar-baseline-demo",
+ "title": "Nazar baseline (DEMO)",
+ "framework": "DEMO. Synthetic baseline written for Nazar. References are identifiers only (NIST CSF 2.0 categories, CIS Controls v8.1 numbers): an indicative crosswalk to be verified by the owner. No text of any standard is included; passing it is not a certificate and not a legal opinion.",
+ "controls": [
+  {
+   "id": "AST-01",
+   "domain": 1,
+   "title": {
+    "uz": "Har bir qurilma bo'linmaga biriktirilgan",
+    "ru": "Каждое устройство закреплено за подразделением",
+    "en": "Every device belongs to a unit"
+   },
+   "method": "AUTOMATED",
+   "check": "asset_assignment",
+   "params": {},
+   "level": "root",
+   "severity": "medium",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: ID.AM",
+    "CIS Controls v8.1: 1"
+   ]
+  },
+  {
+   "id": "AST-02",
+   "domain": 1,
+   "title": {
+    "uz": "Har bir qurilma kuzatuvda va kuzatuv ma'lumoti yangi",
+    "ru": "Каждое устройство под наблюдением, данные свежие",
+    "en": "Every device is watched and the watch is fresh"
+   },
+   "method": "AUTOMATED",
+   "check": "monitoring_coverage",
+   "params": {
+    "max_age_minutes": 60
+   },
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 6,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: DE.CM",
+    "CIS Controls v8.1: 1"
+   ]
+  },
+  {
+   "id": "SWI-01",
+   "domain": 2,
+   "title": {
+    "uz": "O'rnatilgan dasturlar ro'yxati yuritiladi va ruxsatsiz dasturlar ko'rib chiqiladi",
+    "ru": "Ведётся перечень установленного ПО, неразрешённое ПО рассматривается",
+    "en": "Installed software is inventoried and unauthorised software is reviewed"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: ID.AM",
+    "CIS Controls v8.1: 2"
+   ]
+  },
+  {
+   "id": "IAM-01",
+   "domain": 3,
+   "title": {
+    "uz": "Nazar administratorlari ikkinchi omil bilan kiradi",
+    "ru": "Администраторы Nazar входят со вторым фактором",
+    "en": "Nazar administrators sign in with a second factor"
+   },
+   "method": "AUTOMATED",
+   "check": "admin_second_factor",
+   "params": {},
+   "level": "root",
+   "severity": "critical",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA",
+    "CIS Controls v8.1: 6"
+   ]
+  },
+  {
+   "id": "IAM-02",
+   "domain": 3,
+   "title": {
+    "uz": "Muddati tugagan hisoblar o'chirilgan",
+    "ru": "Учётные записи с истёкшим сроком отключены",
+    "en": "Accounts past their end date are disabled"
+   },
+   "method": "AUTOMATED",
+   "check": "expired_accounts",
+   "params": {},
+   "level": "root",
+   "severity": "high",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA",
+    "CIS Controls v8.1: 5"
+   ]
+  },
+  {
+   "id": "IAM-03",
+   "domain": 3,
+   "title": {
+    "uz": "Imtiyozli huquqlar davriy qayta ko'rib chiqiladi (ishga kirish, o'tish, bo'shash)",
+    "ru": "Привилегированные права периодически пересматриваются (приём, перевод, увольнение)",
+    "en": "Privileged rights are reviewed periodically (joiner, mover, leaver)"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA",
+    "CIS Controls v8.1: 6"
+   ]
+  },
+  {
+   "id": "AUT-01",
+   "domain": 4,
+   "title": {
+    "uz": "Parol va seans siyosati tasdiqlangan bazaviy talabga mos",
+    "ru": "Политика паролей и сеансов соответствует утверждённому базовому уровню",
+    "en": "Password and session policy matches the approved baseline"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA",
+    "CIS Controls v8.1: 5"
+   ]
+  },
+  {
+   "id": "NET-01",
+   "domain": 5,
+   "title": {
+    "uz": "Tarmoq segmentatsiyasi va boshqaruv tarmog'ining ajratilgani ko'rib chiqilgan",
+    "ru": "Сегментация сети и изоляция сети управления проверены",
+    "en": "Network segmentation and management isolation were reviewed"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.IR",
+    "CIS Controls v8.1: 12"
+   ]
+  },
+  {
+   "id": "FWL-01",
+   "domain": 6,
+   "title": {
+    "uz": "Har bir tarmoqlararo ekran konfiguratsiyasi tekshirilgan va mustahkam",
+    "ru": "Конфигурация каждого межсетевого экрана проверена и надёжна",
+    "en": "Each firewall's configuration was audited and is sound"
+   },
+   "method": "AUTOMATED",
+   "check": "firewall_configuration",
+   "params": {
+    "max_age_days": 90
+   },
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS",
+    "CIS Controls v8.1: 4"
+   ]
+  },
+  {
+   "id": "IDS-01",
+   "domain": 7,
+   "title": {
+    "uz": "Aniqlash qoidalari zararsiz namunalarda sinalgan va ularni ko'rgan",
+    "ru": "Правила обнаружения испытаны на безвредных образцах и сработали",
+    "en": "Detection was tried on harmless samples and it saw them"
+   },
+   "method": "AUTOMATED",
+   "check": "detection_replays",
+   "params": {
+    "max_age_days": 30
+   },
+   "level": "root",
+   "severity": "high",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: DE.AE",
+    "CIS Controls v8.1: 13"
+   ]
+  },
+  {
+   "id": "IDS-02",
+   "domain": 7,
+   "title": {
+    "uz": "Har bir faol aniqlash qoidasi o'z sinovidan o'tgan",
+    "ru": "Каждое активное правило обнаружения прошло собственный тест",
+    "en": "Every active detection rule passed its own test"
+   },
+   "method": "AUTOMATED",
+   "check": "detection_rules_tested",
+   "params": {},
+   "level": "root",
+   "severity": "medium",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: DE.CM",
+    "CIS Controls v8.1: 13"
+   ]
+  },
+  {
+   "id": "EPP-01",
+   "domain": 8,
+   "title": {
+    "uz": "Oxirgi nuqtalarni himoyalash vositasi barcha ish stansiyalari va serverlarni qamraydi",
+    "ru": "Средство защиты конечных точек охватывает все рабочие станции и серверы",
+    "en": "Endpoint protection covers every workstation and server"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS",
+    "CIS Controls v8.1: 10"
+   ]
+  },
+  {
+   "id": "HRD-01",
+   "domain": 9,
+   "title": {
+    "uz": "Uzluksiz baholashda ochiq kritik kamchilik yo'q",
+    "ru": "В непрерывной оценке нет открытых критических недостатков",
+    "en": "The continuous assessment holds no open critical finding"
+   },
+   "method": "AUTOMATED",
+   "check": "hardening_findings",
+   "params": {},
+   "level": "root",
+   "severity": "high",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS",
+    "CIS Controls v8.1: 4"
+   ]
+  },
+  {
+   "id": "VUL-01",
+   "domain": 10,
+   "title": {
+    "uz": "Zaifliklar belgilangan muddatda bartaraf etiladi",
+    "ru": "Уязвимости устраняются в установленный срок",
+    "en": "Vulnerabilities are closed by their dates"
+   },
+   "method": "AUTOMATED",
+   "check": "vulnerability_deadlines",
+   "params": {
+    "grace_days": 0
+   },
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: ID.RA",
+    "CIS Controls v8.1: 7"
+   ]
+  },
+  {
+   "id": "VUL-02",
+   "domain": 10,
+   "title": {
+    "uz": "Amalda ekspluatatsiya qilinayotgani ma'lum ochiq zaiflik yo'q",
+    "ru": "Нет открытых уязвимостей, известных как эксплуатируемые",
+    "en": "Nothing open that is known to be exploited"
+   },
+   "method": "AUTOMATED",
+   "check": "exploited_vulnerabilities",
+   "params": {},
+   "level": "unit",
+   "severity": "critical",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: ID.RA",
+    "CIS Controls v8.1: 7"
+   ]
+  },
+  {
+   "id": "APP-01",
+   "domain": 11,
+   "title": {
+    "uz": "Veb-ilova va API xavfsizligi egasi tasdiqlagan tekshiruvdan o'tgan",
+    "ru": "Безопасность веб-приложений и API проверена с согласия владельца",
+    "en": "Web application and API security was checked with the owner's approval"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS",
+    "CIS Controls v8.1: 16"
+   ]
+  },
+  {
+   "id": "DAT-01",
+   "domain": 12,
+   "title": {
+    "uz": "Ma'lumotlar tasniflangan, saqlash va uzatishda shifrlash siyosati qo'llanadi",
+    "ru": "Данные классифицированы, применяется политика шифрования при хранении и передаче",
+    "en": "Data is classified and the encryption policy for storage and transport is applied"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.DS",
+    "CIS Controls v8.1: 3"
+   ]
+  },
+  {
+   "id": "KEY-01",
+   "domain": 13,
+   "title": {
+    "uz": "Sertifikat muddatlari va kalitlarni almashtirish jadvali nazorat qilinadi",
+    "ru": "Сроки сертификатов и график смены ключей контролируются",
+    "en": "Certificate expiry and key rotation are tracked"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.DS",
+    "CIS Controls v8.1: 3"
+   ]
+  },
+  {
+   "id": "LOG-01",
+   "domain": 14,
+   "title": {
+    "uz": "Har bir jurnal manbai jurnal yuborib turibdi",
+    "ru": "Каждый источник журналов продолжает их отправлять",
+    "en": "Every log source still sends"
+   },
+   "method": "AUTOMATED",
+   "check": "log_sources",
+   "params": {
+    "max_age_minutes": 60
+   },
+   "level": "root",
+   "severity": "high",
+   "freshness_hours": 6,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: DE.CM",
+    "CIS Controls v8.1: 8"
+   ]
+  },
+  {
+   "id": "INC-01",
+   "domain": 15,
+   "title": {
+    "uz": "Jiddiy insidentning mas'uli belgilangan",
+    "ru": "У серьёзного инцидента назначен ответственный",
+    "en": "A serious incident has an owner"
+   },
+   "method": "AUTOMATED",
+   "check": "incident_ownership",
+   "params": {
+    "max_hours": 4,
+    "lookback_days": 90
+   },
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 6,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: RS.MA",
+    "CIS Controls v8.1: 17"
+   ]
+  },
+  {
+   "id": "BCP-01",
+   "domain": 16,
+   "title": {
+    "uz": "Zaxira nusxadan tiklash sinovi o'tkazilgan va natijasi hujjatlashtirilgan",
+    "ru": "Проведено и задокументировано испытание восстановления из резервной копии",
+    "en": "A restore from backup was tested and documented"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: RC.RP",
+    "CIS Controls v8.1: 11"
+   ]
+  },
+  {
+   "id": "DCP-01",
+   "domain": 17,
+   "title": {
+    "uz": "Data markazning kritik signali e'tiborsiz qolmagan",
+    "ru": "Критический сигнал ЦОД не остаётся без внимания",
+    "en": "No critical data centre alarm is left unattended"
+   },
+   "method": "AUTOMATED",
+   "check": "datacenter_alarms",
+   "params": {
+    "max_hours": 4
+   },
+   "level": "root",
+   "severity": "critical",
+   "freshness_hours": 6,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.IR",
+    "CIS Controls v8.1: 12"
+   ]
+  },
+  {
+   "id": "DCP-02",
+   "domain": 17,
+   "title": {
+    "uz": "Jismoniy kirish huquqlari davriy qayta ko'rib chiqiladi",
+    "ru": "Права физического доступа периодически пересматриваются",
+    "en": "Physical access rights are reviewed periodically"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA"
+   ]
+  },
+  {
+   "id": "CLD-01",
+   "domain": 18,
+   "title": {
+    "uz": "Bulut va virtualizatsiya muhitining konfiguratsiyasi ko'rib chiqilgan",
+    "ru": "Конфигурация облачной и виртуальной среды проверена",
+    "en": "Cloud and virtualisation configuration was reviewed"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS"
+   ]
+  },
+  {
+   "id": "IOT-01",
+   "domain": 19,
+   "title": {
+    "uz": "IoT/OT va videokonferensiya qurilmalari ro'yxatga olingan va ajratilgan",
+    "ru": "Устройства IoT/OT и ВКС учтены и изолированы",
+    "en": "IoT/OT and video-conference devices are inventoried and segmented"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: ID.AM",
+    "CIS Controls v8.1: 1"
+   ]
+  },
+  {
+   "id": "SUP-01",
+   "domain": 20,
+   "title": {
+    "uz": "Yetkazib beruvchilar baholangan va shartnomalarda xavfsizlik talablari bor",
+    "ru": "Поставщики оценены, в договорах есть требования безопасности",
+    "en": "Suppliers are assessed and contracts carry security requirements"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 8760,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: GV.SC",
+    "CIS Controls v8.1: 15"
+   ]
+  },
+  {
+   "id": "AIS-01",
+   "domain": 21,
+   "title": {
+    "uz": "AI modellari va agentlarining ma'lumot doirasi hamda tashqariga chiqish siyosati ko'rib chiqilgan",
+    "ru": "Область данных и политика исходящих соединений ИИ-моделей и агентов проверены",
+    "en": "The data scope and egress policy of AI models and agents were reviewed"
+   },
+   "method": "MANUAL",
+   "level": "root",
+   "severity": "medium",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: GV.RM"
+   ]
+  },
+  {
+   "id": "PPL-01",
+   "domain": 22,
+   "title": {
+    "uz": "Xodimlar axborot xavfsizligi bo'yicha o'qitilgan",
+    "ru": "Сотрудники прошли обучение по информационной безопасности",
+    "en": "Staff completed security awareness training"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 8760,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AT",
+    "CIS Controls v8.1: 14"
+   ]
+  },
+  {
+   "id": "GOV-01",
+   "domain": 23,
+   "title": {
+    "uz": "Axborot xavfsizligi siyosati tasdiqlangan va egasi belgilangan",
+    "ru": "Политика информационной безопасности утверждена, владелец назначен",
+    "en": "The security policy is approved and has an owner"
+   },
+   "method": "MANUAL",
+   "level": "root",
+   "severity": "high",
+   "freshness_hours": 8760,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: GV.PO"
+   ]
+  },
+  {
+   "id": "RMT-01",
+   "domain": 24,
+   "title": {
+    "uz": "Uchinchi tomonlarning masofaviy kirishi tasdiqlangan doirada va muddatda",
+    "ru": "Удалённый доступ третьих сторон — в утверждённых границах и сроках",
+    "en": "Third-party remote access stays within its approved scope and term"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "high",
+   "freshness_hours": 2160,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.AA",
+    "CIS Controls v8.1: 6"
+   ]
+  },
+  {
+   "id": "CHG-01",
+   "domain": 25,
+   "title": {
+    "uz": "Konfiguratsiya o'zgarishlari ariza, tasdiq va ortga qaytarish rejasi bilan amalga oshiriladi",
+    "ru": "Изменения конфигурации проводятся по заявке, с утверждением и планом отката",
+    "en": "Configuration changes go through a ticket, an approval and a rollback plan"
+   },
+   "method": "MANUAL",
+   "level": "unit",
+   "severity": "medium",
+   "freshness_hours": 4320,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS"
+   ]
+  },
+  {
+   "id": "NZR-01",
+   "domain": 26,
+   "title": {
+    "uz": "Boshqaruv markazining audit jurnali butun",
+    "ru": "Журнал аудита командного центра цел",
+    "en": "The command centre's own audit log is whole"
+   },
+   "method": "AUTOMATED",
+   "check": "audit_chain",
+   "params": {},
+   "level": "root",
+   "severity": "critical",
+   "freshness_hours": 24,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: PR.PS",
+    "CIS Controls v8.1: 8"
+   ]
+  },
+  {
+   "id": "NZR-02",
+   "domain": 26,
+   "title": {
+    "uz": "Nazar jadvalidagi ishlar xatosiz yakunlanadi",
+    "ru": "Задания по расписанию Nazar завершаются без ошибок",
+    "en": "Nazar's scheduled jobs finish without failure"
+   },
+   "method": "AUTOMATED",
+   "check": "scheduler_health",
+   "params": {
+    "hours": 24
+   },
+   "level": "root",
+   "severity": "medium",
+   "freshness_hours": 6,
+   "weight": 1,
+   "references": [
+    "NIST CSF 2.0: DE.CM"
+   ]
+  }
+ ]
+}

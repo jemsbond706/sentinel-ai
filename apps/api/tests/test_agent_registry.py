@@ -1,4 +1,4 @@
-"""The catalogue itself: exactly eighty agents, honest statuses, and nothing listed as built without a handler and a test."""
+"""The catalogue itself: exactly ninety-two agents, honest statuses, and nothing listed as built without a handler and a test."""
 
 import json
 import re
@@ -15,13 +15,13 @@ DOCS = HERE.parents[2] / "docs" / "agents"
 
 
 class Catalogue(unittest.TestCase):
-    def test_there_are_exactly_eighty_agents_in_the_five_groups(self):
-        self.assertEqual(len(AGENTS), 80)
+    def test_there_are_exactly_ninety_two_agents_in_the_six_groups(self):
+        self.assertEqual(len(AGENTS), 92)
         self.assertEqual(
             dict(Counter(a["group"] for a in AGENTS.values())),
-            {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11},
+            {"blue": 30, "system": 15, "red": 12, "ai": 12, "command": 11, "grc": 12},
         )
-        self.assertEqual(sum(agent_registry.EXPECTED.values()), 80)
+        self.assertEqual(sum(agent_registry.EXPECTED.values()), 92)
         expected = [
             f"{letter}{n:02d}"
             for letter, group in agent_registry.GROUPS.items()
@@ -32,8 +32,8 @@ class Catalogue(unittest.TestCase):
     def test_names_and_slugs_are_unique_and_every_purpose_is_written_in_three_languages(
         self,
     ):
-        self.assertEqual(len({a["name"] for a in AGENTS.values()}), 80)
-        self.assertEqual(len({a["slug"] for a in AGENTS.values()}), 80)
+        self.assertEqual(len({a["name"] for a in AGENTS.values()}), 92)
+        self.assertEqual(len({a["slug"] for a in AGENTS.values()}), 92)
         for agent in AGENTS.values():
             self.assertTrue(
                 re.fullmatch(r"[a-z0-9-]{3,60}", agent["slug"]), agent["slug"]
@@ -51,7 +51,11 @@ class Catalogue(unittest.TestCase):
             key for key, agent in AGENTS.items() if agent["implementation"] != "PLANNED"
         }
         self.assertEqual(built, set(agent_handlers.HANDLERS))
-        self.assertEqual(len(built), 26)
+        self.assertEqual(len(built), 38)
+        # The twelve C agents are all built: each has a handler of its own and fixture tests.
+        self.assertEqual(
+            {key for key in built if key[0] == "C"}, {f"C{n:02d}" for n in range(1, 13)}
+        )
         for key, agent in AGENTS.items():
             self.assertIn(agent["implementation"], agent_registry.IMPLEMENTATION)
             # Planned agents own no tool and no timetable: there is nothing to call.
@@ -68,7 +72,10 @@ class Catalogue(unittest.TestCase):
         )
 
     def test_every_built_agent_has_fixture_tests_of_its_own(self):
-        tests = (HERE / "test_agent_handlers.py").read_text(encoding="utf-8")
+        tests = "".join(
+            (HERE / name).read_text(encoding="utf-8")
+            for name in ("test_agent_handlers.py", "test_grc_agents.py")
+        )
         for key in agent_handlers.HANDLERS:
             self.assertRegex(tests, rf"def test_(\w+_)?{key.lower()}_", key)
             self.assertIn(f'"{key}"', tests)
@@ -102,7 +109,7 @@ class Catalogue(unittest.TestCase):
             (DOCS / "agent_registry.json").read_text(encoding="utf-8")
         )
         self.assertEqual(published, json.loads(json.dumps(agent_registry.manifest())))
-        self.assertEqual(len(published["agents"]), 80)
+        self.assertEqual(len(published["agents"]), 92)
 
 
 class Words(unittest.TestCase):

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from . import grc_words
+
 LANGS = ("uz", "ru", "en")
 STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})")
 
@@ -378,3 +380,7 @@ def output(found: dict | None, lang: str) -> dict | None:
         "recommendations": [say(code, lang) for code in found["recommendations"]],
         "proposed_actions": [say(code, lang) for code in found["proposed_actions"]],
     }  # fmt: skip
+
+
+W.update(grc_words.GRC)
+PAGES.update(grc_words.PAGES)

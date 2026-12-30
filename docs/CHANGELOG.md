@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Attached SOCs and continuous control assessment inside the Command Center (`/command-center/grc`, migration 052):
+  the catalogue grows from 80 to **92 agents** with twelve GRC agents C01–C12, all with handlers (38 built, 54 planned,
+  none verified on a real source). Registry of SOCs, sites and zones; versioned control profiles approved by a second
+  person and sealed; 15 built-in read-only checks; verdicts PASS, FAIL, PARTIAL, UNKNOWN, STALE, NOT_ASSESSED,
+  NOT_APPLICABLE, ERROR, MANUAL_REVIEW_REQUIRED; coverage and pass rates with N/A on a zero denominator; corrective
+  actions closed only by a fresh PASS; exceptions that never turn FAIL into PASS; signed verdict-only summaries for
+  remote units; the head's conclusion; an OSCAL-like export; hourly job `grc_round`; seven new pages.
+  **Not a certificate or legal opinion; the shipped baseline is a DEMO draft; no real SOC was attached.**
+  Sealing and exchange keys need `NAZAR_SECRET_KEY`. No new service or dependency.
+  See [NAZAR_FEDERATED_SOC_ARCHITECTURE](NAZAR_FEDERATED_SOC_ARCHITECTURE.md), [NAZAR_CONTINUOUS_COMPLIANCE](NAZAR_CONTINUOUS_COMPLIANCE.md),
+  [NAZAR_CONTROL_COVERAGE_MATRIX](NAZAR_CONTROL_COVERAGE_MATRIX.md) and [NAZAR_GRC_QA_REPORT](NAZAR_GRC_QA_REPORT.md).
+
 - AI Agent Command Center, the fifth direction (`/command`): a catalogue of 80 agents with permanent IDs, of which
   **26 have handlers** (read-only, over data Nazar already holds) and **54 are planned** and refuse to run; none is
   verified on a real source. Task log, scheduled round every 15 minutes (`agent_round`), a rule-composed Director

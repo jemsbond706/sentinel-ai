@@ -591,9 +591,9 @@ class Command(Case):
             for key, spec in CONNECTORS.items()
         }
         found = self.judged("G02", {"health": self.health(nothing)})
-        self.assertEqual(found["facts"][0]["params"]["total"], 80)
+        self.assertEqual(found["facts"][0]["params"]["total"], 92)
         self.assertEqual(found["facts"][0]["params"]["planned"], 54)
-        self.assertEqual(found["facts"][0]["params"]["built"], 26)
+        self.assertEqual(found["facts"][0]["params"]["built"], 38)
         self.assertEqual(found["missing_data"], ["agents_without_data"])
         # Agents that need no connector are ready; those that need one are not, and none of the 54 ever is.
         waiting = next(

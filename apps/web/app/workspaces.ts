@@ -138,6 +138,15 @@ export const menus: Record<PlaceId, { top: MenuItem[]; groups: MenuGroup[]; bott
     groups: [
       { id: "learn", label: ["Bilimlar va dalillar", "Знания и доказательства", "Knowledge and evidence"], items: [
         cc("evidence", "lock", ["Dalillar markazi", "Центр доказательств", "Evidence center"], "/evidence", "incidents"), cc("knowledge", "database", ["Bilimlar bazasi", "База знаний", "Knowledge base"], "/knowledge", "knowledge")] },
+      // Control assessment: the registry of attached SOCs, what is required of them, where it stands and what is done about it.
+      { id: "grc", label: ["Nazorat va muvofiqlik", "Контроль и соответствие", "Control and compliance"], items: [
+        cc("socunits", "sitemap", ["Biriktirilgan SOC va obyektlar", "Подключённые SOC и объекты", "Attached SOCs and sites"], "/command/soc-units"),
+        cc("compliance", "shield", ["Axborot xavfsizligi talablarining bajarilishi", "Выполнение требований информационной безопасности", "Compliance with security requirements"], "/command/compliance"),
+        cc("policies", "book", ["Siyosatlar va nazorat talablari", "Политики и требования контроля", "Policies and control requirements"], "/command/policies"),
+        cc("auditcontinuous", "activity", ["Uzluksiz audit", "Непрерывный аудит", "Continuous audit"], "/command/audit-continuous"),
+        cc("remediation", "bug", ["Risklar va kamchiliklarni bartaraf etish", "Риски и устранение недостатков", "Risks and remediation"], "/command/remediation"),
+        cc("soceffectiveness", "target", ["SOC samaradorligi", "Эффективность SOC", "SOC effectiveness"], "/command/soc-effectiveness"),
+        cc("headreport", "file", ["Markaziy rahbar xulosasi", "Заключение для руководителя", "Head’s summary"], "/command/head-report")] },
     ],
     bottom: [cc("audit", "shield", ["AI sifat va audit", "Качество AI и аудит", "AI quality and audit"], "/command/audit"), cc("settings", "gear", ["Sozlamalar", "Настройки", "Settings"], "/command/settings")],
   },

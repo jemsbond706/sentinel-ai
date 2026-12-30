@@ -2,11 +2,11 @@
 
 Generated from `apps/api/sentinel_api/agent_registry.py` (the same source as `docs/agents/agent_registry.json`). Do not edit by hand.
 
-**80 agents: 26 CONTRACT_TESTED, 54 PLANNED, 0 LIVE_VERIFIED.**
+**92 agents: 38 CONTRACT_TESTED, 54 PLANNED, 0 LIVE_VERIFIED.**
 
 - `PLANNED` — the agent has a permanent ID and a manifest only. It cannot be started (`409 handler_not_built`) and is shown as `NOT_CONFIGURED`.
 - `IMPLEMENTED` — handler code exists.
-- `CONTRACT_TESTED` — the handler's judgement is covered by unit tests on synthetic rows, and its SQL by the live PostgreSQL suite on CI (`tests/test_command_center_live.py`).
+- `CONTRACT_TESTED` — the handler's judgement is covered by unit tests on synthetic rows, and its SQL by the live PostgreSQL suites on CI (`tests/test_command_center_live.py`, `tests/test_grc_live.py`).
 - `LIVE_VERIFIED` — proven against a real customer source. **No agent has this status**: no device, credential or real traffic was available.
 
 | Group | Agents | CONTRACT_TESTED | PLANNED |
@@ -16,6 +16,7 @@ Generated from `apps/api/sentinel_api/agent_registry.py` (the same source as `do
 | Red Team (R01–R12) | 12 | 2 | 10 |
 | AI Center (A01–A12) | 12 | 3 | 9 |
 | Command (G01–G11) | 11 | 8 | 3 |
+| Governance, Risk & Compliance (C01–C12) | 12 | 12 | 0 |
 
 ## Blue Team (B01–B30)
 
@@ -121,3 +122,24 @@ Generated from `apps/api/sentinel_api/agent_registry.py` (the same source as `do
 | G09 | Reporting & Notification Officer | PLANNED | rules | — | telegram, mail | manual | Daily/weekly/monthly digests and opt-in notifications. Reuse: `briefing.py`, `documents.py`. |
 | G10 | Knowledge & Feedback Manager | PLANNED | rules | — | — | manual | Keeps analyst corrections as labeled feedback. Reuse: `casework.py`. |
 | G11 | AI SOC Director | CONTRACT_TESTED | rules | ai_defense, alerts, collectors, datacenter, incidents, logs, monitoring, siem, vulnerabilities | — | 60 min | A grounded briefing for the head: overall state, confirmed risks, what cannot be seen and proposals awaiting approval. |
+
+## Governance, Risk & Compliance (C01–C12)
+
+A sixth functional group inside the fifth direction (no sixth landing card). Every C agent reads what Nazar's own read-only
+control engine recorded (`grc.py`, `grc_checks.py`); none reaches a device, and none can change a verdict. Their fixture tests are in
+`tests/test_grc_agents.py`. See [NAZAR_CONTINUOUS_COMPLIANCE](NAZAR_CONTINUOUS_COMPLIANCE.md).
+
+| ID | Agent | Status | Kind | Reads (module) | Connectors | Schedule | What it does / what it will reuse |
+|---|---|---|---|---|---|---|---|
+| C01 | Federated SOC Governance & Scope | CONTRACT_TESTED | rules | — | control_assessment | 60 min | The registry of attached SOCs and sites: who reports, who fell silent, whose onboarding is unfinished. |
+| C02 | Security Requirements & Control Catalog | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Control profiles: which version is in force, which waits for review or approval, whether the approval seal is intact. |
+| C03 | Continuous Control Assessment | CONTRACT_TESTED | rules | — | control_assessment | 60 min | The standing of continuous assessment: how many controls were checked, passed, failed and remain unknown. |
+| C04 | Secure Baseline & Configuration Drift | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Secure configuration controls and drift: what passed before and fails now. |
+| C05 | Identity Governance & Privilege Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Identity controls: second factor, expired accounts, privilege reviews. |
+| C06 | Data Governance & Privacy Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Data and key controls: classification, encryption, certificate terms; for now on verified statements only. |
+| C07 | SOC Operational & Detection Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | How the SOC works: log sources, detection rule tests, results on harmless samples, incident ownership. |
+| C08 | Asset, Vulnerability & Patch Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Asset and vulnerability controls: inventory, watch coverage, deadlines, exploited vulnerabilities. |
+| C09 | Resilience, Backup & Physical Control Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Resilience and physical controls: data centre alarms, restore tests, access reviews. |
+| C10 | Supplier, Contract & Supply Chain Assurance | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Supplier controls: assessment and contract requirements, on verified statements only. |
+| C11 | Risk Treatment, Exceptions & CAPA | CONTRACT_TESTED | rules | — | control_assessment | 60 min | Corrective actions: open and overdue work, work without an owner, lapsed exceptions, recurrences. |
+| C12 | Independent Compliance Audit & Reporting | CONTRACT_TESTED | rules | — | control_assessment | 60 min | The independent conclusion: what was checked, what was proven, what is unknown and what waits for a second person. |

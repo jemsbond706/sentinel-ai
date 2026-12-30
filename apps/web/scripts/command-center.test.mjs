@@ -30,11 +30,12 @@ test("the command center is a fifth place and never a dashboard workspace", () =
 });
 test("the command menu holds every section, each behind a permission module", () => {
   const items = menuItems("command"), paths = items.map((i) => i.href);
-  for (const path of ["/command", "/command/director", "/command/agents", "/command/tasks", "/incidents", "/briefings", "/command/connectors", "/command/approvals", "/evidence", "/knowledge", "/command/audit", "/command/settings"])
+  for (const path of ["/command", "/command/director", "/command/agents", "/command/tasks", "/incidents", "/briefings", "/command/connectors", "/command/approvals", "/evidence", "/knowledge", "/command/audit", "/command/settings",
+    "/command/soc-units", "/command/compliance", "/command/policies", "/command/audit-continuous", "/command/remediation", "/command/soc-effectiveness", "/command/head-report"])
     assert.ok(paths.includes(path), path);
   assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   for (const item of items) { assert.ok(item.module, item.id); assert.equal(item.href.startsWith("/command") ? item.module : "agents", "agents", item.id); assert.equal(item.label.length, 3); }
-  assert.equal(menus.command.groups.length, 1);
+  assert.deepEqual(menus.command.groups.map((g) => g.id), ["learn", "grc"]);
 });
 test("links and addresses: own pages need no word, borrowed pages say where they were opened", () => {
   assert.equal(wsHref("uz", "command", "/command/agents"), "/uz/command/agents");
@@ -121,6 +122,13 @@ test("periods, tabs, links, confidence, durations", () => {
   assert.deepEqual([59, 600, 7200, 200_000, -5, null].map(L.age), [[0, "minutes"], [10, "minutes"], [2, "hours"], [2, "days"], null, null]);
   assert.deepEqual(["logs", 3, { text: "a" }, { name: "b", id: "c" }, { x: 1 }, null].map(L.plain), ["logs", "3", "a", "b", '{"x":1}', ""]);
   assert.deepEqual([L.within("  ab ", 3, 300), L.within("abc", 3, 300), L.within("x".repeat(301), 3, 300)], [false, true, false]);
+});
+test("agents come in six groups: the control assessment agents are the sixth", () => {
+  assert.deepEqual([...L.GROUPS], ["blue", "system", "red", "ai", "command", "grc"]);
+  const filter = L.readAgentFilter(ask("group=grc"));
+  assert.equal(filter.group, "grc");
+  assert.deepEqual(L.filterAgents([...agents, agent("C13", { group: "grc", name: "Control assessor" })], filter).map((a) => a.id), ["C13"]);
+  assert.equal(allWords.cc_g_grc.split("|").length, 3);
 });
 test("every state, tab and section the pages can show has words in three languages", () => {
   const need = [

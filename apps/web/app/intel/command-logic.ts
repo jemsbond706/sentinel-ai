@@ -4,7 +4,7 @@
  */
 export type Tone = "good" | "warn" | "bad" | "info" | "";
 
-export const GROUPS = ["blue", "system", "red", "ai", "command"] as const;
+export const GROUPS = ["blue", "system", "red", "ai", "command", "grc"] as const;
 export const HEALTH = ["READY", "DEGRADED", "OFFLINE", "NOT_CONFIGURED", "DISABLED"] as const;
 export const IMPLEMENTATION = ["PLANNED", "IMPLEMENTED", "CONTRACT_TESTED", "LIVE_VERIFIED"] as const;
 export const TASK_STATES = ["QUEUED", "RUNNING", "WAITING_INPUT", "WAITING_APPROVAL", "RETRYING", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELED", "SKIPPED", "BLOCKED"] as const;
@@ -83,7 +83,7 @@ export function filterConnectors<T extends ConnectorLike>(rows: T[], f: Connecto
 }
 
 export type TaskFilter = { agent: string; state: string };
-export const readTaskFilter = (asked: Asked): TaskFilter => ({ agent: /^[BSRAG]\d{2}$/.test(asked.get("agent") ?? "") ? asked.get("agent")! : "", state: among(TASK_STATES, asked.get("state")) });
+export const readTaskFilter = (asked: Asked): TaskFilter => ({ agent: /^[BSRAGC]\d{2}$/.test(asked.get("agent") ?? "") ? asked.get("agent")! : "", state: among(TASK_STATES, asked.get("state")) });
 export const writeTaskFilter = (f: TaskFilter) => write([["agent", f.agent], ["state", f.state]]);
 
 /** 24 hours, 7 days or 30 days; anything else is 24 hours. */

@@ -2,7 +2,7 @@
 
 Generated from `agent_registry.CONNECTORS`. Do not edit by hand.
 
-**56 connectors in the catalogue: 29 with an adapter in this repository, 27 planned (no adapter code).**
+**57 connectors in the catalogue: 30 with an adapter in this repository, 27 planned (no adapter code).**
 
 The *runtime* state of a connector is computed per organization by `agent_connectors.states()` and is never stored:
 
@@ -23,6 +23,7 @@ No real device was asked while building this; `verification` below is `contract_
 | `ai_firewall` | AI Firewall events | ai | P0 | built | contract_tested | `/ai-shield` | A05, A07 |
 | `ai_gateway` | Local model endpoint behind the AI Firewall | ai | P0 | built | contract_tested | `/ai-models` | A01, A02, A04, A11 |
 | `collector_agent` | Nazar collector agent inside the network | monitoring | P0 | built | contract_tested | `/collectors` | S01, S02, S15 |
+| `control_assessment` | Control assessment results (Nazar's own read-only engine) | grc | P0 | built | contract_tested | `/command/compliance` | C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12 |
 | `data_sources` | Outside databases and monitoring systems (PostgreSQL, MySQL, MongoDB, Elastic, Prometheus) | data | P0 | built | contract_tested | `/connections` | S08 |
 | `datacenter` | Data centre sources: SNMP, Modbus, NUT, Redfish, Zabbix, InfluxDB (read only) | datacenter | P0 | built | contract_tested | `/datacenter` | B02, S11, S12, S15 |
 | `firewall_events` | NGFW events over syslog (FortiGate, Palo Alto, Sophos) | ngfw | P0 | built | contract_tested | `/siem` | B01, B02, B04, B06, B15, B16, B17, B18, B21, B26, B30, S04 |

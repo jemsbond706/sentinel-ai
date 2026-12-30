@@ -1094,3 +1094,9 @@ HANDLERS = {
     "G01": (read_g01, judge_g01), "G02": (read_g02, judge_g02), "G03": (read_g03, judge_g03), "G04": (read_plans, judge_g04),
     "G05": (read_g05, judge_g05), "G06": (read_g06, judge_g06), "G08": (read_plans, judge_g08), "G11": (read_g11, judge_g11),
 }  # fmt: skip
+
+# Agents C01-C12 live in their own module; it uses the helpers above, so it is taken in last.
+from . import grc_agents  # noqa: E402
+
+HANDLERS.update(grc_agents.HANDLERS)
+BRIEFING = (*BRIEFING, *grc_agents.BRIEFING)
