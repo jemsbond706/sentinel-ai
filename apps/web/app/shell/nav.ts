@@ -7,7 +7,7 @@ export type NavId =
   | "discover" | "connections" | "access"
   | "scope" | "webscan" | "systems" | "platform" | "collectors" | "features"
   | "ai" | "kb" | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations"
-  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar" | "malware" | "assessment" | "controlAudit";
+  | "aiDefense" | "aiEvents" | "aiAssets" | "threatMap" | "soar" | "malware" | "assessment" | "controlAudit" | "aiRedteam";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -63,6 +63,7 @@ const entries = {
   assessment: { id: "assessment", icon: "activity", path: "/assessment" },
   controlAudit: { id: "controlAudit", icon: "shield", path: "/control-audit" },
   redteamAi: { id: "redteamAi", icon: "bot", path: "/redteam-ai" },
+  aiRedteam: { id: "aiRedteam", icon: "shield", path: "/ai-redteam" },
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;

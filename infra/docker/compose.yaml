@@ -527,6 +527,54 @@ services:
       start_period: 30s
       retries: 3
 
+  # Optional AI security assessment (Red Team of the AI): `--profile ai-redteam`. Sends the benign probes in
+  # ai_probes to the organization's own model through the gateway. On the `ai` network to reach the model server;
+  # it never calls an arbitrary endpoint. Off unless an AI provider is configured.
+  ai-redteam-worker:
+    logging: *logging
+    restart: unless-stopped
+    profiles: [ai-redteam]
+    networks: [data, ai]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.ai_redteam_worker]
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_TOKEN: ${OLLAMA_TOKEN:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3:4b}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-bge-m3}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-120}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-2}
+      AI_CONTEXT_TOKENS: ${AI_CONTEXT_TOKENS:-8192}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: nazar_worker
+      POSTGRES_PASSWORD: ${NAZAR_WORKER_PASSWORD:?Run bash scripts/init-env.sh}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 600 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
   analyzer:
     logging: *logging
     restart: unless-stopped

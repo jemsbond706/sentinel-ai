@@ -6,7 +6,7 @@ import type { NavId } from "./shell/nav";
 export const FEATURE_KEYS = [
   "topology",
   "threatMap", "hunting", "malware", "defense", "mitre", "learning", "integrations",
-  "redteamAi", "webscan", "pentest", "lab",
+  "redteamAi", "aiRedteam", "webscan", "pentest", "lab",
   "knowledge", "aiModels", "aiShield",
 ] as const satisfies readonly NavId[];
 
@@ -16,7 +16,7 @@ export type FeatureZone = "system" | "blue" | "red" | "ai";
 export const FEATURE_ZONE: Record<FeatureKey, FeatureZone> = {
   topology: "system",
   threatMap: "blue", hunting: "blue", malware: "blue", defense: "blue", mitre: "blue", learning: "blue", integrations: "blue",
-  redteamAi: "red", webscan: "red", pentest: "red", lab: "red",
+  redteamAi: "red", aiRedteam: "red", webscan: "red", pentest: "red", lab: "red",
   knowledge: "ai", aiModels: "ai", aiShield: "ai",
 };
 

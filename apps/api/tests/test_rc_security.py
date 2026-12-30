@@ -191,13 +191,27 @@ class RowSecurity(unittest.TestCase):
 
 
 class Firewall(unittest.TestCase):
+    # ai_firewall.py is the firewall. ai_redteam.py is the AI Security Assessment: it must see the model's own,
+    # unguarded behaviour (that is the whole point of a red team of the model), and it does so only inside an
+    # authorized, rate-limited, audited run, through the inference queue.
+    RAW_MODEL_OK = {"ai_firewall.py", "ai_redteam.py"}
+
     def test_no_module_calls_a_model_past_the_firewall(self):
         for path in SOURCE.glob("*.py"):
             text = path.read_text()
-            if path.name != "ai_firewall.py" and re.search(r"\.(chat|embed)\(", text):
+            if path.name not in self.RAW_MODEL_OK and re.search(
+                r"\.(chat|embed)\(", text
+            ):
                 self.assertIn("ai_firewall.guard(", text, path.name)
                 for name in re.findall(r"(\w+)\.(?:chat|embed)\(", text):
                     self.assertEqual(name, "provider", path.name)
+
+    def test_the_ai_red_team_calls_the_model_only_inside_the_queue(self):
+        text = (SOURCE / "ai_redteam.py").read_text()
+        # The one place that reaches the model raw bounds it with the shared inference queue.
+        calls = [m.start() for m in re.finditer(r"provider\.chat\(", text)]
+        self.assertEqual(len(calls), 1, "only one raw model call site is expected")
+        self.assertIn("with queue:", text)
 
     def guarded(self, mode, answer="fine"):
         from sentinel_ai_gateway import ChatResult, EmbedResult
