@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stage report with a status for every requirement: [NAZAR_STAGE3_QA_REPORT](NAZAR_STAGE3_QA_REPORT.md).
 - Packages and offline licence (`editions.py`, `GET /license`): Community, Starter, Business and Enterprise are
   described in a configurable file with no prices; a licence is an Ed25519-signed manifest checked against public keys
   from the installation's own configuration, with no network call. Nothing is enforced yet and nothing is billed

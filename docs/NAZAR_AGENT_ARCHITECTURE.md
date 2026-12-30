@@ -42,6 +42,11 @@ Task states used today: `QUEUED → RUNNING → SUCCEEDED | FAILED | TIMED_OUT |
 `agent_policy.TRANSITIONS` also names `RETRYING`, `WAITING_INPUT`, `WAITING_APPROVAL`, `SKIPPED` and `BLOCKED`
 for later use; any transition outside it is refused.
 
+A task that timed out or lost its database connection is tried once more inside the same task (two attempts at
+most, event `retrying`); it stays `RUNNING` meanwhile. A scheduled round runs its agents in the order of
+`agent_policy.queue`: watching agents (B, S), assessing agents (R, A), control assessment (C), command agents (G)
+last, and within a rank the one that waited longest.
+
 ## Truthful statuses
 
 - **Implementation** (per agent, fixed in code): `PLANNED`, `IMPLEMENTED`, `CONTRACT_TESTED`, `LIVE_VERIFIED`.
