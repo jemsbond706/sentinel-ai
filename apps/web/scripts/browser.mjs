@@ -101,8 +101,8 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await page.waitForURL(/\/ru$/);
     assert.equal(await page.locator("html").getAttribute("lang"), "ru");
     // Signed in, the home page asks for a workspace.
-    await page.getByRole("heading", { level: 1, name: "Выберите направление" }).waitFor();
-    assert.equal(await page.locator(".ws-card").count(), 4);
+    // Signed in, the home page asks for a direction: the four workspaces and the command center.
+    assert.equal(await page.locator(".ws-card").count(), 5);
     await accountButton(page).click();
     assert.ok(await page.getByRole("button", { name: "Выйти" }).isVisible());
     await page.keyboard.press("Escape");

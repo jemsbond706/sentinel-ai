@@ -525,7 +525,7 @@ def propose(payload: Proposal, member: Member, lang: Lang = "uz") -> dict:
             (member.org_id, new, payload.action, payload.target, payload.reason, "WAITING_APPROVAL" if verdict["allowed"] else "DENIED", Jsonb(verdict),
              agent_policy.digest(payload.action, payload.target, payload.reason), member.actor_id, at, at + agent_policy.PLAN_TTL),
         )  # fmt: skip
-        audit(c, member.org_id, member.username, "plan.propose" if verdict["allowed"] else "plan.deny", action=payload.action, target=payload.target, code=verdict["code"])  # fmt: skip
+        audit(c, member.org_id, member.username, "plan.propose" if verdict["allowed"] else "plan.deny", proposed=payload.action, target=payload.target, code=verdict["code"])  # fmt: skip
         return c.execute(
             f"{PLAN} AND p.id = %(p)s",
             {"o": member.org_id, "a": member.actor_id, "p": new},
@@ -562,7 +562,7 @@ def decide(plan_id: UUID, payload: Decision, member: Member) -> dict:
             return why, row
         state = "APPROVED" if payload.approve else "REJECTED"
         c.execute("UPDATE cc_plans SET state = %s, decided_by = %s, decided_at = now(), decision_reason = %s WHERE org_id = %s AND id = %s", (state, member.actor_id, payload.reason, member.org_id, plan_id))  # fmt: skip
-        audit(c, member.org_id, member.username, "plan.approve" if payload.approve else "plan.reject", action=row["action"], target=row["target"])  # fmt: skip
+        audit(c, member.org_id, member.username, "plan.approve" if payload.approve else "plan.reject", proposed=row["action"], target=row["target"])  # fmt: skip
         return None, {**row, "state": state}
 
     why, row = database(work)
