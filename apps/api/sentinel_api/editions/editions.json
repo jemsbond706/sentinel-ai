@@ -1,0 +1,10 @@
+{
+  "note": "DRAFT for the owner to confirm. What each package includes and how large it may grow. No prices here or anywhere in Nazar; null means 'no limit set'. Nothing is enforced yet: this file and a licence only describe.",
+  "limits": ["users", "devices", "units", "organizations"],
+  "editions": {
+    "community": {"features": ["core"], "limits": {"users": null, "devices": null, "units": null, "organizations": null}},
+    "starter": {"features": ["core", "blue", "system"], "limits": {"users": null, "devices": null, "units": null, "organizations": null}},
+    "business": {"features": ["core", "blue", "system", "red", "ai", "command_center"], "limits": {"users": null, "devices": null, "units": null, "organizations": null}},
+    "enterprise": {"features": ["core", "blue", "system", "red", "ai", "command_center", "grc", "mssp"], "limits": {"users": null, "devices": null, "units": null, "organizations": null}}
+  }
+}

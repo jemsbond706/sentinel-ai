@@ -66,6 +66,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("GET", r"/iam/me", "self", "view"),
     (".*", r"/telegram/.*", "self", "view"),
     ("GET", r"/features", "self", "view"),
+    ("GET", r"/license", "settings", "view"),
     ("GET", r"/mail", "settings", "view"),
     (".*", r"/mail.*", "settings", "configure"),
     # Identity

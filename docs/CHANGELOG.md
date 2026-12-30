@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Packages and offline licence (`editions.py`, `GET /license`): Community, Starter, Business and Enterprise are
+  described in a configurable file with no prices; a licence is an Ed25519-signed manifest checked against public keys
+  from the installation's own configuration, with no network call. Nothing is enforced yet and nothing is billed
+  ([NAZAR_EDITIONS_AND_LICENSING](NAZAR_EDITIONS_AND_LICENSING.md)).
 - Command Center rounds now run in a decided order (watching agents, then assessing ones, then control assessment,
   command agents last; within a rank the agent that waited longest), so a round that runs out of time leaves the
   least urgent behind. A task that timed out or lost its connection is tried once more (two attempts at most, event
