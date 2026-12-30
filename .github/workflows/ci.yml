@@ -84,6 +84,9 @@ jobs:
           POSTGRES_OWNER_PASSWORD: ci-only
           REDIS_URL: redis://127.0.0.1:6379/0
           ACTIVITY_LOG_DIR: /tmp/activity
+      # Without this the failing tests are named only in a log that needs a sign-in to read.
+      - if: failure()
+        run: python .github/annotate.py /tmp/live.txt
       - run: python -m unittest discover -s tests -v
         working-directory: services/ai-gateway
 
@@ -172,6 +175,7 @@ jobs:
       - run: npm --prefix apps/web ci
       - name: Provision synthetic accounts and run smoke and browser tests
         run: |
+          exec > >(tee /tmp/smoke.txt) 2>&1
           export SMOKE_PASSWORD="$(openssl rand -hex 24)"
           for username in smoke-user smoke-user-other smoke-viewer smoke-approver; do
             printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user "$username" --password-stdin
@@ -287,6 +291,8 @@ jobs:
           path: ${{ runner.temp }}/sentinel-ui-v2/*.png
           retention-days: 7
           if-no-files-found: error
+      - if: failure()
+        run: python3 .github/annotate.py /tmp/smoke.txt
       - if: failure()
         run: docker compose --env-file .env -f infra/docker/compose.yaml logs --no-color
       - if: always()
