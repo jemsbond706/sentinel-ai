@@ -170,12 +170,29 @@ def perform(
 
     task_id, new = database(first)
     if new:
-        end = now()
-        state, output, error = carry_out(
-            org_id, agent_id, end - timedelta(hours=hours), end
-        )
+        attempt = 1
+        while True:
+            end = now()
+            state, output, error = carry_out(
+                org_id, agent_id, end - timedelta(hours=hours), end
+            )
+            if not agent_policy.retry(state, error, attempt):
+                break
+            attempt += 1
+            if not database(lambda c: again(c, org_id, task_id, attempt, error)):  # noqa: B023 - called at once
+                break  # cancelled or stopped meanwhile: the failed attempt is the answer
         database(lambda c: finish(c, org_id, task_id, state, output, error))
     return task_id
+
+
+def again(c, org_id, task_id, attempt: int, error: str | None) -> bool:
+    """Whether the task may be tried once more: still running, and the organization has not stopped its agents."""
+    if control(c, org_id)["stopped"]:
+        return False
+    if not c.execute("SELECT 1 FROM cc_tasks WHERE org_id = %s AND id = %s AND state = 'RUNNING'", (org_id, task_id)).fetchone():  # fmt: skip
+        return False
+    event(c, org_id, task_id, "retrying", attempt=attempt, after=error)
+    return True
 
 
 def round_(org_id) -> dict:
@@ -191,11 +208,13 @@ def round_(org_id) -> dict:
         )
         off = {r["agent_id"] for r in c.execute("SELECT agent_id FROM cc_agent_settings WHERE org_id = %s AND NOT enabled", (org_id,))}  # fmt: skip
         last = {r["agent_id"]: r["at"] for r in c.execute("SELECT agent_id, max(created_at) AS at FROM cc_tasks WHERE org_id = %s AND trigger = 'scheduled' GROUP BY agent_id", (org_id,))}  # fmt: skip
-        return [
+        ready = [
             key for key, agent in AGENTS.items()
             if key in HANDLERS and agent["schedule_minutes"] and key not in off
             and (key not in last or at - last[key] >= timedelta(minutes=agent["schedule_minutes"] - 1))
         ]  # fmt: skip
+        # When the round's time ends before the list does, the rest wait: so the order is a decision, not an accident.
+        return agent_policy.queue(ready, last)
 
     keys = database(due)
     if keys is None:

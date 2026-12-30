@@ -173,6 +173,81 @@ class Running(unittest.TestCase):
         self.assertFalse(policy.may_move("QUEUED", "SUCCEEDED"))
 
 
+class Queue(unittest.TestCase):
+    def test_watchers_run_first_and_command_agents_last(self):
+        at = datetime(2026, 12, 30, tzinfo=UTC)
+        last = {
+            "B01": at,
+            "S01": at - timedelta(hours=2),
+            "G01": at - timedelta(days=3),
+        }
+        order = policy.queue(["G01", "C02", "A01", "B01", "R01", "S01", "B02"], last)
+        # B02 never ran, S01 waited longer than B01; G01 waited longest of all and still goes last.
+        self.assertEqual(order, ["B02", "S01", "B01", "A01", "R01", "C02", "G01"])
+        self.assertEqual(policy.queue([], {}), [])
+        self.assertEqual(sorted(policy.RANK), sorted({key[0] for key in AGENTS}))
+
+    def test_a_retry_is_bounded_and_only_for_what_may_pass(self):
+        self.assertTrue(policy.retry("TIMED_OUT", "timeout", 1))
+        self.assertTrue(policy.retry("FAILED", "OperationalError", 1))
+        self.assertFalse(policy.retry("TIMED_OUT", "timeout", policy.ATTEMPTS))
+        self.assertFalse(policy.retry("FAILED", "KeyError", 1))
+        self.assertFalse(policy.retry("SUCCEEDED", None, 1))
+        self.assertEqual(policy.ATTEMPTS, 2)
+
+    def test_a_task_is_tried_once_more_and_never_a_third_time(self):
+        from unittest import mock
+
+        from sentinel_api import command_center as cc
+
+        def run(answers, allowed=True):
+            answers, calls = list(answers), {"tries": 0, "asked": [], "finished": None}
+
+            def carry_out(*_):
+                calls["tries"] += 1
+                return answers.pop(0)
+
+            def again(_c, _org, _task, attempt, error):
+                calls["asked"].append((attempt, error))
+                return allowed
+
+            def finish(_c, _org, _task, state, output, error):
+                calls["finished"] = (state, output, error)
+
+            with (
+                mock.patch.object(cc, "database", lambda work: work(None)),
+                mock.patch.object(cc, "begin", lambda *_: ("task", True)),
+                mock.patch.object(cc, "carry_out", carry_out),
+                mock.patch.object(cc, "again", again),
+                mock.patch.object(cc, "finish", finish),
+            ):
+                cc.perform("org", "B01", 24, "scheduled", None, "Nazar", "key-12345")
+            return calls
+
+        slow, good, broken = (
+            ("TIMED_OUT", None, "timeout"),
+            ("SUCCEEDED", {"a": 1}, None),
+            ("FAILED", None, "KeyError"),
+        )
+        self.assertEqual(run([good]), {"tries": 1, "asked": [], "finished": good})
+        self.assertEqual(
+            run([slow, good]), {"tries": 2, "asked": [(2, "timeout")], "finished": good}
+        )
+        # Two slow attempts are the end: the task is TIMED_OUT, not tried for ever.
+        self.assertEqual(
+            run([slow, slow, good]),
+            {"tries": 2, "asked": [(2, "timeout")], "finished": slow},
+        )
+        # A mistake in the agent's own code is not retried; a stopped organization gets no second attempt.
+        self.assertEqual(
+            run([broken, good]), {"tries": 1, "asked": [], "finished": broken}
+        )
+        self.assertEqual(
+            run([slow, good], allowed=False),
+            {"tries": 1, "asked": [(2, "timeout")], "finished": slow},
+        )
+
+
 class Roles(unittest.TestCase):
     def rights(self, role: str) -> tuple:
         return permissions.ROLES[role][2].get("agents", ())

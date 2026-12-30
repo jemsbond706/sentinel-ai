@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Command Center rounds now run in a decided order (watching agents, then assessing ones, then control assessment,
+  command agents last; within a rank the agent that waited longest), so a round that runs out of time leaves the
+  least urgent behind. A task that timed out or lost its connection is tried once more (two attempts at most, event
+  `retrying`); a mistake in an agent's own code is not retried, and a stopped organization gets no second attempt.
 - Command Center connectors now take exactly seven states: `NOT_CONFIGURED`, `CONNECTED`, `DEGRADED`, `STALE`, `ERROR`,
   `UNSUPPORTED`, `DISABLED` (`OFFLINE` and the never-produced `AUTH_FAILED` are gone). A source whose data stopped is
   `STALE`, one whose every instance fails is `ERROR`, one switched off is `DISABLED` instead of looking never set up.

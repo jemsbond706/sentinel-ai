@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 
 from .agent_registry import POLICY_VERSION
@@ -38,6 +38,25 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
     "WAITING_APPROVAL": ("RUNNING", "CANCELED"),
 }  # fmt: skip
 FINAL = ("SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELED", "SKIPPED", "BLOCKED")
+
+
+ATTEMPTS = 2  # the first try and one more: a retry is bounded, never a loop
+# What may pass by itself: a slow moment or a lost connection. A mistake in the agent's own code would only fail again.
+PASSING = ("timeout", "OperationalError", "DeadlockDetected", "SerializationFailure", "AdminShutdown", "ConnectionTimeout", "PoolTimeout")  # fmt: skip
+# Who runs first when a round cannot fit everyone: the agents that watch, then those that assess, then control
+# assessment, and last the command agents, which read what the others have just said.
+RANK = {"B": 0, "S": 0, "R": 1, "A": 1, "C": 2, "G": 3}
+
+
+def retry(state: str, error: str | None, attempt: int) -> bool:
+    """Whether a failed attempt is tried once more. Agents only read, so a second try repeats nothing."""
+    return attempt < ATTEMPTS and state in ("FAILED", "TIMED_OUT") and error in PASSING
+
+
+def queue(due: list[str], last: dict) -> list[str]:
+    """The order of a round: by rank, then the agent that never ran, then the one that waited longest."""
+    never = datetime.min.replace(tzinfo=UTC)
+    return sorted(due, key=lambda key: (RANK[key[0]], last.get(key) or never, key))
 
 
 def may_move(before: str, after: str) -> bool:
