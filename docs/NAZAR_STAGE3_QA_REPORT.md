@@ -111,7 +111,8 @@ OpenAI-compatible provider is not built.
 | `ruff check`, `ruff format` | clean |
 | Web lint, typecheck | clean |
 | Web unit tests | 161 passed, 0 failed, 0 skipped |
-| CI `a2711e0` | api success (live PostgreSQL suites, zero skip), web success, dependencies success (Trivy, SBOM generated as a CI artifact); compose result: see the final message of the session |
+| CI `a2711e0` (run 52742278182) | all four jobs success: api (live PostgreSQL suites, zero skip), web, dependencies (Trivy, SBOM as a CI artifact), compose (smoke and browser suites) |
+| CI `e195573` (docs only, run 52745326609) | api, web, dependencies success; compose **failed** once in `knowledge-smoke.mjs`: `POST /auth/login` answered 429 (sign-in throttle). The code is identical to `a2711e0`, where it passed; treated as a timing flake of that existing test and recorded here, not hidden. |
 | Five workspaces, dashboard builder, search, backup/restore, responsive | Covered by the existing CI compose/browser suites; not changed in this stage |
 | Accessibility | PARTIAL — contrast checks only |
 | SBOM / dependency inventory | Generated on CI each run; no dependency was added. No licence allow/deny gate exists. |
