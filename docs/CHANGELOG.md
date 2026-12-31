@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [PentAGI](PENTAGI.md): optional read-only Red Team lab status bridge, organization-bound API access,
+  a multilingual session view and explicit disconnected states. No autonomous execution or new worker.
+
 - Release Candidate 1: open work joined ([EXPERT_REVIEW](EXPERT_REVIEW.md)) and the expert review closed ([SECURITY_FINDINGS](SECURITY_FINDINGS.md)).
   **On upgrade:** an administrator without a second factor now also needs an enrollment code
   (`accounts enrollment-code <name>` in the `migrate` service, or from another administrator).
