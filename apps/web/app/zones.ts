@@ -69,7 +69,7 @@ const segmentZone: Record<string, ZoneId> = {
   blue: "blue", security: "blue", siem: "blue", soc: "blue", "threat-map": "blue", hunting: "blue", integrations: "blue", incidents: "blue",
   playbooks: "blue", automation: "blue", malware: "blue", mitre: "blue", kb: "blue", learning: "blue", defense: "blue",
   "ai-defense": "ai",
-  red: "red", assessment: "red", "control-audit": "red", "redteam-ai": "red", "ai-redteam": "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
+  red: "red", assessment: "red", "control-audit": "red", "redteam-ai": "red", "ai-redteam": "red", pentagi: "red", scope: "red", webscan: "red", pentest: "red", lab: "red", vulnerabilities: "red",
   ai: "ai", knowledge: "ai", "ai-models": "ai", agents: "ai", "ai-shield": "ai",
 };
 export const zoneOfPath = (pathname: string): ZoneId | null => {

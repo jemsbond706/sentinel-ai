@@ -169,6 +169,7 @@ _RULES: list[tuple[str, str, str, str]] = [
     ("POST", r"/scope/authorizations/.*/(approve|revoke)", "redteam", "approve"),
     ("DELETE", r"/scope/.*", "redteam", "delete"),
     ("GET", r"/ai-redteam.*", "redteam", "view"),
+    ("GET", r"/pentagi", "redteam", "view"),
     ("POST", r"/ai-redteam", "redteam", "execute"),
     (
         "GET",

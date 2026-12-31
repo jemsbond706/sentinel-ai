@@ -111,6 +111,11 @@ services:
       POSTGRES_PASSWORD: ${NAZAR_API_PASSWORD:?Run bash scripts/init-env.sh}
       REDIS_URL: redis://api:${REDIS_API_PASSWORD:?Run bash scripts/init-env.sh}@redis:6379/0
       MONITORING_WORKER_ENABLED: "false"
+      PENTAGI_ENABLED: ${PENTAGI_ENABLED:-false}
+      PENTAGI_ORG_ID: ${PENTAGI_ORG_ID:-}
+      PENTAGI_URL: ${PENTAGI_URL:-}
+      PENTAGI_TOKEN: ${PENTAGI_TOKEN:-}
+      PENTAGI_CA_FILE: ${PENTAGI_CA_FILE:-}
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
       # AI is off unless configured: disabled | mock | ollama. External APIs are not supported yet.
       AI_PROVIDER: ${AI_PROVIDER:-disabled}
